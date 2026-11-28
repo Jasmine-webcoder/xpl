@@ -6,7 +6,8 @@ A gamified habit tracker. It's a Progressive Web App (PWA), so one codebase runs
 ## Features
 - **XP and levels.** A liquid "magic jar" fills as you earn XP. It sloshes, bubbles and sparkles, then empties and refills each time you level up.
 - **Skill ranks.** Ranks are based on the hours logged on a skill: Bronze (0h), Silver (10h), Gold (30h), Platinum (75h), Diamond (150h), Titanium (300h). A higher rank earns more XP per minute (×1 up to ×2.5).
-- **Timers.** Pomodoro (focus, short break, and a long break every 4 rounds), Stopwatch and Countdown. Link a timer to a skill to log the time and earn XP and gold.
+- **Timers.** Pomodoro (focus, short break, and a long break every 4 rounds), Stopwatch and Countdown. Link a timer to a skill to log the time and earn XP and gold. Change the focus, break and long-break lengths right on the Focus screen with the − / + buttons or the quick chips. Tap a number to type an exact value.
+- **Skill tree.** Set a main goal and build a branching tree of skills under it. Each tree skill links to a habit you track and needs a number of hours. Hours you log on that habit count toward it. Completing a skill pays 50 XP and 10 gold per hour and unlocks the skills below it. Finishing the whole tree achieves the goal for a bonus.
 - **Quests.** A to-do list with subtasks nested to any depth. Difficulty sets the reward: Easy +10 XP / 5 gold, Medium +25 / 12, Hard +50 / 25, Epic +100 / 50.
 - **Gold and shop.** Create your own rewards with any name, emoji and price, then redeem them with gold.
 - **Calendar.** See what you did each day and which habit days you missed. Each missed day costs gold (5 by default; you can change this in Settings).

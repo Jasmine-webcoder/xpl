@@ -276,6 +276,44 @@ label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
 .res{margin-top:16px;padding:14px;border-radius:16px;background:linear-gradient(135deg,rgba(139,77,255,.35),rgba(228,107,255,.25));animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
 .res b{display:block;font-size:1.2rem;margin:4px 0 12px;word-break:break-word}
 .res .row-g{justify-content:center;flex-wrap:wrap}
+
+/* focus durations */
+.durs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:2px 0 0}
+.stp{background:rgba(0,0,0,.2);border-radius:14px;padding:8px 4px}
+.stp>span{display:block;white-space:nowrap;font-size:.64rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px}
+.stp>div{display:flex;align-items:center;justify-content:center;gap:2px}
+.stp button{width:26px;height:28px;border-radius:9px;background:var(--card2);font-weight:700;font-size:1.05rem;flex:none}
+.stp b{min-width:0;flex:1;font-size:.95rem;cursor:pointer;font-variant-numeric:tabular-nums}
+
+/* skill tree */
+.tree-wrap{overflow-x:auto;padding:10px 0 18px;-webkit-overflow-scrolling:touch}
+.otree{width:max-content;min-width:100%;display:flex;justify-content:center;padding:0 6px}
+.otree ul{display:flex;justify-content:center;list-style:none;margin:0;padding:24px 0 0;position:relative}
+.otree li{display:flex;flex-direction:column;align-items:center;position:relative;padding:24px 4px 0}
+.otree li::before,.otree li::after{content:'';position:absolute;top:0;right:50%;width:50%;height:24px;border-top:2px solid var(--lc)}
+.otree li::after{right:auto;left:50%;border-left:2px solid var(--lc)}
+.otree li:only-child::before{display:none}
+.otree li:only-child::after{border-top:0}
+.otree li:first-child::before,.otree li:last-child::after{border:0}
+.otree li:last-child::before{border-right:2px solid var(--lc);border-top-right-radius:10px}
+.otree li:first-child::after{border-top-left-radius:10px}
+.otree ul ul::before{content:'';position:absolute;top:0;left:50%;height:24px;border-left:2px solid var(--lc)}
+.otree>ul{padding-top:0}.otree>ul>li{padding-top:0}.otree>ul>li::before,.otree>ul>li::after{display:none}
+.tnode{display:flex;flex-direction:column;align-items:center;gap:3px;width:94px;text-align:center;color:var(--text);transition:transform .15s}
+.tnode:active{transform:scale(.95)}
+.tring{position:relative;width:64px;height:64px}
+.tring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.te{position:absolute;inset:8px;border-radius:50%;display:grid;place-items:center;font-size:1.45rem;background:rgba(0,0,0,.35)}
+.tnode b{font-size:.76rem;line-height:1.2;word-break:break-word;font-weight:650}
+.tnode small{font-size:.66rem;color:var(--muted)}
+.tnode.locked{opacity:.45}
+.tnode.done .te{background:var(--grad);box-shadow:0 0 18px rgba(228,107,255,.65)}
+.tbadge{position:absolute;right:-3px;bottom:-3px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:.66rem;font-style:normal;background:#2a1258;border:1.5px solid var(--line)}
+.tbadge.ok{background:var(--ok);color:#073;font-weight:900;border-color:transparent}
+.tgoal{width:128px}
+.tgoal .tring{width:84px;height:84px}
+.tgoal .te{font-size:2rem;inset:9px}
+.tgoal b{font-size:.92rem}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -319,7 +357,7 @@ const KEY='questly.v1';
 const defAttrs=()=>[['Strength','💪','#ff6b9a'],['Intelligence','🧠','#6bc8ff'],['Creativity','🎨','#e46bff'],['Discipline','🛡️','#ffd86b'],['Charisma','💬','#6fe3b4']].map(([name,emoji,color])=>({id:uid(),name,emoji,color}));
 function defaultState(){const t=dkey(),attributes=defAttrs();return{
   xp:0,gold:25,attributes,
-  radarFloat:{on:false,min:false,x:null,y:null,mode:'skills'},
+  radarFloat:{on:false,min:false,x:null,y:null,mode:'skills'},trees:[],
   skills:[{id:uid(),name:'Reading',emoji:'📚',color:'#a66bff',minutes:0,createdAt:t,penalizedThrough:t,attrs:[attributes[1].id]}],
   tasks:[],
   rewards:[{id:uid(),name:'Watch an episode',emoji:'📺',cost:40},{id:uid(),name:'Fancy coffee',emoji:'☕',cost:60},{id:uid(),name:'Gaming hour',emoji:'🎮',cost:100}],
@@ -330,11 +368,11 @@ let S=null;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||typeof S!=='object'||!Array.isArray(S.skills))S=defaultState();
 else{const d=defaultState();S={...d,...S,settings:{...d.settings,...(S.settings||{})}}}
-function migrate(){if(!Array.isArray(S.attributes))S.attributes=defAttrs();if(!S.radarFloat||typeof S.radarFloat!=='object')S.radarFloat={on:false,min:false,x:null,y:null,mode:'skills'};if(!S.log||typeof S.log!=='object')S.log={};for(const s of S.skills)if(!Array.isArray(s.attrs))s.attrs=[]}
+function migrate(){if(!Array.isArray(S.attributes))S.attributes=defAttrs();if(!S.radarFloat||typeof S.radarFloat!=='object')S.radarFloat={on:false,min:false,x:null,y:null,mode:'skills'};if(!S.log||typeof S.log!=='object')S.log={};for(const s of S.skills)if(!Array.isArray(s.attrs))s.attrs=[];if(!Array.isArray(S.trees))S.trees=[]}
 migrate();
 let saveT=0;
 function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},120)}
-const UI={view:'home',calMonth:null,calFilter:'all',calSel:dkey(),timerMode:'pomo',today:dkey(),radarMode:'skills',decide:'dice',dice:null,coin:{a:'',b:'',result:null},rolling:false};
+const UI={view:'home',calMonth:null,calFilter:'all',calSel:dkey(),timerMode:'pomo',today:dkey(),radarMode:'skills',decide:'dice',dice:null,coin:{a:'',b:'',result:null},rolling:false,treeId:null};
 
 const getSkill=id=>S.skills.find(s=>s.id===id);
 function addLog(entry,day=dkey()){const e={id:uid(),t:Date.now(),...entry};(S.log[day]||(S.log[day]=[])).push(e);return e}
@@ -363,6 +401,7 @@ function logTime(sid,minutes,source){
   afterChain(sid,was,pb);
   const r1=rankOf(sk.minutes);
   if(r1!==r0)setTimeout(()=>celebrate('RANK UP',`${sk.name} is now ${r1.name}`),900);
+  checkTrees();
   render();return true;
 }
 function toggleHabit(sid){
@@ -387,7 +426,7 @@ function applyPenalties(){
 
 /* ---------- feedback ---------- */
 function toast(msg,bad){const t=document.createElement('div');t.className='toast'+(bad?' bad':'');t.textContent=msg;$('#toasts').appendChild(t);setTimeout(()=>{t.style.transition='opacity .4s';t.style.opacity=0;setTimeout(()=>t.remove(),400)},2400)}
-function celebrate(big,sub){const c=document.createElement('div');c.className='celebrate';c.innerHTML=`<div><div class="big">${esc(big)}</div><div class="sub">${esc(sub)}</div></div>`;document.body.appendChild(c);beep([523,659,784,1046]);vibrate([30,40,60]);setTimeout(()=>{c.style.transition='opacity .5s';c.style.opacity=0;setTimeout(()=>c.remove(),500)},2200)}
+function showCeleb(big,sub){const c=document.createElement('div');c.className='celebrate';c.innerHTML=`<div><div class="big">${esc(big)}</div><div class="sub">${esc(sub)}</div></div>`;document.body.appendChild(c);beep([523,659,784,1046]);vibrate([30,40,60]);setTimeout(()=>{c.style.transition='opacity .5s';c.style.opacity=0;setTimeout(()=>c.remove(),500)},2200)}
 function vibrate(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 let actx=null;
 function beep(notes=[880,660,880]){if(!S.settings.sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const t0=actx.currentTime;
@@ -494,10 +533,11 @@ const sv=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 Object.assign(IC,{
   stats:sv('<path d="M3 21h18"/><path d="M6 17v-5M11 17V6M16 17v-8M21 17v-3"/>'),
   radar:sv('<polygon points="12 2.5 21.5 9.4 17.9 20.5 6.1 20.5 2.5 9.4"/><polygon points="12 8 16 11 14 16 9.5 15.5 8.5 11"/>'),
+  tree:sv('<circle cx="12" cy="4.5" r="2.5"/><circle cx="5" cy="19.5" r="2.5"/><circle cx="12" cy="19.5" r="2.5"/><circle cx="19" cy="19.5" r="2.5"/><path d="M12 7v10M12 12H5v5M12 12h7v5"/>'),
   decide:sv('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.1" fill="currentColor"/>'),
   menu:sv('<path d="M4 6h16M4 12h16M4 18h16"/>')});
-const PAGES={home:'Home',tasks:'Quests',timer:'Focus',cal:'Calendar',stats:'Stats',radar:'Radar',decide:'Decide',shop:'Shop'};
-const BAR=['home','tasks','timer'],MENU=['stats','radar','decide','shop','cal'];
+const PAGES={home:'Home',tasks:'Quests',timer:'Focus',cal:'Calendar',tree:'Skill tree',stats:'Stats',radar:'Radar',decide:'Decide',shop:'Shop'};
+const BAR=['home','tasks','timer'],MENU=['tree','stats','radar','decide','shop','cal'];
 
 /* ---------- render ---------- */
 function render(){
@@ -510,7 +550,7 @@ function render(){
     <button class="icon-btn" data-act="settings" aria-label="Settings">${IC.gear}</button>`;
   $('#tabs').innerHTML=Object.entries(PAGES).map(([k,l])=>`<button class="${UI.view===k?'on':''} ${BAR.includes(k)?'':'x'}" data-act="tab" data-v="${k}">${IC[k]}<span>${l}</span></button>`).join('');
   const v=$('#view');
-  v.innerHTML=(({home:vHome,tasks:vTasks,timer:vTimer,cal:vCal,shop:vShop,stats:vStats,radar:vRadar,decide:vDecide})[UI.view]||vHome)();
+  v.innerHTML=(({home:vHome,tasks:vTasks,timer:vTimer,cal:vCal,shop:vShop,stats:vStats,radar:vRadar,decide:vDecide,tree:vTree})[UI.view]||vHome)();
   if(UI.view==='home'){jar.attach($('#jar'));jar.set(li.pct)}
   updateTimerUI();
   renderFloat();
@@ -578,6 +618,8 @@ function vTimer(){
       <circle id="tm-ring" data-len="${len}" cx="130" cy="130" r="${R}" fill="none" stroke="url(#rg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${len}" stroke-dashoffset="${len}" style="transition:stroke-dashoffset .25s linear;filter:drop-shadow(0 0 8px rgba(198,107,255,.6))"/></svg>
       <div class="tt"><span>${phaseLbl}</span><b id="tm-time">00:00</b>${t.mode==='pomo'?`<span style="font-size:.75rem">${'●'.repeat(t.cycles%4)}${'○'.repeat(4-t.cycles%4)}</span>`:''}</div></div>
     ${t.mode==='countdown'&&!active?`<div class="chips" style="justify-content:center;margin-bottom:12px">${[5,10,15,25,30,45,60,90].map(m=>`<button class="chip ${t.cdMin===m?'on':''}" data-act="cd-set" data-v="${m}">${m}m</button>`).join('')}<button class="chip" data-act="cd-custom">Custom</button></div>`:''}
+    ${t.mode==='pomo'&&!active?`<div class="durs">${pomoStep('work','Focus')}${pomoStep('short','Break')}${pomoStep('long','Long break')}</div>
+      <div class="chips" style="justify-content:center;margin:10px 0 14px">${[15,25,45,60,90].map(m=>`<button class="chip ${S.settings.work===m?'on':''}" data-act="pomo-set" data-k="work" data-v="${m}">${m}m focus</button>`).join('')}</div>`:''}
     <div class="t-ctrl">
       ${t.running?`<button class="btn" data-act="t-pause">Pause</button>`:`<button class="btn" data-act="t-start">${t.acc>0?'Resume':'Start'}</button>`}
       ${active?`<button class="btn ghost" data-act="t-stop">${t.mode==='pomo'&&t.phase!=='work'?'Skip break':'Stop & log'}</button><button class="btn ghost" data-act="t-reset">Discard</button>`:''}
@@ -585,7 +627,7 @@ function vTimer(){
     <label class="f" style="text-align:left">Skill for this session</label>
     <select data-change="t-skill">${'<option value="">— None —</option>'+S.skills.map(s=>`<option value="${s.id}" ${s.id===t.skillId?'selected':''}>${esc(s.emoji)} ${esc(s.name)}</option>`).join('')}</select>
     <div class="faint" style="font-size:.78rem;margin-top:10px">${rate} · 1 🪙 per ${MIN_PER_GOLD} min</div>
-    ${t.mode==='pomo'?`<div class="faint" style="font-size:.78rem;margin-top:6px">${S.settings.work}m focus · ${S.settings.short}m break · ${S.settings.long}m long break every 4 — change in settings</div>`:''}
+    ${t.mode==='pomo'?`<div class="faint" style="font-size:.78rem;margin-top:6px">${active?`${S.settings.work}m focus · ${S.settings.short}m break · ${S.settings.long}m long break · stop or discard to change times`:'Long break after every 4 focus rounds'}</div>`:''}
   </div>`;
 }
 
@@ -605,7 +647,7 @@ function vCal(){
   }
   const ents=(S.log[UI.calSel]||[]).slice().sort((a,b)=>a.t-b.t);
   const missSel=skills.filter(s=>UI.calSel>s.createdAt&&UI.calSel<today&&!doneOn(s.id,UI.calSel));
-  const icon=e=>e.type==='task'?'⚔️':e.type==='purchase'?'🛍️':e.type==='penalty'?'💔':(getSkill(e.skillId)?.emoji||'✦');
+  const icon=e=>e.type==='tree'?'🌳':e.type==='task'?'⚔️':e.type==='purchase'?'🛍️':e.type==='penalty'?'💔':(getSkill(e.skillId)?.emoji||'✦');
   const desc=e=>{const sk=getSkill(e.skillId);if(e.type==='time')return`${esc(sk?.name||'Skill')} · ${e.minutes} min <span class="faint">(${esc(e.title)})</span>`;if(e.type==='habit')return`${esc(sk?.name||'Habit')} · checked in`;return esc(e.title)};
   const selD=parseKey(UI.calSel);
   return `<div class="sec-h"><h2>Calendar</h2></div>
@@ -820,6 +862,105 @@ function flipCoin(){if(UI.rolling)return;const c=UI.coin,res=Math.random()<.5?'a
 function tick(){if(!S.settings.sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();
   o.type='triangle';o.frequency.value=900+Math.random()*500;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.start(t);o.stop(t+.06)}catch(e){}}
 
+/* ---------- focus durations ---------- */
+const POMO_LIM={work:[1,180],short:[1,60],long:[1,90]};
+const pomoStep=(k,l)=>{const d=k==='work'?5:1;return`<div class="stp"><span>${l}</span><div><button type="button" data-act="pomo-set" data-k="${k}" data-d="-${d}" aria-label="Less ${l}">−</button><b data-act="pomo-edit" data-k="${k}">${S.settings[k]}m</b><button type="button" data-act="pomo-set" data-k="${k}" data-d="${d}" aria-label="More ${l}">+</button></div></div>`};
+
+/* ---------- skill tree ---------- */
+const TREE_XP=50,TREE_GOLD=10;
+function nodeMin(n){const sk=getSkill(n.skillId);return sk&&n.startMin!=null?Math.max(0,sk.minutes-n.startMin):0}
+function nodeState(n){if(n.doneAt)return'done';if(n.unlockedAt==null)return'locked';if(!getSkill(n.skillId))return'orphan';return'active'}
+function nodePct(n){return n.doneAt?1:n.unlockedAt==null?0:Math.min(1,nodeMin(n)/(n.hours*60))}
+function unlockNode(tr,n,carry){const sk=getSkill(n.skillId),p=tr.nodes.find(x=>x.id===n.parentId);n.unlockedAt=dkey();
+  n.startMin=carry&&p&&p.skillId===n.skillId&&p.startMin!=null?p.startMin+p.hours*60:(sk?sk.minutes:0)}
+function descIds(tr,id){const out=[id];for(const n of tr.nodes)if(n.parentId===id)out.push(...descIds(tr,n.id));return out}
+function treeStats(tr){const H=tr.nodes.reduce((a,n)=>a+n.hours,0),got=tr.nodes.reduce((a,n)=>a+(n.doneAt?n.hours:Math.min(n.hours,nodeMin(n)/60)),0);
+  return{H,got,done:tr.nodes.filter(n=>n.doneAt).length,pct:H?got/H:0}}
+let celebQ=[],celebBusy=false;
+function celebrate(a,b){celebQ.push([a,b]);if(!celebBusy){celebBusy=true;nextCeleb()}}
+const queueCelebrate=celebrate;
+function nextCeleb(){const x=celebQ.shift();if(!x){celebBusy=false;return}showCeleb(...x);setTimeout(nextCeleb,2400)}
+function checkTrees(){let changed=false,loop=true;
+  while(loop){loop=false;
+    for(const tr of S.trees){
+      for(const n of tr.nodes){if(n.doneAt||n.unlockedAt==null||!getSkill(n.skillId))continue;
+        if(nodeMin(n)>=n.hours*60-1e-6){n.doneAt=dkey();const xp=Math.round(TREE_XP*n.hours),g=Math.round(TREE_GOLD*n.hours);
+          addLog({type:'tree',skillId:n.skillId,title:`Completed skill: ${n.name}`,xp,gold:g});award(xp,g,true);
+          toast(`🌳 ${n.name} complete · +${xp} XP · +${g} 🪙`);queueCelebrate('SKILL COMPLETE',`${n.emoji} ${n.name}`);
+          for(const c of tr.nodes)if(c.parentId===n.id&&c.unlockedAt==null)unlockNode(tr,c,true);loop=changed=true}}
+      if(!tr.doneAt&&tr.nodes.length&&tr.nodes.every(x=>x.doneAt)){tr.doneAt=dkey();const H=tr.nodes.reduce((a,x)=>a+x.hours,0),xp=Math.max(100,Math.round(25*H)),g=Math.max(20,Math.round(5*H));
+        addLog({type:'tree',title:`Achieved goal: ${tr.goal}`,xp,gold:g});award(xp,g,true);toast(`🏆 Goal achieved · +${xp} XP · +${g} 🪙`);queueCelebrate('GOAL ACHIEVED',`${tr.emoji} ${tr.goal}`);changed=true}}}
+  if(changed)save();return changed}
+function vTree(){const tr=S.trees.find(x=>x.id===UI.treeId);if(tr)return treeView(tr);UI.treeId=null;
+  return`<div class="sec-h"><h2>Skill tree</h2><button class="btn sm" data-act="tg-new">+ Goal</button></div>`+(S.trees.length?S.trees.map(t=>{const st=treeStats(t);
+    return`<div class="card skill" data-act="tg-open" data-id="${t.id}"><div class="sk-emoji" style="background:${t.color}2e">${esc(t.emoji)}</div><div class="sk-main"><div class="sk-top"><b>${esc(t.goal)}</b>${t.doneAt?'<span class="rank" style="--rc:#6fe3b4">✓ Achieved</span>':''}</div>
+      <div class="bar"><i style="width:${(st.pct*100).toFixed(1)}%"></i></div><div class="sk-meta">${st.done}/${t.nodes.length} skills · ${fmtH(st.got*60)} / ${fmtH(st.H*60)} · ${Math.round(st.pct*100)}%</div></div></div>`}).join('')
+    :`<div class="card empty"><div style="font-size:2.4rem">🌳</div><p>Set a main goal, then build a tree of skills under it.</p><p class="faint" style="font-size:.85rem">Each skill links to a habit you track and needs a number of hours. Log those hours to complete it, earn XP and gold, and unlock the next branch.</p><button class="btn sm" data-act="tg-new">+ Create your first goal</button></div>`)}
+function ringSVG(pct,r=28){const C=2*Math.PI*r,v=2*r+8;return`<svg viewBox="0 0 ${v} ${v}"><circle cx="${v/2}" cy="${v/2}" r="${r}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="5"/><circle cx="${v/2}" cy="${v/2}" r="${r}" fill="none" stroke="url(#tgr)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C*(1-pct)).toFixed(1)}"/></svg>`}
+function treeView(tr){const st=treeStats(tr),kids=pid=>tr.nodes.filter(n=>n.parentId===pid),LIT='#b77bff',DIM='rgba(255,255,255,.15)';
+  const left=tr.nodes.filter(n=>!n.doneAt).reduce((a,n)=>a+Math.round(TREE_XP*n.hours),0);
+  const li=n=>{const s=nodeState(n),p=tr.nodes.find(x=>x.id===n.parentId),ch=kids(n.id);
+    return`<li style="--lc:${!p||p.doneAt?LIT:DIM}"><button class="tnode ${s}" data-act="tn-open" data-id="${n.id}"><div class="tring">${ringSVG(nodePct(n))}<span class="te">${esc(n.emoji)}</span>${s==='locked'?'<i class="tbadge">🔒</i>':s==='done'?'<i class="tbadge ok">✓</i>':s==='orphan'?'<i class="tbadge">⚠️</i>':''}</div>
+      <b>${esc(n.name)}</b><small>${s==='orphan'?'<span class="broke">skill deleted</span>':s==='done'?fmtH(n.hours*60)+' · done':`${fmtH(Math.min(nodeMin(n),n.hours*60))} / ${fmtH(n.hours*60)}`}</small></button>
+      ${ch.length?`<ul style="--lc:${n.doneAt?LIT:DIM}">${ch.map(li).join('')}</ul>`:''}</li>`};
+  const roots=kids(null);
+  return`<svg width="0" height="0" style="position:absolute"><defs><linearGradient id="tgr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b4dff"/><stop offset=".6" stop-color="#c15bff"/><stop offset="1" stop-color="#ff6bd6"/></linearGradient></defs></svg>
+  <div class="sec-h"><button class="btn sm ghost" data-act="tg-back">‹ Goals</button><div class="row-g"><button class="btn sm ghost" data-act="tg-edit" data-id="${tr.id}">Edit goal</button><button class="btn sm" data-act="tn-new" data-id="${tr.id}">+ Skill</button></div></div>
+  <div class="card"><div class="row-g"><div class="sk-emoji" style="background:${tr.color}2e">${esc(tr.emoji)}</div><div style="flex:1;min-width:0"><h2 style="word-break:break-word">${esc(tr.goal)}</h2>
+    <div class="muted" style="font-size:.82rem;margin-top:2px">${tr.doneAt?`🏆 Achieved ${tr.doneAt}`:`${st.done}/${tr.nodes.length} skills · ${fmtH(st.got*60)} of ${fmtH(st.H*60)}`}</div></div><b style="font-size:1.3rem">${Math.round(st.pct*100)}%</b></div>
+    <div class="bar" style="margin-top:12px"><i style="width:${(st.pct*100).toFixed(1)}%"></i></div>
+    ${left?`<div class="faint" style="font-size:.76rem;margin-top:8px">${left} XP still to earn from skills, plus a bonus for completing the goal</div>`:''}</div>
+  <div class="card" style="margin-top:12px;padding:12px 8px"><div class="tree-wrap"><div class="otree"><ul><li>
+    <button class="tnode tgoal ${tr.doneAt?'done':''}" data-act="tg-edit" data-id="${tr.id}"><div class="tring">${ringSVG(st.pct,38)}<span class="te">${esc(tr.emoji)}</span></div><b>${esc(tr.goal)}</b><small>Main goal</small></button>
+    ${roots.length?`<ul style="--lc:${LIT}">${roots.map(li).join('')}</ul>`:''}</li></ul></div></div>
+    ${roots.length?'<div class="faint" style="font-size:.76rem;text-align:center">Tap a skill to focus, log time or add a sub-skill. Locked skills open when the one above is done.</div>':`<div class="empty" style="padding:10px">Add the first skill on the path to your goal.<br><br><button class="btn sm" data-act="tn-new" data-id="${tr.id}">+ Add skill</button></div>`}</div>`}
+function tgForm(tr){const isNew=!tr;tr=tr||{goal:'',emoji:'🎯',color:COLORS[S.trees.length%COLORS.length]};
+  sheet(`<h3>${isNew?'New main goal':'Edit goal'}</h3>
+    <label class="f">What do you want to achieve?</label><input type="text" name="goal" value="${esc(tr.goal)}" placeholder="e.g. Become a guitarist" required maxlength="60">
+    <label class="f">Emoji</label><input type="text" name="emoji" value="${esc(tr.emoji)}" maxlength="4">
+    <label class="f">Colour</label><div class="swatches">${COLORS.map(c=>`<button type="button" class="${c===tr.color?'on':''}" style="background:${c}" data-c="${c}"></button>`).join('')}</div>
+    <input type="hidden" name="color" value="${tr.color}">
+    <div class="acts">${isNew?'':'<button type="submit" class="btn danger" value="del">Delete</button>'}<button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" value="ok">Save</button></div>`,
+  (fd,sub)=>{if(sub&&sub.value==='del'){if(!confirm(`Delete the goal "${tr.goal}" and its whole skill tree?`))return false;S.trees=S.trees.filter(x=>x.id!==tr.id);UI.treeId=null;save();render();return}
+    const goal=fd.get('goal').trim();if(!goal)return false;const emoji=fd.get('emoji').trim()||'🎯',color=fd.get('color');
+    if(isNew){const t={id:uid(),goal,emoji,color,createdAt:dkey(),doneAt:null,nodes:[]};S.trees.push(t);UI.treeId=t.id}else Object.assign(tr,{goal,emoji,color});
+    save();render()},
+  f=>bindSwatches(f))}
+function tnForm(tr,n,parentId){if(!tr)return;const isNew=!n;if(!S.skills.length){toast('Add a skill or habit on Home first',true);return}
+  n=n||{name:'',emoji:'',skillId:S.skills[0].id,hours:5,parentId:parentId||null};
+  const par=tr.nodes.find(x=>x.id===n.parentId);
+  sheet(`<h3>${isNew?(par?`New sub-skill of ${esc(par.name)}`:'New skill'):'Edit skill'}</h3>
+    <label class="f">Skill name</label><input type="text" name="name" value="${esc(n.name)}" placeholder="e.g. Learn barre chords" required maxlength="40">
+    <div class="row-g"><div style="flex:1"><label class="f">Emoji</label><input type="text" name="emoji" value="${esc(n.emoji)}" maxlength="4" placeholder="auto"></div>
+      <div style="flex:1"><label class="f">Hours needed</label><input type="number" name="hours" value="${n.hours}" min="0.5" max="10000" step="0.5" required inputmode="decimal"></div></div>
+    <label class="f">Linked skill (its hours count toward this)</label><select name="skill">${S.skills.map(s=>`<option value="${s.id}" ${s.id===n.skillId?'selected':''}>${esc(s.emoji)} ${esc(s.name)}</option>`).join('')}</select>
+    <div class="faint" id="tnrw" style="font-size:.8rem;margin-top:8px"></div>
+    <div class="acts"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" value="ok">Save</button></div>`,
+  fd=>{const name=fd.get('name').trim(),hours=Math.min(10000,Math.max(.5,Math.round((Number(fd.get('hours'))||0)*2)/2)),skillId=fd.get('skill'),sk=getSkill(skillId);
+    if(!name||!sk)return false;const emoji=fd.get('emoji').trim()||sk.emoji;
+    if(isNew){const nn={id:uid(),name,emoji,skillId,hours,parentId:n.parentId,unlockedAt:null,startMin:null,doneAt:null};tr.nodes.push(nn);
+      if(!nn.parentId||(par&&par.doneAt))unlockNode(tr,nn,false);toast(nn.unlockedAt?`🌳 ${name} added and unlocked`:`🔒 ${name} added. Complete ${par.name} to unlock it`)}
+    else{const relink=n.skillId!==skillId;Object.assign(n,{name,emoji,hours,skillId});if(relink&&n.unlockedAt!=null&&!n.doneAt)n.startMin=sk.minutes}
+    checkTrees();save();render()},
+  f=>{const upd=()=>{const h=Math.max(.5,Number(f.elements.hours.value)||0);f.querySelector('#tnrw').textContent=`Completing earns +${Math.round(TREE_XP*h)} XP · +${Math.round(TREE_GOLD*h)} 🪙`};upd();f.elements.hours.addEventListener('input',upd)})}
+function tnSheet(tr,n){const s=nodeState(n),sk=getSkill(n.skillId),par=tr.nodes.find(x=>x.id===n.parentId),need=n.hours*60,got=Math.min(nodeMin(n),need),
+    xp=Math.round(TREE_XP*n.hours),g=Math.round(TREE_GOLD*n.hours),can=s==='active';
+  sheet(`<div class="row-g"><div class="sk-emoji" style="background:${(sk?sk.color:tr.color)}2e">${esc(n.emoji)}</div><div style="min-width:0"><h3 style="word-break:break-word">${esc(n.name)}</h3>
+      <span class="muted" style="font-size:.85rem">${sk?`Linked to ${esc(sk.emoji)} ${esc(sk.name)}`:'<span class="broke">Linked skill was deleted. Edit to relink.</span>'}</span></div></div>
+    <div class="stats" style="margin-top:16px"><div><b>${s==='done'?'✓':fmtH(got)}</b><span>${s==='done'?'completed':'logged'}</span></div><div><b>${fmtH(need)}</b><span>needed</span></div><div><b style="color:var(--gold)">+${xp}</b><span>XP · +${g} 🪙</span></div></div>
+    <div class="bar" style="margin-top:14px"><i style="width:${nodePct(n)*100}%"></i></div>
+    <div class="faint" style="font-size:.82rem;margin-top:8px">${s==='locked'?`🔒 Complete <b>${esc(par?par.name:'the skill above')}</b> to unlock`:s==='done'?`Completed ${n.doneAt}`:s==='active'?`${fmtH(need-got)} to go. Time you log on ${esc(sk.name)} counts here.`:''}</div>
+    ${can?`<label class="f">Log time on ${esc(sk.name)} (minutes)</label><div class="row-g"><input type="number" name="min" min="1" max="1440" placeholder="30" inputmode="numeric"><button class="btn" value="log">Log</button></div>`:''}
+    <div class="acts" style="flex-wrap:wrap"><button type="submit" class="btn danger" value="del">Delete</button><button type="submit" class="btn ghost" value="edit">Edit</button><button type="submit" class="btn ghost" value="sub">+ Sub-skill</button>
+      ${can?'<button type="submit" class="btn" value="focus" style="flex-basis:100%">▶ Start focus</button>':''}</div>`,
+  (fd,sub)=>{const v=sub&&sub.value;
+    if(v==='log'){const m=Number(fd.get('min'));if(!(m>=1))return false;logTime(sk.id,Math.min(m,1440),'Skill tree');return}
+    if(v==='edit'){setTimeout(()=>tnForm(tr,n),10);return}
+    if(v==='sub'){setTimeout(()=>tnForm(tr,null,n.id),10);return}
+    if(v==='focus'){const t=T();if(!(t.running||t.acc>0))t.skillId=sk.id;else toast('A timer is already running');UI.view='timer';save();render();window.scrollTo(0,0);return}
+    if(v==='del'){const ids=descIds(tr,n.id);if(!confirm(ids.length>1?`Delete "${n.name}" and its ${ids.length-1} sub-skill${ids.length>2?'s':''}?`:`Delete "${n.name}"?`))return false;
+      tr.nodes=tr.nodes.filter(x=>!ids.includes(x.id));checkTrees();save();render()}})}
+
 /* ---------- sheets ---------- */
 function sheet(html,onSubmit,onMount){
   const b=document.createElement('div');b.className='backdrop';b.innerHTML=`<form class="sheet">${html}</form>`;document.body.appendChild(b);
@@ -896,9 +1037,7 @@ function rewardForm(r){
 function settingsSheet(){
   const st=S.settings;
   sheet(`<h3>Settings</h3>
-    <div class="row-g"><div style="flex:1"><label class="f">Focus (min)</label><input type="number" name="work" value="${st.work}" min="1" max="180"></div>
-    <div style="flex:1"><label class="f">Break</label><input type="number" name="short" value="${st.short}" min="1" max="60"></div>
-    <div style="flex:1"><label class="f">Long break</label><input type="number" name="long" value="${st.long}" min="1" max="90"></div></div>
+    <div class="faint" style="font-size:.8rem;margin-top:6px">Focus and break lengths are set on the Focus tab.</div>
     <label class="f">Gold lost per missed habit day</label><input type="number" name="penalty" value="${st.penalty}" min="0" max="1000">
     <label class="f">Sounds</label><div class="seg"><button type="button" data-s="1" class="${st.sound?'on':''}">On</button><button type="button" data-s="0" class="${st.sound?'':'on'}">Off</button></div><input type="hidden" name="sound" value="${st.sound?1:0}">
     <label class="f">Backup</label><div class="row-g"><button type="button" class="btn ghost" style="flex:1" data-x="export">Export data</button><button type="button" class="btn ghost" style="flex:1" data-x="import">Import data</button></div>
@@ -907,7 +1046,7 @@ function settingsSheet(){
     <div class="faint" style="font-size:.75rem;margin-top:14px;text-align:center">Your progress is stored on this device. Export a backup to move it to another device.</div>`,
   (fd,sub)=>{if(sub&&sub.value==='reset'){if(!confirm('Erase ALL progress, skills, quests and rewards?'))return false;S=defaultState();save();render();return}
     const n=(k,lo,hi,d)=>Math.min(hi,Math.max(lo,Math.round(Number(fd.get(k)))||d));
-    st.work=n('work',1,180,25);st.short=n('short',1,60,5);st.long=n('long',1,90,15);st.penalty=Math.min(1000,Math.max(0,Math.round(Number(fd.get('penalty'))||0)));st.sound=fd.get('sound')==='1';
+    st.penalty=Math.min(1000,Math.max(0,Math.round(Number(fd.get('penalty'))||0)));st.sound=fd.get('sound')==='1';
     save();render();toast('Settings saved')},
   (f,close)=>{
     f.querySelector('.seg').addEventListener('click',e=>{const v=e.target.dataset.s;if(v==null)return;f.sound.value=v;f.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.s===v))});
@@ -965,6 +1104,17 @@ document.addEventListener('click',e=>{
     case 'coin-flip':flipCoin();break;
     case 'dec-focus':{const n=findNode(id);UI.view='timer';render();window.scrollTo(0,0);if(n)toast(`Focus on: ${n.node.title}`);break}
     case 'dec-done':{const n=findNode(id);if(UI.dice)UI.dice.result=null;UI.coin.result=null;if(n&&!n.node.done)toggleTask(id);else render();break}
+    case 'pomo-set':{const t=T();if(t.running||t.acc>0)break;const k=el.dataset.k,L=POMO_LIM[k],x=el.dataset.v!=null?Number(el.dataset.v):S.settings[k]+Number(el.dataset.d);
+      S.settings[k]=Math.min(L[1],Math.max(L[0],Math.round(x)));timerReset(true);break}
+    case 'pomo-edit':{const t=T();if(t.running||t.acc>0)break;const k=el.dataset.k,L=POMO_LIM[k];
+      sheet(`<h3>${{work:'Focus',short:'Break',long:'Long break'}[k]} length</h3><label class="f">Minutes (${L[0]}–${L[1]})</label><input type="number" name="m" value="${S.settings[k]}" min="${L[0]}" max="${L[1]}" inputmode="numeric"><div class="acts"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn">Set</button></div>`,
+        fd=>{const m=Math.round(Number(fd.get('m')));if(!(m>=L[0]))return false;S.settings[k]=Math.min(L[1],m);timerReset(true)});break}
+    case 'tg-new':tgForm();break;
+    case 'tg-open':UI.treeId=id;render();window.scrollTo(0,0);break;
+    case 'tg-back':UI.treeId=null;render();window.scrollTo(0,0);break;
+    case 'tg-edit':tgForm(S.trees.find(x=>x.id===id));break;
+    case 'tn-new':tnForm(S.trees.find(x=>x.id===id),null,null);break;
+    case 'tn-open':{const tr=S.trees.find(x=>x.id===UI.treeId),n=tr&&tr.nodes.find(x=>x.id===id);if(n)tnSheet(tr,n);break}
     case 'rw-new':rewardForm();break;
     case 'rw-edit':rewardForm(S.rewards.find(r=>r.id===id));break;
     case 'rw-buy':{const r=S.rewards.find(r=>r.id===id);if(!r||S.gold<r.cost)break;if(!confirm(`Redeem "${r.name}" for ${r.cost} gold?`))break;
@@ -982,6 +1132,7 @@ window.addEventListener('pagehide',()=>{try{localStorage.setItem(KEY,JSON.string
 
 /* ---------- boot ---------- */
 applyPenalties();
+checkTrees();
 jar.fill=levelInfo(S.xp).pct*.0; // start empty and pour in on load
 render();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
