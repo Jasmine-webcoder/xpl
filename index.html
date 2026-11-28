@@ -1,0 +1,680 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c0e3a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Questly">
+<meta name="description" content="Gamified habit tracker: earn XP and gold, level up, rank up your skills.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Questly</title>
+<style>
+:root{
+  --bg1:#120828;--bg2:#2a1258;--bg3:#5d2aa6;
+  --card:rgba(255,255,255,.065);--card2:rgba(255,255,255,.11);--line:rgba(255,255,255,.11);
+  --text:#f5f0ff;--muted:#b4a3d8;--faint:#7d6aa6;
+  --accent:#a66bff;--accent2:#e46bff;--gold:#ffcf5a;--danger:#ff6b8b;--ok:#6fe3b4;
+  --grad:linear-gradient(135deg,#8b4dff 0%,#c15bff 55%,#ff6bd6 100%);
+  --r:18px;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Inter,system-ui,sans-serif;color:var(--text);
+  background-color:var(--bg1);background-image:radial-gradient(1200px 700px at 85% -10%,rgba(228,107,255,.28),transparent 60%),linear-gradient(165deg,var(--bg1) 0%,var(--bg2) 55%,var(--bg3) 130%);
+  background-attachment:fixed;min-height:100vh;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+h1,h2,h3{margin:0;font-weight:650;letter-spacing:-.01em}
+h2{font-size:1.15rem}
+.muted{color:var(--muted)}.faint{color:var(--faint)}
+.hidden{display:none!important}
+
+/* layout */
+header.top{position:sticky;top:0;z-index:15;display:flex;align-items:center;gap:8px;padding:calc(10px + var(--safe-t)) 16px 10px;
+  background:linear-gradient(to bottom,rgba(18,8,40,.92),rgba(18,8,40,.6));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.brand{font-weight:750;font-size:1.1rem;margin-right:auto;display:flex;align-items:center;gap:8px}
+.brand i{width:26px;height:26px;border-radius:8px;background:var(--grad);display:inline-grid;place-items:center;font-style:normal;font-size:.9rem}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:var(--card2);font-size:.85rem;font-weight:600;white-space:nowrap}
+.pill.gold{color:var(--gold)}
+.pill.timer{background:var(--grad);color:#fff}
+.icon-btn{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--card2)}
+main{padding:8px 16px calc(100px + var(--safe-b));max-width:980px;margin:0 auto;width:100%}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:space-around;
+  padding:8px 6px calc(8px + var(--safe-b));background:rgba(18,8,40,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line)}
+nav.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:14px;color:var(--faint);font-size:.7rem;font-weight:600}
+nav.tabs button svg{width:22px;height:22px}
+nav.tabs button.on{color:#fff}
+nav.tabs button.on svg{filter:drop-shadow(0 0 8px rgba(198,107,255,.8))}
+@media (min-width:1000px){
+  nav.tabs{top:0;right:auto;width:210px;flex-direction:column;justify-content:flex-start;gap:4px;padding:84px 12px 20px;border-top:0;border-right:1px solid var(--line)}
+  nav.tabs button{flex:none;flex-direction:row;gap:12px;padding:12px 14px;font-size:.95rem}
+  nav.tabs button.on{background:var(--card2)}
+  header.top{padding-left:226px}
+  main{padding-left:226px;max-width:none;padding-right:32px;padding-bottom:40px}
+  main>*{max-width:1000px}
+}
+
+/* generic */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.sec-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 2px 10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:11px 16px;border-radius:14px;background:var(--grad);color:#fff;font-weight:650;box-shadow:0 6px 20px rgba(166,107,255,.35)}
+.btn.ghost{background:var(--card2);box-shadow:none}
+.btn.danger{background:rgba(255,107,139,.16);color:var(--danger);box-shadow:none}
+.btn.sm{padding:7px 12px;font-size:.85rem;border-radius:11px}
+.btn:active{transform:scale(.97)}
+.btn[disabled]{opacity:.4;pointer-events:none}
+input[type=text],input[type=number],select{width:100%;padding:12px 14px;border-radius:13px;border:1px solid var(--line);background:rgba(0,0,0,.25);outline:none}
+input:focus,select:focus{border-color:var(--accent)}
+select option{background:#24124a}
+label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
+.row-g{display:flex;gap:10px;align-items:center}
+.seg{display:flex;background:rgba(0,0,0,.25);border-radius:14px;padding:4px;gap:4px}
+.seg button{flex:1;padding:9px 8px;border-radius:11px;font-weight:600;font-size:.88rem;color:var(--muted)}
+.seg button.on{background:var(--card2);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:7px 12px;border-radius:999px;background:var(--card2);font-size:.82rem;font-weight:600;color:var(--muted)}
+.chip.on{background:var(--grad);color:#fff}
+.bar{height:7px;border-radius:9px;background:rgba(0,0,0,.3);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:9px;background:var(--grad);transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.empty{text-align:center;padding:28px 12px;color:var(--muted)}
+
+/* home */
+.home{display:grid;gap:16px}
+@media (min-width:720px){.home{grid-template-columns:minmax(260px,330px) 1fr;align-items:start}.jar-card{position:sticky;top:76px}}
+.jar-card{text-align:center;padding:18px 16px 16px;background:linear-gradient(180deg,rgba(166,107,255,.14),rgba(255,255,255,.04))}
+.jar-wrap{width:min(220px,62vw);margin:0 auto;aspect-ratio:4/5}
+.jar-wrap canvas{width:100%;height:100%;display:block}
+.lvl-big{font-size:1.5rem;font-weight:750;margin-top:6px}
+.lvl-big b{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.stats div{background:rgba(0,0,0,.2);border-radius:13px;padding:10px 4px}
+.stats b{display:block;font-size:1.05rem}
+.stats span{font-size:.72rem;color:var(--muted)}
+.skill{display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:14px;cursor:pointer}
+.sk-emoji{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:1.4rem;flex:none}
+.sk-main{flex:1;min-width:0}
+.sk-top{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.sk-top b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank{font-size:.68rem;font-weight:750;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:999px;color:var(--rc);background:color-mix(in srgb,var(--rc) 16%,transparent);border:1px solid color-mix(in srgb,var(--rc) 40%,transparent);white-space:nowrap}
+.sk-meta{font-size:.76rem;color:var(--muted);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.check{width:42px;height:42px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none;color:transparent;font-weight:800;transition:all .2s}
+.check.on{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 0 16px rgba(198,107,255,.6)}
+.check.part{border-color:var(--ok);color:var(--ok)}
+.ladder{display:flex;justify-content:space-between;gap:4px;margin-top:8px}
+.ladder div{flex:1;text-align:center;font-size:.66rem;color:var(--muted)}
+.ladder div i{display:block;height:6px;border-radius:6px;margin-bottom:6px;background:var(--rc)}
+
+/* tasks */
+.add-task{display:flex;gap:8px;flex-wrap:wrap;padding:12px}
+.add-task input{flex:1 1 120px;min-width:0}
+.add-task select{flex:0 0 104px;width:auto;padding-right:8px}
+.tree,.tree ul{list-style:none;margin:0;padding:0}
+.tree ul{margin-left:16px;padding-left:10px;border-left:1px dashed var(--line)}
+.trow{display:flex;align-items:center;gap:6px;padding:8px 6px;border-radius:12px}
+.trow:hover{background:rgba(255,255,255,.03)}
+.tog{width:22px;height:22px;color:var(--faint);font-size:.8rem;flex:none;display:grid;place-items:center}
+.tcheck{width:24px;height:24px;border-radius:8px;border:2px solid var(--muted);flex:none;display:grid;place-items:center;font-size:.8rem;color:transparent;font-weight:800}
+.trow.done .tcheck{background:var(--grad);border-color:transparent;color:#fff}
+.ttitle{flex:1;min-width:0;cursor:pointer;line-height:1.3;word-break:break-word}
+.trow.done .ttitle .tt{text-decoration:line-through;color:var(--faint)}
+.dtag{font-size:.64rem;font-weight:750;padding:2px 7px;border-radius:999px;margin-left:6px;vertical-align:1px;text-transform:uppercase;letter-spacing:.03em}
+.d-easy{background:rgba(111,227,180,.15);color:var(--ok)}
+.d-medium{background:rgba(124,196,255,.15);color:#8cc9ff}
+.d-hard{background:rgba(255,160,90,.16);color:#ffae6b}
+.d-epic{background:rgba(228,107,255,.18);color:#f08cff}
+.tcount{font-size:.72rem;color:var(--faint);margin-left:6px}
+.tadd{width:30px;height:30px;border-radius:10px;color:var(--muted);font-size:1.1rem;flex:none}
+.tadd:hover{background:var(--card2)}
+
+/* timer */
+.timer-card{text-align:center;padding:20px 16px}
+.ring{position:relative;width:min(270px,72vw);aspect-ratio:1;margin:18px auto 10px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .tt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .tt b{font-size:clamp(2.4rem,11vw,3.4rem);font-weight:300;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ring .tt span{color:var(--muted);font-size:.85rem;text-transform:uppercase;letter-spacing:.12em}
+.t-ctrl{display:flex;justify-content:center;gap:10px;margin-top:6px;flex-wrap:wrap}
+.t-ctrl .btn{min-width:110px}
+
+/* calendar */
+.cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.cal .dow{text-align:center;font-size:.7rem;color:var(--faint);padding:4px 0;font-weight:600}
+.day{aspect-ratio:1;border-radius:12px;background:rgba(0,0,0,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:.85rem;position:relative;border:1.5px solid transparent;cursor:pointer;min-width:0}
+.day.out{opacity:0}
+.day.today{border-color:var(--accent)}
+.day.sel{background:var(--card2)}
+.day.full{background:linear-gradient(135deg,rgba(139,77,255,.7),rgba(228,107,255,.55))}
+.day.miss{box-shadow:inset 0 0 0 1.5px rgba(255,107,139,.65)}
+.day.miss.full{box-shadow:none}
+.dots{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;max-width:90%}
+.dots i{width:6px;height:6px;border-radius:50%}
+.dots i.x{background:transparent!important;border:1.5px solid var(--danger);width:6px;height:6px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.75rem;color:var(--muted);margin-top:12px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:4px;display:inline-block}
+.entries .e{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:.9rem}
+.entries .e:last-child{border:0}
+.entries .e .v{margin-left:auto;font-size:.8rem;white-space:nowrap;text-align:right}
+
+/* shop */
+.wallet{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,rgba(255,207,90,.16),rgba(166,107,255,.1))}
+.wallet .coin{font-size:2.2rem}
+.wallet b{font-size:1.8rem;color:var(--gold)}
+.shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.reward{text-align:center;padding:16px 12px;position:relative}
+.reward .em{font-size:2rem}
+.reward .nm{font-weight:650;margin:6px 0 4px;word-break:break-word}
+.reward .cost{color:var(--gold);font-weight:700;font-size:.9rem;margin-bottom:10px}
+.reward .ed{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:9px;color:var(--muted)}
+
+/* sheet / toasts */
+.backdrop{position:fixed;inset:0;background:rgba(5,2,15,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:40;display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
+.sheet{width:100%;max-width:520px;max-height:88vh;overflow:auto;background:#1e0f40;border:1px solid var(--line);border-radius:24px 24px 0 0;padding:20px 18px calc(20px + var(--safe-b));animation:up .28s cubic-bezier(.2,.9,.3,1)}
+@media (min-width:640px){.backdrop{align-items:center}.sheet{border-radius:24px}}
+.sheet h3{font-size:1.2rem;margin-bottom:4px}
+.sheet .acts{display:flex;gap:10px;margin-top:20px}
+.sheet .acts .btn{flex:1}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.swatches button{width:32px;height:32px;border-radius:50%;border:3px solid transparent}
+.swatches button.on{border-color:#fff}
+@keyframes fade{from{opacity:0}}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.toasts{position:fixed;top:calc(64px + var(--safe-t));left:50%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:max-content;max-width:92vw}
+.toast{background:rgba(30,15,64,.95);border:1px solid var(--line);padding:10px 16px;border-radius:14px;font-weight:600;font-size:.9rem;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:up .3s;text-align:center}
+.toast.bad{color:var(--danger)}
+.celebrate{position:fixed;inset:0;z-index:70;display:grid;place-items:center;pointer-events:none;background:radial-gradient(circle,rgba(166,107,255,.35),transparent 60%);animation:fade .3s}
+.celebrate div{text-align:center;animation:pop .7s cubic-bezier(.2,1.6,.4,1)}
+.celebrate .big{font-size:clamp(2.4rem,10vw,4rem);font-weight:850;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 24px rgba(228,107,255,.6))}
+.celebrate .sub{font-size:1.1rem;font-weight:650;margin-top:4px}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top" id="hdr"></header>
+<main id="view"></main>
+<nav class="tabs" id="tabs"></nav>
+<div class="toasts" id="toasts"></div>
+
+<script>
+'use strict';
+/* ---------- helpers ---------- */
+const $=(s,r=document)=>r.querySelector(s);
+const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dkey=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parseKey=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(k,n)=>{const d=parseKey(k);d.setDate(d.getDate()+n);return dkey(d)};
+const fmtH=min=>{const h=min/60;return h<10?(Math.round(h*10)/10)+'h':Math.round(h)+'h'};
+const fmtClock=ms=>{ms=Math.max(0,ms);const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+pad(m):pad(m))+':'+pad(x)};
+
+/* ---------- game rules ---------- */
+const RANKS=[
+  {name:'Bronze',h:0,c:'#e09a6a',mult:1},
+  {name:'Silver',h:10,c:'#d5dcea',mult:1.25},
+  {name:'Gold',h:30,c:'#ffcf5a',mult:1.5},
+  {name:'Platinum',h:75,c:'#7fe8d6',mult:1.75},
+  {name:'Diamond',h:150,c:'#80c8ff',mult:2},
+  {name:'Titanium',h:300,c:'#ece6ff',mult:2.5}];
+const DIFF={easy:{label:'Easy',xp:10,gold:5},medium:{label:'Medium',xp:25,gold:12},hard:{label:'Hard',xp:50,gold:25},epic:{label:'Epic',xp:100,gold:50}};
+const COLORS=['#a66bff','#e46bff','#ff6b9a','#ffa96b','#ffd86b','#6fe3b4','#6bc8ff','#7d7bff'];
+const XP_PER_MIN=2, HABIT_XP=15, HABIT_GOLD=3, MIN_PER_GOLD=5;
+const xpForLevel=l=>Math.round(80*Math.pow(l,1.5));
+function levelInfo(total){let l=1,rem=total;while(rem>=xpForLevel(l)){rem-=xpForLevel(l);l++}const need=xpForLevel(l);return{level:l,into:Math.floor(rem),need,pct:rem/need}}
+function rankOf(min){const h=min/60;let r=RANKS[0];for(const x of RANKS)if(h>=x.h)r=x;return r}
+function rankProgress(min){const r=rankOf(min),i=RANKS.indexOf(r),n=RANKS[i+1];if(!n)return{pct:1,next:null,left:0};const h=min/60;return{pct:(h-r.h)/(n.h-r.h),next:n,left:n.h-h}}
+
+/* ---------- state ---------- */
+const KEY='questly.v1';
+function defaultState(){const t=dkey();return{
+  xp:0,gold:25,
+  skills:[{id:uid(),name:'Reading',emoji:'📚',color:'#a66bff',minutes:0,createdAt:t,penalizedThrough:t}],
+  tasks:[],
+  rewards:[{id:uid(),name:'Watch an episode',emoji:'📺',cost:40},{id:uid(),name:'Fancy coffee',emoji:'☕',cost:60},{id:uid(),name:'Gaming hour',emoji:'🎮',cost:100}],
+  purchases:[],log:{},
+  settings:{work:25,short:5,long:15,penalty:5,sound:true},
+  timer:null}}
+let S=null;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||typeof S!=='object'||!Array.isArray(S.skills))S=defaultState();
+else{const d=defaultState();S={...d,...S,settings:{...d.settings,...(S.settings||{})}}}
+let saveT=0;
+function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},120)}
+const UI={view:'home',calMonth:null,calFilter:'all',calSel:dkey(),timerMode:'pomo',today:dkey()};
+
+const getSkill=id=>S.skills.find(s=>s.id===id);
+function addLog(entry,day=dkey()){const e={id:uid(),t:Date.now(),...entry};(S.log[day]||(S.log[day]=[])).push(e);return e}
+const doneOn=(sid,day)=>(S.log[day]||[]).some(e=>e.skillId===sid&&(e.type==='habit'||e.type==='time'));
+function streak(sid){let d=dkey(),n=0;if(!doneOn(sid,d))d=addDays(d,-1);while(doneOn(sid,d)){n++;d=addDays(d,-1)}return n}
+
+/* ---------- rewards / penalties ---------- */
+function award(xp,gold,silent){
+  const before=levelInfo(S.xp).level;
+  S.xp=Math.max(0,S.xp+xp);S.gold=Math.max(0,S.gold+gold);
+  const li=levelInfo(S.xp);
+  if(li.level>before){jar.levelUp(li.pct);celebrate('LEVEL UP',`You reached level ${li.level}`)}
+  else jar.set(li.pct,xp>0);
+  if(!silent&&(xp||gold))toast(`${xp>=0?'+':''}${xp} XP  ·  ${gold>=0?'+':''}${gold} 🪙`);
+  save();
+}
+function logTime(sid,minutes,source){
+  const sk=getSkill(sid);minutes=Math.round(minutes*10)/10;if(!sk||minutes<1)return false;
+  const r0=rankOf(sk.minutes);
+  const xp=Math.round(minutes*XP_PER_MIN*r0.mult),gold=Math.round(minutes/MIN_PER_GOLD);
+  sk.minutes+=minutes;
+  addLog({type:'time',skillId:sid,minutes,xp,gold,title:source||'Focus session'});
+  award(xp,gold,true);
+  toast(`${sk.emoji} ${minutes} min · +${xp} XP · +${gold} 🪙`);
+  const r1=rankOf(sk.minutes);
+  if(r1!==r0)setTimeout(()=>celebrate('RANK UP',`${sk.name} is now ${r1.name}`),900);
+  render();return true;
+}
+function toggleHabit(sid){
+  const day=dkey(),list=S.log[day]||[],i=list.findIndex(e=>e.type==='habit'&&e.skillId===sid);
+  if(i>=0){const e=list.splice(i,1)[0];award(-e.xp,-e.gold)}
+  else{const sk=getSkill(sid);const m=rankOf(sk.minutes).mult;const xp=Math.round(HABIT_XP*m);
+    addLog({type:'habit',skillId:sid,xp,gold:HABIT_GOLD,title:'Checked in'});award(xp,HABIT_GOLD);vibrate(15)}
+  render();
+}
+function applyPenalties(){
+  const y=addDays(dkey(),-1);let lost=0,days=0;
+  for(const sk of S.skills){
+    let d=addDays(sk.penalizedThrough||sk.createdAt,1);
+    while(d<=y){
+      if(!doneOn(sk.id,d)){const p=Math.min(S.settings.penalty,S.gold);S.gold-=p;lost+=p;days++;
+        addLog({type:'penalty',skillId:sk.id,xp:0,gold:-p,title:`Missed ${sk.name}`},d)}
+      d=addDays(d,1)}
+    if(!sk.penalizedThrough||sk.penalizedThrough<y)sk.penalizedThrough=y;
+  }
+  if(days){save();setTimeout(()=>toast(`Missed ${days} habit day${days>1?'s':''} · −${lost} 🪙`,true),600)}
+}
+
+/* ---------- feedback ---------- */
+function toast(msg,bad){const t=document.createElement('div');t.className='toast'+(bad?' bad':'');t.textContent=msg;$('#toasts').appendChild(t);setTimeout(()=>{t.style.transition='opacity .4s';t.style.opacity=0;setTimeout(()=>t.remove(),400)},2400)}
+function celebrate(big,sub){const c=document.createElement('div');c.className='celebrate';c.innerHTML=`<div><div class="big">${esc(big)}</div><div class="sub">${esc(sub)}</div></div>`;document.body.appendChild(c);beep([523,659,784,1046]);vibrate([30,40,60]);setTimeout(()=>{c.style.transition='opacity .5s';c.style.opacity=0;setTimeout(()=>c.remove(),500)},2200)}
+function vibrate(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+let actx=null;
+function beep(notes=[880,660,880]){if(!S.settings.sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const t0=actx.currentTime;
+  notes.forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(actx.destination);
+    const t=t0+i*.14;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.18,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.start(t);o.stop(t+.4)})}catch(e){}}
+function notify(title,body){try{if('Notification' in window&&Notification.permission==='granted'&&document.hidden)new Notification(title,{body,icon:'icon-192.png'})}catch(e){}}
+
+/* ---------- liquid jar ---------- */
+const jar={cv:null,ctx:null,w:0,h:0,dpr:1,fill:0,vel:0,target:0,amp:5,t:0,bubbles:[],sparks:[],pending:null,
+  attach(cv){this.cv=cv;this.ctx=cv.getContext('2d');this.resize();if(!this.ro){this.ro=new ResizeObserver(()=>this.resize())}this.ro.disconnect();this.ro.observe(cv)},
+  resize(){if(!this.cv)return;const r=this.cv.getBoundingClientRect();this.dpr=Math.min(window.devicePixelRatio||1,3);this.w=r.width;this.h=r.height;this.cv.width=Math.round(r.width*this.dpr);this.cv.height=Math.round(r.height*this.dpr)},
+  set(p,gain){this.target=Math.max(0,Math.min(1,p));if(gain)this.bump()},
+  bump(){this.amp=Math.min(this.amp+9,20);for(let i=0;i<14;i++)this.spawnBubble(true)},
+  levelUp(p){this.target=1;this.pending=p;this.bump()},
+  spawnBubble(burst){this.bubbles.push({x:.2+Math.random()*.6,y:1.02,r:1.5+Math.random()*(burst?4:3),s:.0018+Math.random()*.004,wob:Math.random()*6})},
+  path(c,W,H){const nw=W*.40,nx=(W-nw)/2,ny=H*.08,sh=H*.22,bx=W*.08,bw=W*.84,by=H*.97,rr=W*.2;
+    c.beginPath();c.moveTo(nx,ny);c.lineTo(nx,sh-H*.04);c.bezierCurveTo(nx,sh+H*.02,bx,sh+H*.0,bx,sh+H*.12);
+    c.lineTo(bx,by-rr);c.quadraticCurveTo(bx,by,bx+rr,by);c.lineTo(bx+bw-rr,by);c.quadraticCurveTo(bx+bw,by,bx+bw,by-rr);
+    c.lineTo(bx+bw,sh+H*.12);c.bezierCurveTo(bx+bw,sh,nx+nw,sh+H*.02,nx+nw,sh-H*.04);c.lineTo(nx+nw,ny);c.closePath();
+    return{top:sh+H*.02,bottom:by,nx,nw,ny}},
+  frame(){
+    if(!this.cv||!this.cv.isConnected||!this.w)return;
+    const c=this.ctx,W=this.w,H=this.h;c.setTransform(this.dpr,0,0,this.dpr,0,0);c.clearRect(0,0,W,H);
+    // spring physics for a fluid, slightly sloshy fill
+    this.vel+=(this.target-this.fill)*.018;this.vel*=.86;this.fill+=this.vel;
+    if(this.pending!==null&&this.fill>.985){this.fill=0;this.vel=0;this.target=this.pending;this.pending=null;for(let i=0;i<25;i++)this.spawnBubble(true)}
+    this.amp+=(3.2+Math.abs(this.vel)*400-this.amp)*.03;this.t+=.016;
+    const g=this.path(c,W,H);
+    // glass back
+    c.save();c.fillStyle='rgba(255,255,255,.04)';c.fill();c.clip();
+    const level=g.bottom-(g.bottom-g.top)*Math.max(0,Math.min(1,this.fill));
+    const visFill=this.fill>.002;
+    if(visFill){
+      const wave=(ph,a,k)=>{c.beginPath();c.moveTo(0,H);for(let x=0;x<=W;x+=4){const y=level+Math.sin(x*k+this.t*2.2+ph)*a+Math.sin(x*k*1.9-this.t*1.6+ph)*a*.45;c.lineTo(x,y)}c.lineTo(W,H);c.closePath()};
+      wave(1.8,this.amp*1.1,.035);c.fillStyle='rgba(120,60,230,.55)';c.fill();
+      wave(0,this.amp,.028);
+      const lg=c.createLinearGradient(0,level-10,0,g.bottom);lg.addColorStop(0,'#f08cff');lg.addColorStop(.35,'#b15cff');lg.addColorStop(1,'#4b1fb0');
+      c.fillStyle=lg;c.shadowColor='rgba(228,107,255,.8)';c.shadowBlur=18;c.fill();c.shadowBlur=0;
+      // inner glow
+      const rg=c.createRadialGradient(W/2,g.bottom-(g.bottom-level)*.4,4,W/2,g.bottom-(g.bottom-level)*.4,W*.6);rg.addColorStop(0,'rgba(255,200,255,.28)');rg.addColorStop(1,'rgba(255,200,255,0)');c.fillStyle=rg;c.fillRect(0,level-20,W,H);
+      // bubbles
+      if(Math.random()<.08)this.spawnBubble();
+      this.bubbles=this.bubbles.filter(b=>{b.y-=b.s;const px=b.x*W+Math.sin(this.t*3+b.wob)*3,py=g.top+(g.bottom-g.top)*b.y;
+        if(py<level+3){if(Math.random()<.5)this.sparks.push({x:px,y:level,vy:-(.4+Math.random()*.8),life:1});return false}
+        c.beginPath();c.arc(px,py,b.r,0,7);c.strokeStyle='rgba(255,235,255,.55)';c.lineWidth=1;c.stroke();c.fillStyle='rgba(255,255,255,.12)';c.fill();return true});
+    }else this.bubbles.length=0;
+    c.restore();
+    // sparkles above surface
+    this.sparks=this.sparks.filter(s=>{s.y+=s.vy;s.life-=.02;if(s.life<=0)return false;c.beginPath();c.arc(s.x,s.y,1.6*s.life+.4,0,7);c.fillStyle=`rgba(255,210,255,${s.life})`;c.fill();return true});
+    // glass outline & highlights
+    this.path(c,W,H);c.strokeStyle='rgba(255,255,255,.32)';c.lineWidth=2.5;c.stroke();
+    c.beginPath();c.moveTo(W*.16,H*.42);c.quadraticCurveTo(W*.13,H*.66,W*.17,H*.86);c.strokeStyle='rgba(255,255,255,.28)';c.lineWidth=5;c.lineCap='round';c.stroke();
+    c.beginPath();c.moveTo(W*.2,H*.37);c.lineTo(W*.21,H*.39);c.stroke();
+    // cork
+    const cw=g.nw*1.12,cx=(W-cw)/2,cy=g.ny-H*.06,ch=H*.075;
+    const cg=c.createLinearGradient(0,cy,0,cy+ch);cg.addColorStop(0,'#c59cff');cg.addColorStop(1,'#7a46d6');
+    c.beginPath();if(c.roundRect)c.roundRect(cx,cy,cw,ch,6);else c.rect(cx,cy,cw,ch);c.fillStyle=cg;c.fill();
+    c.fillStyle='rgba(255,255,255,.25)';c.fillRect(cx+6,cy+3,cw-12,2);
+  }};
+(function loop(){jar.frame();requestAnimationFrame(loop)})();
+
+/* ---------- timer ---------- */
+function T(){if(!S.timer)S.timer={mode:'pomo',skillId:S.skills[0]?.id||'',running:false,startedAt:0,acc:0,duration:S.settings.work*60000,phase:'work',cycles:0,cdMin:25};return S.timer}
+const elapsed=()=>{const t=T();return t.acc+(t.running?Date.now()-t.startedAt:0)};
+function timerStart(){const t=T();if(t.running)return;t.running=true;t.startedAt=Date.now();save();render();
+  try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}}
+function timerPause(){const t=T();if(!t.running)return;t.acc=elapsed();t.running=false;save();render()}
+function timerReset(keepPhase){const t=T();t.running=false;t.acc=0;
+  if(!keepPhase&&t.mode==='pomo'){t.phase='work'}
+  t.duration=t.mode==='pomo'?S.settings[t.phase==='work'?'work':t.phase]*60000:t.mode==='countdown'?t.cdMin*60000:0;save();render()}
+function timerStop(){const t=T(),ms=elapsed();const isWork=t.mode!=='pomo'||t.phase==='work';
+  const ok=isWork&&t.skillId&&ms>=60000&&logTime(t.skillId,ms/60000,label(t.mode));
+  if(isWork&&ms>0&&!ok)toast(t.skillId?'Sessions under 1 minute are not logged':'Pick a skill to earn XP from timers');
+  timerReset()}
+const label=m=>({pomo:'Pomodoro',stopwatch:'Stopwatch',countdown:'Countdown'}[m]);
+function timerFinish(){const t=T();beep();vibrate([200,100,200]);
+  if(t.mode==='countdown'){notify('Countdown finished','Nice work!');const min=t.duration/60000;t.running=false;t.acc=0;
+    if(t.skillId)logTime(t.skillId,min,'Countdown');else toast('Countdown finished');timerReset();return}
+  if(t.mode==='pomo'){
+    if(t.phase==='work'){t.cycles++;if(t.skillId)logTime(t.skillId,S.settings.work,'Pomodoro');
+      t.phase=t.cycles%4===0?'long':'short';notify('Focus done','Time for a break');toast('Break time ☕');
+      t.duration=S.settings[t.phase]*60000;t.acc=0;t.running=true;t.startedAt=Date.now()}
+    else{t.phase='work';t.duration=S.settings.work*60000;t.acc=0;t.running=false;notify('Break over','Ready for the next focus round?');toast('Break over — ready to focus?')}
+    save();render()}}
+setInterval(()=>{const t=S.timer;if(t&&t.running&&t.mode!=='stopwatch'&&elapsed()>=t.duration)timerFinish();updateTimerUI();
+  if(dkey()!==UI.today){UI.today=dkey();applyPenalties();render()}},250);
+function updateTimerUI(){const t=S.timer;const pill=$('#tpill');
+  if(t&&(t.running||t.acc>0)){const v=t.mode==='stopwatch'?elapsed():t.duration-elapsed();if(pill){pill.classList.remove('hidden');pill.textContent=(t.running?'⏱ ':'⏸ ')+fmtClock(v)}}
+  else if(pill)pill.classList.add('hidden');
+  const el=$('#tm-time');if(!el||!t)return;
+  const e=elapsed();let shown,pct;
+  if(t.mode==='stopwatch'){shown=e;pct=(e%3600000)/3600000}else{shown=t.duration-e;pct=t.duration?Math.min(1,e/t.duration):0}
+  el.textContent=fmtClock(shown);const ring=$('#tm-ring');if(ring)ring.style.strokeDashoffset=String(ring.dataset.len*(1-pct));}
+
+/* ---------- icons ---------- */
+const IC={
+  home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+  tasks:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M13 18h7"/><path d="M3 5l1.5 1.5L7 4M3 11l1.5 1.5L7 10M7 17.5h2"/></svg>',
+  timer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>',
+  cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  shop:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
+  gear:'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'};
+const TABS=[['home','Home'],['tasks','Quests'],['timer','Focus'],['cal','Calendar'],['shop','Shop']];
+
+/* ---------- render ---------- */
+function render(){
+  const li=levelInfo(S.xp);
+  $('#hdr').innerHTML=`<div class="brand"><i>✦</i>Questly</div>
+    <span class="pill timer hidden" id="tpill" data-act="tab" data-v="timer"></span>
+    <span class="pill">Lv ${li.level}</span><span class="pill gold">🪙 ${S.gold}</span>
+    <button class="icon-btn" data-act="settings" aria-label="Settings">${IC.gear}</button>`;
+  $('#tabs').innerHTML=TABS.map(([k,l])=>`<button class="${UI.view===k?'on':''}" data-act="tab" data-v="${k}">${IC[k]}<span>${l}</span></button>`).join('');
+  const v=$('#view');
+  v.innerHTML=({home:vHome,tasks:vTasks,timer:vTimer,cal:vCal,shop:vShop}[UI.view])();
+  if(UI.view==='home'){jar.attach($('#jar'));jar.set(li.pct)}
+  updateTimerUI();
+}
+
+function vHome(){
+  const li=levelInfo(S.xp),today=dkey();
+  const totalMin=S.skills.reduce((a,s)=>a+s.minutes,0),doneT=S.skills.filter(s=>doneOn(s.id,today)).length;
+  const cards=S.skills.map(s=>{const r=rankOf(s.minutes),p=rankProgress(s.minutes),st=streak(s.id);
+    const checked=(S.log[today]||[]).some(e=>e.type==='habit'&&e.skillId===s.id),part=!checked&&doneOn(s.id,today);
+    return `<div class="card skill" data-act="skill" data-id="${s.id}">
+      <div class="sk-emoji" style="background:${s.color}2e">${esc(s.emoji)}</div>
+      <div class="sk-main"><div class="sk-top"><b>${esc(s.name)}</b><span class="rank" style="--rc:${r.c}">${r.name}</span></div>
+        <div class="bar"><i style="width:${(p.pct*100).toFixed(1)}%;background:linear-gradient(90deg,${r.c},${p.next?p.next.c:r.c})"></i></div>
+        <div class="sk-meta">${fmtH(s.minutes)} logged${st?` · 🔥 ${st}`:''} · ×${r.mult} XP${p.next?` · ${p.left<1?Math.ceil(p.left*60)+'m':Math.ceil(p.left*10)/10+'h'} to ${p.next.name}`:' · Max rank'}</div></div>
+      <button class="check ${checked?'on':part?'part':''}" data-act="habit" data-id="${s.id}" aria-label="Check in today">✓</button></div>`}).join('');
+  return `<section class="home">
+    <div class="card jar-card">
+      <div class="jar-wrap"><canvas id="jar" aria-label="XP jar ${Math.round(li.pct*100)}% full"></canvas></div>
+      <div class="lvl-big">Level <b>${li.level}</b></div>
+      <div class="muted" style="font-size:.88rem;margin-top:2px">${li.into} / ${li.need} XP</div>
+      <div class="stats"><div><b>${fmtH(totalMin)}</b><span>total time</span></div><div><b>${doneT}/${S.skills.length}</b><span>habits today</span></div><div><b style="color:var(--gold)">${S.gold}</b><span>gold</span></div></div>
+    </div>
+    <div>
+      <div class="sec-h" style="margin-top:4px"><h2>Skills & habits</h2><button class="btn sm" data-act="skill-new">+ New</button></div>
+      ${cards||'<div class="card empty">Add a skill or habit to start earning XP.</div>'}
+      <div class="card" style="margin-top:6px"><div class="muted" style="font-size:.82rem">Rank ladder — hours on a skill · XP multiplier</div>
+        <div class="ladder">${RANKS.map(r=>`<div style="--rc:${r.c}"><i></i><b style="color:${r.c}">${r.name}</b><br>${r.h}h · ×${r.mult}</div>`).join('')}</div>
+        <div class="faint" style="font-size:.75rem;margin-top:12px">Check in daily, or log time, to keep a habit alive. Missing a day costs ${S.settings.penalty} 🪙 per habit.</div></div>
+    </div></section>`;
+}
+
+function taskHTML(n){
+  const kids=n.children||[],dn=kids.filter(k=>k.done).length;
+  return `<li><div class="trow ${n.done?'done':''}">
+    <button class="tog" data-act="t-open" data-id="${n.id}" aria-label="Expand">${kids.length?(n.open===false?'▸':'▾'):'·'}</button>
+    <button class="tcheck" data-act="t-done" data-id="${n.id}" aria-label="Complete">✓</button>
+    <div class="ttitle" data-act="t-edit" data-id="${n.id}"><span class="tt">${esc(n.title)}</span><span class="dtag d-${n.diff}">${DIFF[n.diff].label}</span>${kids.length?`<span class="tcount">${dn}/${kids.length}</span>`:''}</div>
+    <button class="tadd" data-act="t-sub" data-id="${n.id}" aria-label="Add subtask">＋</button></div>
+    ${kids.length&&n.open!==false?`<ul>${kids.map(taskHTML).join('')}</ul>`:''}</li>`}
+function vTasks(){
+  return `<div class="sec-h"><h2>Quests</h2><button class="btn sm ghost" data-act="t-clear">Clear completed</button></div>
+  <form class="card add-task" data-form="task-add"><input type="text" name="title" placeholder="Add a quest…" autocomplete="off" required>
+    <select name="diff">${Object.entries(DIFF).map(([k,d])=>`<option value="${k}" ${k==='medium'?'selected':''}>${d.label}</option>`).join('')}</select>
+    <button class="btn">Add</button></form>
+  <div class="chips" style="margin:10px 2px 4px">${Object.entries(DIFF).map(([k,d])=>`<span class="dtag d-${k}" style="margin:0">${d.label} +${d.xp} XP · +${d.gold} 🪙</span>`).join('')}</div>
+  <div class="card" style="margin-top:10px;padding:8px">${S.tasks.length?`<ul class="tree">${S.tasks.map(taskHTML).join('')}</ul>`:'<div class="empty">No quests yet. Tap ＋ on any quest to add subtasks — as deep as you like.</div>'}</div>`;
+}
+
+function vTimer(){
+  const t=T();if(UI.timerMode!==t.mode&&!(t.running||t.acc>0))t.mode=UI.timerMode;UI.timerMode=t.mode;
+  if(!t.running&&t.acc===0)t.duration=t.mode==='pomo'?S.settings[t.phase==='work'?'work':t.phase]*60000:t.mode==='countdown'?t.cdMin*60000:0;
+  const R=120,len=2*Math.PI*R,active=t.running||t.acc>0;
+  const phaseLbl=t.mode==='pomo'?({work:'Focus',short:'Short break',long:'Long break'}[t.phase]):t.mode==='stopwatch'?'Stopwatch':'Countdown';
+  const sk=getSkill(t.skillId);
+  const rate=sk?`Earning ${Math.round(XP_PER_MIN*rankOf(sk.minutes).mult*10)/10} XP/min on ${esc(sk.name)} (${rankOf(sk.minutes).name})`:'Pick a skill to earn XP & gold';
+  return `<div class="sec-h"><h2>Focus</h2></div>
+  <div class="card timer-card">
+    <div class="seg">${[['pomo','Pomodoro'],['stopwatch','Stopwatch'],['countdown','Countdown']].map(([k,l])=>`<button class="${t.mode===k?'on':''}" data-act="t-mode" data-v="${k}">${l}</button>`).join('')}</div>
+    <div class="ring"><svg viewBox="0 0 260 260"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b4dff"/><stop offset=".6" stop-color="#c15bff"/><stop offset="1" stop-color="#ff6bd6"/></linearGradient></defs>
+      <circle cx="130" cy="130" r="${R}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="12"/>
+      <circle id="tm-ring" data-len="${len}" cx="130" cy="130" r="${R}" fill="none" stroke="url(#rg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${len}" stroke-dashoffset="${len}" style="transition:stroke-dashoffset .25s linear;filter:drop-shadow(0 0 8px rgba(198,107,255,.6))"/></svg>
+      <div class="tt"><span>${phaseLbl}</span><b id="tm-time">00:00</b>${t.mode==='pomo'?`<span style="font-size:.75rem">${'●'.repeat(t.cycles%4)}${'○'.repeat(4-t.cycles%4)}</span>`:''}</div></div>
+    ${t.mode==='countdown'&&!active?`<div class="chips" style="justify-content:center;margin-bottom:12px">${[5,10,15,25,30,45,60,90].map(m=>`<button class="chip ${t.cdMin===m?'on':''}" data-act="cd-set" data-v="${m}">${m}m</button>`).join('')}<button class="chip" data-act="cd-custom">Custom</button></div>`:''}
+    <div class="t-ctrl">
+      ${t.running?`<button class="btn" data-act="t-pause">Pause</button>`:`<button class="btn" data-act="t-start">${t.acc>0?'Resume':'Start'}</button>`}
+      ${active?`<button class="btn ghost" data-act="t-stop">${t.mode==='pomo'&&t.phase!=='work'?'Skip break':'Stop & log'}</button><button class="btn ghost" data-act="t-reset">Discard</button>`:''}
+    </div>
+    <label class="f" style="text-align:left">Skill for this session</label>
+    <select data-change="t-skill">${'<option value="">— None —</option>'+S.skills.map(s=>`<option value="${s.id}" ${s.id===t.skillId?'selected':''}>${esc(s.emoji)} ${esc(s.name)}</option>`).join('')}</select>
+    <div class="faint" style="font-size:.78rem;margin-top:10px">${rate} · 1 🪙 per ${MIN_PER_GOLD} min</div>
+    ${t.mode==='pomo'?`<div class="faint" style="font-size:.78rem;margin-top:6px">${S.settings.work}m focus · ${S.settings.short}m break · ${S.settings.long}m long break every 4 — change in settings</div>`:''}
+  </div>`;
+}
+
+function vCal(){
+  if(!UI.calMonth){const n=new Date();UI.calMonth=new Date(n.getFullYear(),n.getMonth(),1)}
+  const m=UI.calMonth,y=m.getFullYear(),mo=m.getMonth(),first=(new Date(y,mo,1).getDay()+6)%7,days=new Date(y,mo+1,0).getDate(),today=dkey();
+  const skills=UI.calFilter==='all'?S.skills:S.skills.filter(s=>s.id===UI.calFilter);
+  let cells='';
+  for(let i=0;i<first;i++)cells+='<div class="day out"></div>';
+  for(let d=1;d<=days;d++){
+    const k=`${y}-${pad(mo+1)}-${pad(d)}`;
+    const tracked=skills.filter(s=>k>s.createdAt||(k===s.createdAt));
+    const done=tracked.filter(s=>doneOn(s.id,k)),missed=tracked.filter(s=>k>s.createdAt&&k<today&&!doneOn(s.id,k));
+    const full=tracked.length&&done.length===tracked.length;
+    const dots=UI.calFilter==='all'?done.map(s=>`<i style="background:${s.color}"></i>`).join('')+missed.map(()=>'<i class="x"></i>').join(''):(missed.length?'<i class="x"></i>':'');
+    cells+=`<div class="day ${k===today?'today':''} ${k===UI.calSel?'sel':''} ${full?'full':''} ${missed.length?'miss':''}" data-act="cal-day" data-v="${k}"><span>${d}</span><div class="dots">${full&&UI.calFilter!=='all'?'':dots}</div></div>`;
+  }
+  const ents=(S.log[UI.calSel]||[]).slice().sort((a,b)=>a.t-b.t);
+  const missSel=skills.filter(s=>UI.calSel>s.createdAt&&UI.calSel<today&&!doneOn(s.id,UI.calSel));
+  const icon=e=>e.type==='task'?'⚔️':e.type==='purchase'?'🛍️':e.type==='penalty'?'💔':(getSkill(e.skillId)?.emoji||'✦');
+  const desc=e=>{const sk=getSkill(e.skillId);if(e.type==='time')return`${esc(sk?.name||'Skill')} · ${e.minutes} min <span class="faint">(${esc(e.title)})</span>`;if(e.type==='habit')return`${esc(sk?.name||'Habit')} · checked in`;return esc(e.title)};
+  const selD=parseKey(UI.calSel);
+  return `<div class="sec-h"><h2>Calendar</h2></div>
+  <div class="chips" style="margin-bottom:12px"><button class="chip ${UI.calFilter==='all'?'on':''}" data-act="cal-f" data-v="all">All habits</button>${S.skills.map(s=>`<button class="chip ${UI.calFilter===s.id?'on':''}" data-act="cal-f" data-v="${s.id}">${esc(s.emoji)} ${esc(s.name)}</button>`).join('')}</div>
+  <div class="card">
+    <div class="cal-h"><button class="icon-btn" data-act="cal-m" data-v="-1">‹</button><b>${m.toLocaleString(undefined,{month:'long',year:'numeric'})}</b><button class="icon-btn" data-act="cal-m" data-v="1">›</button></div>
+    <div class="cal">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div class="dow">${d}</div>`).join('')}${cells}</div>
+    <div class="legend"><span><i style="background:var(--grad)"></i>All done</span><span><i style="background:var(--accent)"></i>Habit done</span><span><i style="border:1.5px solid var(--danger)"></i>Missed</span></div>
+  </div>
+  <div class="card entries" style="margin-top:12px"><b>${selD.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}</b>
+    ${missSel.map(s=>`<div class="e"><span>💔</span><span>Skipped ${esc(s.name)}</span></div>`).join('')}
+    ${ents.map(e=>`<div class="e"><span>${icon(e)}</span><span>${desc(e)}</span><span class="v">${e.xp?`<span style="color:var(--accent2)">${e.xp>0?'+':''}${e.xp} XP</span><br>`:''}${e.gold?`<span style="color:${e.gold<0?'var(--danger)':'var(--gold)'}">${e.gold>0?'+':''}${e.gold} 🪙</span>`:''}</span></div>`).join('')}
+    ${!ents.length&&!missSel.length?'<div class="faint" style="padding:12px 0 2px;font-size:.9rem">Nothing logged this day.</div>':''}</div>`;
+}
+
+function vShop(){
+  const hist=S.purchases.slice(-15).reverse();
+  return `<div class="sec-h"><h2>Reward shop</h2><button class="btn sm" data-act="rw-new">+ Reward</button></div>
+  <div class="card wallet"><span class="coin">🪙</span><div><b>${S.gold}</b><div class="muted" style="font-size:.82rem">gold to spend · harder quests pay more</div></div></div>
+  <div class="shop" style="margin-top:12px">${S.rewards.map(r=>`<div class="card reward"><button class="ed" data-act="rw-edit" data-id="${r.id}" aria-label="Edit">✎</button>
+    <div class="em">${esc(r.emoji||'🎁')}</div><div class="nm">${esc(r.name)}</div><div class="cost">${r.cost} 🪙</div>
+    <button class="btn sm" style="width:100%" data-act="rw-buy" data-id="${r.id}" ${S.gold<r.cost?'disabled':''}>${S.gold<r.cost?`Need ${r.cost-S.gold}`:'Redeem'}</button></div>`).join('')||'<div class="card empty" style="grid-column:1/-1">Create your own rewards and set their price.</div>'}</div>
+  ${hist.length?`<div class="sec-h"><h2>Recently redeemed</h2></div><div class="card entries">${hist.map(p=>`<div class="e"><span>${esc(p.emoji||'🎁')}</span><span>${esc(p.name)}<br><span class="faint" style="font-size:.78rem">${new Date(p.t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span></span><span class="v" style="color:var(--gold)">−${p.cost} 🪙</span></div>`).join('')}</div>`:''}`;
+}
+
+/* ---------- sheets ---------- */
+function sheet(html,onSubmit,onMount){
+  const b=document.createElement('div');b.className='backdrop';b.innerHTML=`<form class="sheet">${html}</form>`;document.body.appendChild(b);
+  const close=()=>b.remove();
+  b.addEventListener('click',e=>{if(e.target===b)close();const a=e.target.closest('[data-close]');if(a){e.preventDefault();close()}});
+  const f=b.querySelector('form');f.addEventListener('submit',e=>{e.preventDefault();const r=onSubmit&&onSubmit(new FormData(f),e.submitter);if(r!==false)close()});
+  onMount&&onMount(f,close);const first=f.querySelector('input[type=text],input[type=number]');if(first&&matchMedia('(pointer:fine)').matches)first.focus();
+  return close;
+}
+function skillForm(s){
+  const isNew=!s;s=s||{name:'',emoji:'✨',color:COLORS[S.skills.length%COLORS.length]};
+  sheet(`<h3>${isNew?'New skill / habit':'Edit skill'}</h3>
+    <label class="f">Name</label><input type="text" name="name" value="${esc(s.name)}" placeholder="e.g. Guitar, Running, Meditation" required maxlength="40">
+    <label class="f">Emoji</label><input type="text" name="emoji" value="${esc(s.emoji)}" maxlength="4">
+    <label class="f">Colour</label><div class="swatches">${COLORS.map(c=>`<button type="button" class="${c===s.color?'on':''}" style="background:${c}" data-c="${c}"></button>`).join('')}</div>
+    <input type="hidden" name="color" value="${s.color}">
+    <div class="acts">${isNew?'':'<button type="submit" class="btn danger" value="del">Delete</button>'}<button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" value="ok">Save</button></div>`,
+  (fd,sub)=>{
+    if(sub&&sub.value==='del'){if(!confirm(`Delete "${s.name}"? Its logged hours will be removed.`))return false;S.skills=S.skills.filter(x=>x.id!==s.id);save();render();return}
+    const name=fd.get('name').trim();if(!name)return false;
+    if(isNew){const t=dkey();S.skills.push({id:uid(),name,emoji:fd.get('emoji').trim()||'✨',color:fd.get('color'),minutes:0,createdAt:t,penalizedThrough:t});toast('New skill added')}
+    else{s.name=name;s.emoji=fd.get('emoji').trim()||'✨';s.color=fd.get('color')}
+    save();render()},
+  f=>f.querySelector('.swatches').addEventListener('click',e=>{const c=e.target.dataset.c;if(!c)return;f.color.value=c;f.querySelectorAll('.swatches button').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}));
+}
+function skillSheet(s){
+  const r=rankOf(s.minutes),p=rankProgress(s.minutes);
+  sheet(`<div class="row-g"><div class="sk-emoji" style="background:${s.color}2e">${esc(s.emoji)}</div><div><h3>${esc(s.name)}</h3><span class="rank" style="--rc:${r.c}">${r.name} · ×${r.mult} XP</span></div></div>
+    <div class="stats" style="margin-top:16px"><div><b>${fmtH(s.minutes)}</b><span>logged</span></div><div><b>🔥 ${streak(s.id)}</b><span>day streak</span></div><div><b>${p.next?Math.ceil(p.left*10)/10+'h':'—'}</b><span>${p.next?'to '+p.next.name:'max rank'}</span></div></div>
+    <div class="bar" style="margin-top:14px"><i style="width:${p.pct*100}%"></i></div>
+    <label class="f">Log time manually (minutes)</label>
+    <div class="row-g"><input type="number" name="min" min="1" max="1440" placeholder="30" inputmode="numeric"><button class="btn" value="log">Log</button></div>
+    <div class="acts"><button type="submit" class="btn ghost" value="edit">Edit</button><button type="submit" class="btn" value="focus">Start focus timer</button></div>`,
+  (fd,sub)=>{const v=sub&&sub.value;
+    if(v==='log'){const m=Number(fd.get('min'));if(!(m>=1))return false;logTime(s.id,Math.min(m,1440),'Manual log')}
+    else if(v==='edit')setTimeout(()=>skillForm(s),10);
+    else if(v==='focus'){const t=T();if(!(t.running||t.acc>0))t.skillId=s.id;else toast('A timer is already running');UI.view='timer';save();render()}});
+}
+function taskForm(node,parentId){
+  const isNew=!node;node=node||{title:'',diff:'medium'};
+  sheet(`<h3>${isNew?(parentId?'Add subtask':'New quest'):'Edit quest'}</h3>
+    <label class="f">Title</label><input type="text" name="title" value="${esc(node.title)}" required maxlength="140">
+    <label class="f">Difficulty</label><div class="seg">${Object.entries(DIFF).map(([k,d])=>`<button type="button" class="${node.diff===k?'on':''}" data-d="${k}">${d.label}</button>`).join('')}</div>
+    <input type="hidden" name="diff" value="${node.diff}">
+    <div class="faint" id="dinfo" style="font-size:.8rem;margin-top:8px"></div>
+    <div class="acts">${isNew?'':'<button type="submit" class="btn danger" value="del">Delete</button>'}<button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" value="ok">Save</button></div>`,
+  (fd,sub)=>{
+    if(sub&&sub.value==='del'){const cnt=countNodes(node.children||[]);if(cnt&&!confirm(`Delete this quest and its ${cnt} subtask${cnt>1?'s':''}?`))return false;removeNode(node.id);save();render();return}
+    const title=fd.get('title').trim();if(!title)return false;
+    if(isNew){const n={id:uid(),title,diff:fd.get('diff'),done:false,open:true,children:[]};
+      if(parentId){const p=findNode(parentId);p.node.children.push(n);p.node.open=true}else S.tasks.push(n)}
+    else{node.title=title;if(!node.done)node.diff=fd.get('diff')}
+    save();render()},
+  f=>{const info=()=>{const d=DIFF[f.diff.value];f.querySelector('#dinfo').textContent=`Completing earns +${d.xp} XP and +${d.gold} gold`+(node.done?' (already completed — difficulty locked)':'')};info();
+    f.querySelector('.seg').addEventListener('click',e=>{const k=e.target.dataset.d;if(!k||node.done)return;f.diff.value=k;f.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.d===k));info()})});
+}
+function rewardForm(r){
+  const isNew=!r;r=r||{name:'',emoji:'🎁',cost:50};
+  sheet(`<h3>${isNew?'New reward':'Edit reward'}</h3>
+    <label class="f">Reward name</label><input type="text" name="name" value="${esc(r.name)}" placeholder="e.g. Movie night" required maxlength="50">
+    <div class="row-g"><div style="flex:1"><label class="f">Emoji</label><input type="text" name="emoji" value="${esc(r.emoji)}" maxlength="4"></div>
+    <div style="flex:1"><label class="f">Cost (gold)</label><input type="number" name="cost" value="${r.cost}" min="1" max="100000" required inputmode="numeric"></div></div>
+    <div class="acts">${isNew?'':'<button type="submit" class="btn danger" value="del">Delete</button>'}<button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" value="ok">Save</button></div>`,
+  (fd,sub)=>{if(sub&&sub.value==='del'){S.rewards=S.rewards.filter(x=>x.id!==r.id);save();render();return}
+    const name=fd.get('name').trim(),cost=Math.max(1,Math.round(Number(fd.get('cost'))||0));if(!name)return false;
+    if(isNew)S.rewards.push({id:uid(),name,emoji:fd.get('emoji').trim()||'🎁',cost});else Object.assign(r,{name,emoji:fd.get('emoji').trim()||'🎁',cost});
+    save();render()});
+}
+function settingsSheet(){
+  const st=S.settings;
+  sheet(`<h3>Settings</h3>
+    <div class="row-g"><div style="flex:1"><label class="f">Focus (min)</label><input type="number" name="work" value="${st.work}" min="1" max="180"></div>
+    <div style="flex:1"><label class="f">Break</label><input type="number" name="short" value="${st.short}" min="1" max="60"></div>
+    <div style="flex:1"><label class="f">Long break</label><input type="number" name="long" value="${st.long}" min="1" max="90"></div></div>
+    <label class="f">Gold lost per missed habit day</label><input type="number" name="penalty" value="${st.penalty}" min="0" max="1000">
+    <label class="f">Sounds</label><div class="seg"><button type="button" data-s="1" class="${st.sound?'on':''}">On</button><button type="button" data-s="0" class="${st.sound?'':'on'}">Off</button></div><input type="hidden" name="sound" value="${st.sound?1:0}">
+    <label class="f">Backup</label><div class="row-g"><button type="button" class="btn ghost" style="flex:1" data-x="export">Export data</button><button type="button" class="btn ghost" style="flex:1" data-x="import">Import data</button></div>
+    <input type="file" accept="application/json" class="hidden" id="impf">
+    <div class="acts"><button type="submit" class="btn danger" value="reset">Reset all</button><button class="btn" value="ok">Save</button></div>
+    <div class="faint" style="font-size:.75rem;margin-top:14px;text-align:center">Your progress is stored on this device. Export a backup to move it to another device.</div>`,
+  (fd,sub)=>{if(sub&&sub.value==='reset'){if(!confirm('Erase ALL progress, skills, quests and rewards?'))return false;S=defaultState();save();render();return}
+    const n=(k,lo,hi,d)=>Math.min(hi,Math.max(lo,Math.round(Number(fd.get(k)))||d));
+    st.work=n('work',1,180,25);st.short=n('short',1,60,5);st.long=n('long',1,90,15);st.penalty=Math.min(1000,Math.max(0,Math.round(Number(fd.get('penalty'))||0)));st.sound=fd.get('sound')==='1';
+    save();render();toast('Settings saved')},
+  (f,close)=>{
+    f.querySelector('.seg').addEventListener('click',e=>{const v=e.target.dataset.s;if(v==null)return;f.sound.value=v;f.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.s===v))});
+    f.querySelector('[data-x=export]').onclick=()=>{const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`questly-backup-${dkey()}.json`;document.body.appendChild(a);a.click();a.remove()};
+    const inp=f.querySelector('#impf');f.querySelector('[data-x=import]').onclick=()=>inp.click();
+    inp.onchange=()=>{const file=inp.files[0];if(!file)return;file.text().then(txt=>{try{const d=JSON.parse(txt);if(!Array.isArray(d.skills))throw 0;if(!confirm('Replace current progress with this backup?'))return;S={...defaultState(),...d};save();close();render();toast('Backup restored')}catch(e){toast('That file is not a Questly backup',true)}})};
+  });
+}
+
+/* ---------- task tree utils ---------- */
+function findNode(id,list=S.tasks,parent=null){for(const n of list){if(n.id===id)return{node:n,list,parent};const r=findNode(id,n.children||[],n);if(r)return r}return null}
+function removeNode(id){const r=findNode(id);if(r)r.list.splice(r.list.indexOf(r.node),1)}
+const countNodes=l=>l.reduce((a,n)=>a+1+countNodes(n.children||[]),0);
+function toggleTask(id){const {node}=findNode(id);const d=DIFF[node.diff];
+  if(!node.done){node.done=true;node.doneDay=dkey();addLog({type:'task',taskId:id,title:node.title,xp:d.xp,gold:d.gold},node.doneDay);award(d.xp,d.gold);vibrate(15)}
+  else{node.done=false;const l=S.log[node.doneDay]||[];const i=l.findIndex(e=>e.type==='task'&&e.taskId===id);
+    if(i>=0){const e=l.splice(i,1)[0];award(-e.xp,-e.gold)}delete node.doneDay}
+  save();render()}
+function clearDone(list){return list.filter(n=>!n.done).map(n=>({...n,children:clearDone(n.children||[])}))}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const el=e.target.closest('[data-act]');if(!el||el.closest('.sheet'))return;
+  const a=el.dataset.act,id=el.dataset.id,v=el.dataset.v;
+  switch(a){
+    case 'tab':UI.view=v;render();window.scrollTo(0,0);break;
+    case 'settings':settingsSheet();break;
+    case 'skill':skillSheet(getSkill(id));break;
+    case 'skill-new':skillForm();break;
+    case 'habit':e.stopPropagation();toggleHabit(id);break;
+    case 't-open':{const n=findNode(id).node;if(n.children?.length){n.open=n.open===false;save();render()}break}
+    case 't-done':toggleTask(id);break;
+    case 't-edit':taskForm(findNode(id).node);break;
+    case 't-sub':taskForm(null,id);break;
+    case 't-clear':S.tasks=clearDone(S.tasks);save();render();break;
+    case 't-mode':{const t=T();if((t.running||t.acc>0)&&t.mode!==v){toast('Stop or discard the current timer first');break}UI.timerMode=v;t.mode=v;t.phase='work';timerReset();break}
+    case 't-start':timerStart();break;
+    case 't-pause':timerPause();break;
+    case 't-stop':{const t=T();if(t.mode==='pomo'&&t.phase!=='work'){t.phase='work';timerReset(true)}else timerStop();break}
+    case 't-reset':if(elapsed()<60000||confirm('Discard this session without logging it?'))timerReset();break;
+    case 'cd-set':T().cdMin=Number(v);timerReset();break;
+    case 'cd-custom':sheet(`<h3>Custom countdown</h3><div class="row-g"><div style="flex:1"><label class="f">Hours</label><input type="number" name="h" min="0" max="12" value="0" inputmode="numeric"></div><div style="flex:1"><label class="f">Minutes</label><input type="number" name="m" min="0" max="59" value="20" inputmode="numeric"></div></div><div class="acts"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn">Set</button></div>`,
+      fd=>{const m=(Number(fd.get('h'))||0)*60+(Number(fd.get('m'))||0);if(m<1)return false;T().cdMin=Math.min(m,720);timerReset()});break;
+    case 'cal-m':UI.calMonth=new Date(UI.calMonth.getFullYear(),UI.calMonth.getMonth()+Number(v),1);render();break;
+    case 'cal-f':UI.calFilter=v;render();break;
+    case 'cal-day':UI.calSel=v;render();break;
+    case 'rw-new':rewardForm();break;
+    case 'rw-edit':rewardForm(S.rewards.find(r=>r.id===id));break;
+    case 'rw-buy':{const r=S.rewards.find(r=>r.id===id);if(!r||S.gold<r.cost)break;if(!confirm(`Redeem "${r.name}" for ${r.cost} gold?`))break;
+      S.gold-=r.cost;S.purchases.push({name:r.name,emoji:r.emoji,cost:r.cost,t:Date.now()});addLog({type:'purchase',title:`Redeemed ${r.name}`,xp:0,gold:-r.cost});save();render();celebrate('ENJOY!',`${r.emoji} ${r.name}`);break}
+  }
+});
+document.addEventListener('submit',e=>{const f=e.target;if(f.dataset.form==='task-add'){e.preventDefault();const title=f.elements.title.value.trim();if(!title)return;
+  S.tasks.push({id:uid(),title,diff:f.elements.diff.value,done:false,open:true,children:[]});save();render();setTimeout(()=>$('[data-form=task-add] input')?.focus(),0)}});
+document.addEventListener('change',e=>{if(e.target.dataset.change==='t-skill'){T().skillId=e.target.value;save();render()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateTimerUI();if(dkey()!==UI.today){UI.today=dkey();applyPenalties();render()}}});
+window.addEventListener('pagehide',()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}});
+
+/* ---------- boot ---------- */
+applyPenalties();
+jar.fill=levelInfo(S.xp).pct*.0; // start empty and pour in on load
+render();
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
