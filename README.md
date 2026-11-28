@@ -10,6 +10,11 @@ A gamified habit tracker. It's a Progressive Web App (PWA), so one codebase runs
 - **Quests.** A to-do list with subtasks nested to any depth. Difficulty sets the reward: Easy +10 XP / 5 gold, Medium +25 / 12, Hard +50 / 25, Epic +100 / 50.
 - **Gold and shop.** Create your own rewards with any name, emoji and price, then redeem them with gold.
 - **Calendar.** See what you did each day and which habit days you missed. Each missed day costs gold (5 by default; you can change this in Settings).
+- **Stats.** Quests completed today, yesterday, this week, last week, the last 7 and 30 days, this month and all time, with habits done, focus time and XP. A 30-day bar chart and focus hours per skill for the week.
+- **Don't break the chain.** Every habit shows a 14-day chain on Home and a 30-day grid in its details. Check-ins show your chain length, and 3, 7, 14, 30, 50, 100 and 365 days trigger a celebration. A missed day shows "Chain broken".
+- **Radar.** A radar chart of your skills, or of RPG attributes (Strength, Intelligence, Creativity, Discipline, Charisma, or your own) that grow with the hours of the skills tagged with them. Tap **Pop out** for a floating, draggable mini radar that stays on screen on every page.
+- **Decide.** Roll a die with one side per unfinished quest (3 to 20 sides), or flip a coin between two quests. Both are animated and finish in under 3 seconds.
+- **Navigation.** Phone: Home, Quests and Focus in the bottom bar, the calendar icon top right, and the ☰ menu top left for Stats, Radar, Decide and Shop. iPad and desktop: every page in the sidebar.
 - **Backup.** Export and import your data in Settings. Data is stored on the device.
 
 ## Run it locally

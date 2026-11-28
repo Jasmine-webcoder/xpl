@@ -193,6 +193,89 @@ label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
 .celebrate .big{font-size:clamp(2.4rem,10vw,4rem);font-weight:850;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 24px rgba(228,107,255,.6))}
 .celebrate .sub{font-size:1.1rem;font-weight:650;margin-top:4px}
 @keyframes pop{from{transform:scale(.3);opacity:0}}
+
+/* header / nav additions */
+.icon-btn svg{width:20px;height:20px}
+.icon-btn.on{background:var(--grad);color:#fff}
+@media (max-width:999px){nav.tabs button.x{display:none}}
+@media (max-width:420px){.brand .bt{display:none}}
+@media (min-width:1000px){#menuBtn{display:none}}
+.drawer-bd{position:fixed;inset:0;z-index:45;background:rgba(5,2,15,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:fade .2s}
+.drawer{position:fixed;top:0;bottom:0;left:0;z-index:46;width:min(280px,82vw);background:#1e0f40;border-right:1px solid var(--line);padding:calc(18px + var(--safe-t)) 14px 20px;display:flex;flex-direction:column;gap:4px;animation:slidein .26s cubic-bezier(.2,.9,.3,1);box-shadow:20px 0 50px rgba(0,0,0,.4)}
+.drawer button{display:flex;align-items:center;gap:14px;padding:13px 14px;border-radius:14px;font-weight:600;color:var(--muted);text-align:left}
+.drawer button svg{width:22px;height:22px}
+.drawer button.on{background:var(--card2);color:#fff}
+@keyframes slidein{from{transform:translateX(-100%)}}
+
+/* chain */
+.chain{display:flex;gap:3px;margin-top:9px}
+.lk{flex:1;min-width:0;height:9px;border-radius:6px;border:1.5px solid rgba(255,255,255,.14)}
+.lk.done{background:var(--grad);border-color:transparent;box-shadow:0 0 6px rgba(198,107,255,.45)}
+.lk.jl{margin-left:-3px;border-top-left-radius:0;border-bottom-left-radius:0}
+.lk.jr{border-top-right-radius:0;border-bottom-right-radius:0}
+.lk.miss{border:1.5px dashed rgba(255,107,139,.75);background:rgba(255,107,139,.08)}
+.lk.pre{opacity:.3}
+.lk.today{border-color:var(--accent);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 3px rgba(166,107,255,.28);border-color:#e9d8ff}}
+.broke{color:#ff8fa8}
+.cgrid{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:8px}
+.cgrid .lk{height:auto;aspect-ratio:1;border-radius:5px}
+
+/* stats */
+.pgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media (min-width:720px){.pgrid{grid-template-columns:repeat(4,1fr)}}
+.pcard{padding:14px}
+.pcard .pt{font-size:.78rem;color:var(--muted);display:block}
+.pcard>b{display:block;font-size:2rem;font-weight:750;margin:2px 0 0;line-height:1.15}
+.pl{font-size:.75rem;color:var(--muted)}
+.ps{font-size:.72rem;color:var(--faint);margin-top:6px;line-height:1.35}
+.dl{font-weight:700;margin-left:4px;white-space:nowrap}.dl.up{color:var(--ok)}.dl.dn{color:var(--danger)}
+.chart{padding:14px 10px 8px}
+.chart svg{width:100%;height:auto;display:block}
+.srow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.srow:last-child{border:0}
+.sk-emoji.sm{width:36px;height:36px;border-radius:11px;font-size:1.1rem}
+.srow .v{text-align:right;font-size:.85rem;white-space:nowrap}
+.hb{display:grid;grid-template-columns:minmax(80px,140px) 1fr auto;gap:10px;align-items:center;margin:8px 0;font-size:.85rem}
+.hb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* radar */
+.radar-card{display:flex;flex-direction:column;align-items:center;padding:26px 14px}
+.radar{width:100%;max-width:440px;overflow:visible;display:block}
+.rpoly{animation:grow .8s cubic-bezier(.2,.9,.3,1);transform-origin:center;transform-box:view-box}
+@keyframes grow{from{transform:scale(.15);opacity:0}}
+.rfloat{position:fixed;z-index:30;width:236px;background:rgba(30,15,64,.88);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:20px;box-shadow:0 16px 40px rgba(0,0,0,.45);padding:8px 10px 10px;animation:fade .2s}
+.rfloat.min{width:auto;padding:0;border:0;background:none;box-shadow:none;border-radius:50%}
+.rf-head{display:flex;align-items:center;gap:4px;touch-action:none;cursor:grab;font-size:.76rem;font-weight:700;color:var(--muted);padding:2px 0 4px;user-select:none;-webkit-user-select:none}
+.rf-head span{margin-right:auto}
+.rf-head button{min-width:28px;height:26px;padding:0 7px;border-radius:8px;background:var(--card2);font-size:.75rem;font-weight:700}
+.rf-bubble{width:56px;height:56px;border-radius:50%;background:var(--grad);display:grid;place-items:center;color:#fff;box-shadow:0 8px 24px rgba(166,107,255,.55);touch-action:none;cursor:grab}
+.rf-bubble svg{width:26px;height:26px}
+
+/* decide */
+.dice-card{text-align:center;padding:18px 16px}
+.table{position:relative;height:250px;display:grid;place-items:center;margin:6px 0 12px}
+.die{width:170px;height:170px;will-change:transform;filter:drop-shadow(0 14px 22px rgba(0,0,0,.4)) drop-shadow(0 0 18px rgba(198,107,255,.45))}
+.die svg{width:100%;height:100%;display:block}
+.land{animation:land .55s cubic-bezier(.2,1.6,.4,1)}
+@keyframes land{0%{transform:scale(1.18,.82)}60%{transform:scale(.95,1.05)}100%{transform:none}}
+.coin-table{perspective:900px;height:290px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:34px}
+.coin-toss{width:170px;height:170px;transform-style:preserve-3d;position:relative;z-index:1}
+.coin{position:relative;width:100%;height:100%;transform-style:preserve-3d}
+.cf{position:absolute;inset:0;border-radius:50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px;text-align:center;border:5px solid rgba(255,255,255,.45);box-shadow:inset 0 0 0 7px rgba(0,0,0,.1),0 10px 30px rgba(0,0,0,.35)}
+.cf.a{background:radial-gradient(circle at 30% 25%,#fff4c2,#ffcf5a 45%,#d8962a);color:#5a3a00}
+.cf.b{background:radial-gradient(circle at 30% 25%,#f0d4ff,#a66bff 45%,#5d2aa6);color:#fff;transform:rotateY(180deg)}
+.cf b{font-size:3rem;line-height:1;font-weight:850}
+.cf span{font-size:.72rem;font-weight:700;margin-top:4px;max-width:112px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.coin-shadow{position:absolute;bottom:18px;width:130px;height:16px;border-radius:50%;background:rgba(0,0,0,.5);filter:blur(6px);opacity:.5}
+.coin-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left}
+.faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;margin-top:12px;padding:12px}
+.face{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:rgba(0,0,0,.18);font-size:.88rem;min-width:0;word-break:break-word;text-align:left}
+.face span{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--card2);font-weight:800;font-size:.8rem}
+.face.on{background:var(--grad)}
+.res{margin-top:16px;padding:14px;border-radius:16px;background:linear-gradient(135deg,rgba(139,77,255,.35),rgba(228,107,255,.25));animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+.res b{display:block;font-size:1.2rem;margin:4px 0 12px;word-break:break-word}
+.res .row-g{justify-content:center;flex-wrap:wrap}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -212,7 +295,7 @@ const pad=n=>String(n).padStart(2,'0');
 const dkey=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const parseKey=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 const addDays=(k,n)=>{const d=parseKey(k);d.setDate(d.getDate()+n);return dkey(d)};
-const fmtH=min=>{const h=min/60;return h<10?(Math.round(h*10)/10)+'h':Math.round(h)+'h'};
+const fmtH=min=>{if(min<60)return Math.round(min)+'m';const h=min/60;return h<10?(Math.round(h*10)/10)+'h':Math.round(h)+'h'};
 const fmtClock=ms=>{ms=Math.max(0,ms);const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+pad(m):pad(m))+':'+pad(x)};
 
 /* ---------- game rules ---------- */
@@ -233,9 +316,11 @@ function rankProgress(min){const r=rankOf(min),i=RANKS.indexOf(r),n=RANKS[i+1];i
 
 /* ---------- state ---------- */
 const KEY='questly.v1';
-function defaultState(){const t=dkey();return{
-  xp:0,gold:25,
-  skills:[{id:uid(),name:'Reading',emoji:'📚',color:'#a66bff',minutes:0,createdAt:t,penalizedThrough:t}],
+const defAttrs=()=>[['Strength','💪','#ff6b9a'],['Intelligence','🧠','#6bc8ff'],['Creativity','🎨','#e46bff'],['Discipline','🛡️','#ffd86b'],['Charisma','💬','#6fe3b4']].map(([name,emoji,color])=>({id:uid(),name,emoji,color}));
+function defaultState(){const t=dkey(),attributes=defAttrs();return{
+  xp:0,gold:25,attributes,
+  radarFloat:{on:false,min:false,x:null,y:null,mode:'skills'},
+  skills:[{id:uid(),name:'Reading',emoji:'📚',color:'#a66bff',minutes:0,createdAt:t,penalizedThrough:t,attrs:[attributes[1].id]}],
   tasks:[],
   rewards:[{id:uid(),name:'Watch an episode',emoji:'📺',cost:40},{id:uid(),name:'Fancy coffee',emoji:'☕',cost:60},{id:uid(),name:'Gaming hour',emoji:'🎮',cost:100}],
   purchases:[],log:{},
@@ -245,9 +330,11 @@ let S=null;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||typeof S!=='object'||!Array.isArray(S.skills))S=defaultState();
 else{const d=defaultState();S={...d,...S,settings:{...d.settings,...(S.settings||{})}}}
+function migrate(){if(!Array.isArray(S.attributes))S.attributes=defAttrs();if(!S.radarFloat||typeof S.radarFloat!=='object')S.radarFloat={on:false,min:false,x:null,y:null,mode:'skills'};if(!S.log||typeof S.log!=='object')S.log={};for(const s of S.skills)if(!Array.isArray(s.attrs))s.attrs=[]}
+migrate();
 let saveT=0;
 function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},120)}
-const UI={view:'home',calMonth:null,calFilter:'all',calSel:dkey(),timerMode:'pomo',today:dkey()};
+const UI={view:'home',calMonth:null,calFilter:'all',calSel:dkey(),timerMode:'pomo',today:dkey(),radarMode:'skills',decide:'dice',dice:null,coin:{a:'',b:'',result:null},rolling:false};
 
 const getSkill=id=>S.skills.find(s=>s.id===id);
 function addLog(entry,day=dkey()){const e={id:uid(),t:Date.now(),...entry};(S.log[day]||(S.log[day]=[])).push(e);return e}
@@ -268,10 +355,12 @@ function logTime(sid,minutes,source){
   const sk=getSkill(sid);minutes=Math.round(minutes*10)/10;if(!sk||minutes<1)return false;
   const r0=rankOf(sk.minutes);
   const xp=Math.round(minutes*XP_PER_MIN*r0.mult),gold=Math.round(minutes/MIN_PER_GOLD);
+  const was=doneOn(sid,dkey()),pb=chainInfo(sid).best;
   sk.minutes+=minutes;
   addLog({type:'time',skillId:sid,minutes,xp,gold,title:source||'Focus session'});
   award(xp,gold,true);
   toast(`${sk.emoji} ${minutes} min · +${xp} XP · +${gold} 🪙`);
+  afterChain(sid,was,pb);
   const r1=rankOf(sk.minutes);
   if(r1!==r0)setTimeout(()=>celebrate('RANK UP',`${sk.name} is now ${r1.name}`),900);
   render();return true;
@@ -279,8 +368,8 @@ function logTime(sid,minutes,source){
 function toggleHabit(sid){
   const day=dkey(),list=S.log[day]||[],i=list.findIndex(e=>e.type==='habit'&&e.skillId===sid);
   if(i>=0){const e=list.splice(i,1)[0];award(-e.xp,-e.gold)}
-  else{const sk=getSkill(sid);const m=rankOf(sk.minutes).mult;const xp=Math.round(HABIT_XP*m);
-    addLog({type:'habit',skillId:sid,xp,gold:HABIT_GOLD,title:'Checked in'});award(xp,HABIT_GOLD);vibrate(15)}
+  else{const sk=getSkill(sid),was=doneOn(sid,day),pb=chainInfo(sid).best;const m=rankOf(sk.minutes).mult;const xp=Math.round(HABIT_XP*m);
+    addLog({type:'habit',skillId:sid,xp,gold:HABIT_GOLD,title:'Checked in'});award(xp,HABIT_GOLD);vibrate(15);afterChain(sid,was,pb)}
   render();
 }
 function applyPenalties(){
@@ -401,21 +490,34 @@ const IC={
   cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
   shop:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
   gear:'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'};
-const TABS=[['home','Home'],['tasks','Quests'],['timer','Focus'],['cal','Calendar'],['shop','Shop']];
+const sv=p=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'+p+'</svg>';
+Object.assign(IC,{
+  stats:sv('<path d="M3 21h18"/><path d="M6 17v-5M11 17V6M16 17v-8M21 17v-3"/>'),
+  radar:sv('<polygon points="12 2.5 21.5 9.4 17.9 20.5 6.1 20.5 2.5 9.4"/><polygon points="12 8 16 11 14 16 9.5 15.5 8.5 11"/>'),
+  decide:sv('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.1" fill="currentColor"/>'),
+  menu:sv('<path d="M4 6h16M4 12h16M4 18h16"/>')});
+const PAGES={home:'Home',tasks:'Quests',timer:'Focus',cal:'Calendar',stats:'Stats',radar:'Radar',decide:'Decide',shop:'Shop'};
+const BAR=['home','tasks','timer'],MENU=['stats','radar','decide','shop','cal'];
 
 /* ---------- render ---------- */
 function render(){
   const li=levelInfo(S.xp);
-  $('#hdr').innerHTML=`<div class="brand"><i>✦</i>Questly</div>
+  $('#hdr').innerHTML=`<button class="icon-btn" id="menuBtn" data-act="menu" aria-label="Menu">${IC.menu}</button>
+    <div class="brand"><i>✦</i><span class="bt">Questly</span></div>
     <span class="pill timer hidden" id="tpill" data-act="tab" data-v="timer"></span>
     <span class="pill">Lv ${li.level}</span><span class="pill gold">🪙 ${S.gold}</span>
+    <button class="icon-btn ${UI.view==='cal'?'on':''}" data-act="tab" data-v="cal" aria-label="Calendar">${IC.cal}</button>
     <button class="icon-btn" data-act="settings" aria-label="Settings">${IC.gear}</button>`;
-  $('#tabs').innerHTML=TABS.map(([k,l])=>`<button class="${UI.view===k?'on':''}" data-act="tab" data-v="${k}">${IC[k]}<span>${l}</span></button>`).join('');
+  $('#tabs').innerHTML=Object.entries(PAGES).map(([k,l])=>`<button class="${UI.view===k?'on':''} ${BAR.includes(k)?'':'x'}" data-act="tab" data-v="${k}">${IC[k]}<span>${l}</span></button>`).join('');
   const v=$('#view');
-  v.innerHTML=({home:vHome,tasks:vTasks,timer:vTimer,cal:vCal,shop:vShop}[UI.view])();
+  v.innerHTML=(({home:vHome,tasks:vTasks,timer:vTimer,cal:vCal,shop:vShop,stats:vStats,radar:vRadar,decide:vDecide})[UI.view]||vHome)();
   if(UI.view==='home'){jar.attach($('#jar'));jar.set(li.pct)}
   updateTimerUI();
+  renderFloat();
 }
+function openMenu(){const w=document.createElement('div');w.className='drawer-wrap';
+  w.innerHTML=`<div class="drawer-bd"></div><nav class="drawer"><div class="brand" style="margin:0 0 14px 6px"><i>✦</i>Questly</div>${MENU.map(k=>`<button class="${UI.view===k?'on':''}" data-act="tab" data-v="${k}">${IC[k]}<span>${PAGES[k]}</span></button>`).join('')}</nav>`;
+  document.body.appendChild(w);w.querySelector('.drawer-bd').onclick=()=>w.remove()}
 
 function vHome(){
   const li=levelInfo(S.xp),today=dkey();
@@ -426,7 +528,7 @@ function vHome(){
       <div class="sk-emoji" style="background:${s.color}2e">${esc(s.emoji)}</div>
       <div class="sk-main"><div class="sk-top"><b>${esc(s.name)}</b><span class="rank" style="--rc:${r.c}">${r.name}</span></div>
         <div class="bar"><i style="width:${(p.pct*100).toFixed(1)}%;background:linear-gradient(90deg,${r.c},${p.next?p.next.c:r.c})"></i></div>
-        <div class="sk-meta">${fmtH(s.minutes)} logged${st?` · 🔥 ${st}`:''} · ×${r.mult} XP${p.next?` · ${p.left<1?Math.ceil(p.left*60)+'m':Math.ceil(p.left*10)/10+'h'} to ${p.next.name}`:' · Max rank'}</div></div>
+        <div class="sk-meta">${fmtH(s.minutes)} logged · ×${r.mult} XP${p.next?` · ${p.left<1?Math.ceil(p.left*60)+'m':Math.ceil(p.left*10)/10+'h'} to ${p.next.name}`:' · Max rank'}</div>${chainStrip(s)}</div>
       <button class="check ${checked?'on':part?'part':''}" data-act="habit" data-id="${s.id}" aria-label="Check in today">✓</button></div>`}).join('');
   return `<section class="home">
     <div class="card jar-card">
@@ -529,6 +631,195 @@ function vShop(){
   ${hist.length?`<div class="sec-h"><h2>Recently redeemed</h2></div><div class="card entries">${hist.map(p=>`<div class="e"><span>${esc(p.emoji||'🎁')}</span><span>${esc(p.name)}<br><span class="faint" style="font-size:.78rem">${new Date(p.t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span></span><span class="v" style="color:var(--gold)">−${p.cost} 🪙</span></div>`).join('')}</div>`:''}`;
 }
 
+/* ---------- chains (don't break the chain) ---------- */
+const MILESTONES=[3,7,14,30,50,100,365];
+function chainStart(sk){let st=sk.createdAt;for(const k in S.log)if(k<st&&S.log[k].some(e=>e.skillId===sk.id&&(e.type==='habit'||e.type==='time')))st=k;return st}
+function chainInfo(sid){const sk=getSkill(sid);if(!sk)return{current:0,best:0};const t=dkey();let best=0,run=0;
+  for(let d=chainStart(sk);d<=t;d=addDays(d,1)){if(doneOn(sid,d)){run++;if(run>best)best=run}else if(d!==t)run=0}
+  return{current:streak(sid),best}}
+function dayState(sk,k,t){if(doneOn(sk.id,k))return'done';if(k===t)return'today';if(k<=sk.createdAt)return'pre';return'miss'}
+function chainLinks(sk,n=14){const t=dkey(),st=[];for(let i=n-1;i>=0;i--)st.push(dayState(sk,addDays(t,-i),t));
+  return`<div class="chain">${st.map((x,i)=>`<i class="lk ${x}${x==='done'&&st[i-1]==='done'?' jl':''}${x==='done'&&st[i+1]==='done'?' jr':''}"></i>`).join('')}</div>`}
+function chainStrip(sk){const t=dkey(),c=chainInfo(sk.id),broke=!c.current&&dayState(sk,addDays(t,-1),t)==='miss';
+  const msg=c.current?`🔗 ${c.current}-day chain${c.best>c.current?` · best ${c.best}`:c.current>2?' · personal best':''}${doneOn(sk.id,t)?'':' · keep it going today'}`
+    :broke?'<span class="broke">Chain broken. Start a new one today</span>':'🔗 Start your chain today';
+  return chainLinks(sk)+`<div class="sk-meta">${msg}</div>`}
+function chainGrid(sk){const t=dkey();let h='';for(let i=29;i>=0;i--){const k=addDays(t,-i);h+=`<i class="lk ${dayState(sk,k,t)}" title="${k}"></i>`}return`<div class="cgrid">${h}</div>`}
+function afterChain(sid,wasDone,prevBest){if(wasDone||!doneOn(sid,dkey()))return;const c=chainInfo(sid),sk=getSkill(sid);
+  const best=c.current>prevBest&&c.current>1;
+  setTimeout(()=>toast(`🔗 ${sk.name} chain: ${c.current} day${c.current>1?'s':''}${best?'. New best!':". Don't break it!"}`),350);
+  if(MILESTONES.includes(c.current))setTimeout(()=>celebrate(`CHAIN ×${c.current}`,`${sk.emoji} ${sk.name}: ${c.current} days unbroken`),900)}
+
+/* ---------- stats ---------- */
+function weekStart(k){return addDays(k,-((parseKey(k).getDay()+6)%7))}
+function rangeStats(from,to){const r={tasks:0,habits:0,minutes:0,xp:0};
+  for(const k in S.log){if(k<from||k>to)continue;const seen=new Set();
+    for(const e of S.log[k]){if(e.type==='task')r.tasks++;
+      if((e.type==='habit'||e.type==='time')&&!seen.has(e.skillId)){seen.add(e.skillId);r.habits++}
+      if(e.type==='time')r.minutes+=e.minutes||0;if(e.xp>0)r.xp+=e.xp}}
+  return r}
+function vStats(){
+  const t=dkey(),y=addDays(t,-1),ws=weekStart(t);
+  const P=[['Today',t,t],['Yesterday',y,y],['This week',ws,t],['Last week',addDays(ws,-7),addDays(ws,-1)],['Last 7 days',addDays(t,-6),t],['Last 30 days',addDays(t,-29),t],['This month',t.slice(0,8)+'01',t],['All time','0000-00-00','9999-99-99']];
+  const st=P.map(([l,a,b])=>({l,...rangeStats(a,b)}));
+  const delta=(a,b)=>{const d=a-b;return d?`<span class="dl ${d>0?'up':'dn'}">${d>0?'▲':'▼'}${Math.abs(d)}</span>`:'<span class="dl">=</span>'};
+  const cards=st.map((x,i)=>`<div class="card pcard"><span class="pt">${x.l}</span><b>${x.tasks}</b><span class="pl">quest${x.tasks===1?'':'s'} done${i===0?delta(x.tasks,st[1].tasks):i===2?delta(x.tasks,st[3].tasks):''}</span>
+    <div class="ps">${x.habits} habit${x.habits===1?'':'s'} done · ${fmtH(x.minutes)} focus<br>+${x.xp} XP</div></div>`).join('');
+  const days=[];for(let i=29;i>=0;i--)days.push(addDays(t,-i));
+  const cnt=days.map(k=>(S.log[k]||[]).filter(e=>e.type==='task').length),mx=Math.max(1,...cnt),W=600,H=170,bw=W/30;
+  const bars=days.map((k,i)=>{const h=cnt[i]?Math.max(6,(H-46)*cnt[i]/mx):3,x=i*bw;
+    return`<g data-act="stat-bar" data-v="${k}" style="cursor:pointer"><rect x="${x}" y="0" width="${bw}" height="${H}" fill="transparent"/>
+      <rect x="${x+3}" y="${H-22-h}" width="${bw-6}" height="${h}" rx="4" fill="${cnt[i]?'url(#sbg)':'rgba(255,255,255,.08)'}"/>
+      ${cnt[i]?`<text x="${x+bw/2}" y="${H-27-h}" text-anchor="middle" font-size="11" font-weight="700" fill="#e9d8ff">${cnt[i]}</text>`:''}
+      ${i%7===1||i===29?`<text x="${x+bw/2}" y="${H-5}" text-anchor="${i===29?'end':'middle'}" font-size="11" fill="#7d6aa6">${i===29?'Today':parseKey(k).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</text>`:''}</g>`}).join('');
+  const chains=S.skills.map(sk=>{const c=chainInfo(sk.id);let done=0,tot=0;
+    for(let i=0;i<30;i++){const k=addDays(t,-i);if(k<sk.createdAt&&!doneOn(sk.id,k))break;if(k===t&&!doneOn(sk.id,k))continue;tot++;if(doneOn(sk.id,k))done++}
+    return`<div class="srow"><span class="sk-emoji sm" style="background:${sk.color}2e">${esc(sk.emoji)}</span><div style="flex:1;min-width:0"><b>${esc(sk.name)}</b>${chainLinks(sk)}</div>
+      <div class="v"><b>🔗 ${c.current}</b><br><span class="faint">best ${c.best} · ${tot?Math.round(done/tot*100):0}%</span></div></div>`}).join('');
+  const wk={};for(const k in S.log)if(k>=ws&&k<=t)for(const e of S.log[k])if(e.type==='time')wk[e.skillId]=(wk[e.skillId]||0)+e.minutes;
+  const top=S.skills.map(sk=>({sk,m:wk[sk.id]||0})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m),tm=Math.max(1,...top.map(x=>x.m));
+  return`<div class="sec-h"><h2>Stats</h2></div><div class="pgrid">${cards}</div>
+  <div class="sec-h"><h2>Quests done · last 30 days</h2></div>
+  <div class="card chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Quests completed per day"><defs><linearGradient id="sbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6bd6"/><stop offset="1" stop-color="#8b4dff"/></linearGradient></defs>${bars}</svg></div>
+  <div class="sec-h"><h2>Don't break the chain</h2></div>
+  <div class="card" style="padding:6px 16px">${chains||'<div class="empty">Add a habit to start a chain.</div>'}<div class="faint" style="font-size:.74rem;padding:8px 0">Last 14 days · % = days done in the last 30</div></div>
+  <div class="sec-h"><h2>Focus this week</h2></div>
+  <div class="card">${top.length?top.map(x=>`<div class="hb"><span>${esc(x.sk.emoji)} ${esc(x.sk.name)}</span><div class="bar"><i style="width:${x.m/tm*100}%;background:${x.sk.color}"></i></div><b>${fmtH(x.m)}</b></div>`).join(''):'<div class="faint" style="font-size:.9rem">No focus time logged this week yet.</div>'}</div>`;
+}
+
+/* ---------- radar ---------- */
+function radarItems(mode){
+  if(mode==='attrs')return S.attributes.map(a=>({label:a.name,emoji:a.emoji,color:a.color,v:S.skills.filter(s=>(s.attrs||[]).includes(a.id)).reduce((x,s)=>x+s.minutes/60,0)}));
+  return S.skills.map(s=>({label:s.name,emoji:s.emoji,color:s.color,v:s.minutes/60}))}
+function radarSVG(items,o={}){
+  const id=o.id||'r',size=o.size||360,small=!!o.small,n=items.length,c=size/2,R=size*(small?.35:.3);
+  const max=Math.max(1,...items.map(i=>i.v)),f=v=>v.toFixed(1);
+  const pt=(i,r)=>{const a=-Math.PI/2+i*2*Math.PI/n;return[c+Math.cos(a)*r,c+Math.sin(a)*r]};
+  const poly=r=>items.map((_,i)=>pt(i,r).map(f).join(',')).join(' ');
+  let g='';
+  for(let k=1;k<=5;k++)g+=`<polygon points="${poly(R*k/5)}" fill="${k%2?'rgba(255,255,255,.025)':'none'}" stroke="rgba(255,255,255,${k===5?.24:.1})"/>`;
+  items.forEach((_,i)=>{const[x,y]=pt(i,R);g+=`<line x1="${c}" y1="${c}" x2="${f(x)}" y2="${f(y)}" stroke="rgba(255,255,255,.1)"/>`});
+  if(!small)for(let k=2;k<=4;k++){const h=max*(k/5)**2;g+=`<text x="${c+4}" y="${f(c-R*k/5+11)}" font-size="9" fill="#8f7cb8">${fmtH(h*60)}</text>`}
+  const dp=items.map((it,i)=>pt(i,R*Math.max(.05,Math.sqrt(it.v/max))));
+  g+=`<polygon class="${small?'':'rpoly'}" points="${dp.map(p=>p.map(f).join(',')).join(' ')}" fill="url(#${id}f)" stroke="url(#${id}s)" stroke-width="${small?2:2.5}" stroke-linejoin="round" filter="url(#${id}g)"/>`;
+  dp.forEach((p,i)=>g+=`<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${small?3:4.5}" fill="${items[i].color}" stroke="#fff" stroke-width="1.5"/>`);
+  items.forEach((it,i)=>{const[x,y]=pt(i,R+(small?15:22));const an=Math.abs(x-c)<6?'middle':x>c?'start':'end';
+    g+=small?`<text x="${f(x)}" y="${f(y+5)}" text-anchor="middle" font-size="14">${esc(it.emoji)}</text>`
+      :`<text x="${f(x)}" y="${f(y<c-6?y-6:y>c+6?y+8:y)}" text-anchor="${an}" font-size="12.5" font-weight="650" fill="#f5f0ff">${esc(it.emoji)} ${esc(it.label)}<tspan x="${f(x)}" dy="15" fill="#b4a3d8" font-size="10.5" font-weight="500">${fmtH(it.v*60)}</tspan></text>`});
+  return`<svg viewBox="0 0 ${size} ${size}" class="radar" role="img" aria-label="Radar chart"><defs>
+    <radialGradient id="${id}f"><stop offset="0" stop-color="#ff6bd6" stop-opacity=".6"/><stop offset="1" stop-color="#8b4dff" stop-opacity=".38"/></radialGradient>
+    <linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c59cff"/><stop offset="1" stop-color="#ff8be0"/></linearGradient>
+    <filter id="${id}g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${g}</svg>`}
+function radarBars(items){const mx=Math.max(1,...items.map(i=>i.v));return items.map(it=>`<div class="hb" style="width:100%"><span>${esc(it.emoji)} ${esc(it.label)}</span><div class="bar"><i style="width:${it.v/mx*100}%;background:${it.color}"></i></div><b>${fmtH(it.v*60)}</b></div>`).join('')}
+function vRadar(){const m=UI.radarMode,items=radarItems(m),what=m==='attrs'?'attributes':'skills';
+  return`<div class="sec-h"><h2>Radar</h2><button class="btn sm ghost" data-act="radar-pop">⧉ Pop out</button></div>
+  <div class="seg" style="margin-bottom:12px"><button class="${m==='skills'?'on':''}" data-act="radar-mode" data-v="skills">Skills</button><button class="${m==='attrs'?'on':''}" data-act="radar-mode" data-v="attrs">Attributes</button></div>
+  <div class="card radar-card">${items.length>=3?radarSVG(items,{id:'rm'}):`<div class="faint" style="font-size:.88rem;margin-bottom:10px;text-align:center">Add at least 3 ${what} to draw the radar.</div>${radarBars(items)}`}
+    <div class="faint" style="font-size:.74rem;margin-top:14px;text-align:center">${m==='attrs'?'Attributes grow with the hours of every skill tagged with them.':'Each point is the hours logged on that skill.'}</div></div>
+  <div class="sec-h"><h2>Attributes</h2><button class="btn sm" data-act="attr-new">+ Attribute</button></div>
+  <div class="card" style="padding:6px 16px">${S.attributes.map(a=>{const fed=S.skills.filter(s=>(s.attrs||[]).includes(a.id)),h=fed.reduce((x,s)=>x+s.minutes,0);
+    return`<div class="srow" data-act="attr-edit" data-id="${a.id}" style="cursor:pointer"><span class="sk-emoji sm" style="background:${a.color}2e">${esc(a.emoji)}</span>
+      <div style="flex:1;min-width:0"><b>${esc(a.name)}</b><div class="sk-meta" style="margin-top:2px">${fed.length?fed.map(s=>esc(s.emoji)+' '+esc(s.name)).join(', '):'No skills linked yet. Tap to link some.'}</div></div><b>${fmtH(h)}</b></div>`}).join('')||'<div class="empty">No attributes yet.</div>'}</div>`}
+function attrForm(a){const isNew=!a;a=a||{name:'',emoji:'⭐',color:COLORS[S.attributes.length%COLORS.length]};
+  const linked=S.skills.filter(s=>!isNew&&(s.attrs||[]).includes(a.id)).map(s=>s.id);
+  sheet(`<h3>${isNew?'New attribute':'Edit attribute'}</h3>
+    <label class="f">Name</label><input type="text" name="name" value="${esc(a.name)}" placeholder="e.g. Wisdom, Fitness, Focus" required maxlength="30">
+    <label class="f">Emoji</label><input type="text" name="emoji" value="${esc(a.emoji)}" maxlength="4">
+    <label class="f">Colour</label><div class="swatches">${COLORS.map(c=>`<button type="button" class="${c===a.color?'on':''}" style="background:${c}" data-c="${c}"></button>`).join('')}</div>
+    <input type="hidden" name="color" value="${a.color}">
+    <label class="f">Skills that train it</label><div class="chips" id="atchips">${S.skills.map(s=>`<button type="button" class="chip ${linked.includes(s.id)?'on':''}" data-a="${s.id}">${esc(s.emoji)} ${esc(s.name)}</button>`).join('')||'<span class="faint" style="font-size:.85rem">Add a skill first.</span>'}</div>
+    <input type="hidden" name="sk" value="${linked.join(',')}">
+    <div class="acts">${isNew?'':'<button type="submit" class="btn danger" value="del">Delete</button>'}<button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" value="ok">Save</button></div>`,
+  (fd,sub)=>{
+    if(sub&&sub.value==='del'){if(!confirm(`Delete attribute "${a.name}"?`))return false;S.attributes=S.attributes.filter(x=>x.id!==a.id);S.skills.forEach(s=>s.attrs=(s.attrs||[]).filter(i=>i!==a.id));save();render();return}
+    const name=fd.get('name').trim();if(!name)return false;const emoji=fd.get('emoji').trim()||'⭐',color=fd.get('color');
+    if(isNew){a={id:uid(),name,emoji,color};S.attributes.push(a)}else Object.assign(a,{name,emoji,color});
+    const sk=(fd.get('sk')||'').split(',').filter(Boolean);
+    S.skills.forEach(s=>{s.attrs=(s.attrs||[]).filter(i=>i!==a.id);if(sk.includes(s.id))s.attrs.push(a.id)});save();render()},
+  f=>{bindSwatches(f);bindChips(f,'sk')});
+}
+/* floating radar */
+function placeFloat(el){const f=S.radarFloat,w=el.offsetWidth,h=el.offsetHeight,W=innerWidth,H=innerHeight;
+  if(f.x==null||f.y==null){f.x=W-w-16;f.y=H-h-(W>=1000?24:96)}
+  f.x=Math.max(8,Math.min(W-w-8,f.x));f.y=Math.max(8,Math.min(H-h-8,f.y));el.style.left=f.x+'px';el.style.top=f.y+'px'}
+function renderFloat(){const f=S.radarFloat;let el=$('#rfloat');
+  if(!f||!f.on){if(el)el.remove();return}
+  if(!el){el=document.createElement('div');el.id='rfloat';document.body.appendChild(el);bindDrag(el)}
+  el.className='rfloat'+(f.min?' min':'');
+  if(f.min)el.innerHTML=`<div class="rf-bubble" role="button" aria-label="Expand radar">${IC.radar}</div>`;
+  else{const items=radarItems(f.mode);
+    el.innerHTML=`<div class="rf-head" data-drag><span>⠿ ${f.mode==='attrs'?'Attributes':'Skills'}</span><button data-fact="mode" aria-label="Switch skills/attributes">⇄</button><button data-fact="min" aria-label="Minimise">–</button><button data-fact="close" aria-label="Close">✕</button></div>
+      ${items.length>=3?radarSVG(items,{id:'rf',size:220,small:true}):`<div class="faint" style="font-size:.76rem;padding:6px 2px 8px">Add 3+ ${f.mode==='attrs'?'attributes':'skills'} to draw the radar.</div>`}`}
+  placeFloat(el)}
+function bindDrag(el){let st=null;
+  el.addEventListener('pointerdown',e=>{if(e.target.closest('[data-fact]')||!e.target.closest('[data-drag],.rf-bubble'))return;
+    const r=el.getBoundingClientRect();st={dx:e.clientX-r.left,dy:e.clientY-r.top,sx:e.clientX,sy:e.clientY,moved:false,bubble:!!e.target.closest('.rf-bubble')};
+    try{el.setPointerCapture(e.pointerId)}catch(_){}});
+  el.addEventListener('pointermove',e=>{if(!st)return;if(Math.abs(e.clientX-st.sx)+Math.abs(e.clientY-st.sy)>5)st.moved=true;
+    if(st.moved){S.radarFloat.x=e.clientX-st.dx;S.radarFloat.y=e.clientY-st.dy;placeFloat(el)}});
+  const end=()=>{if(!st)return;const s0=st;st=null;if(s0.moved)save();else if(s0.bubble){S.radarFloat.min=false;save();renderFloat()}};
+  el.addEventListener('pointerup',end);el.addEventListener('pointercancel',()=>{st=null});
+  el.addEventListener('click',e=>{const b=e.target.closest('[data-fact]');if(!b)return;const f=S.radarFloat;
+    ({close:()=>f.on=false,min:()=>f.min=true,mode:()=>f.mode=f.mode==='attrs'?'skills':'attrs'})[b.dataset.fact]();save();renderFloat()})}
+
+/* ---------- decide: dice + coin ---------- */
+const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function leafOpenTasks(list=S.tasks,out=[]){for(const n of list){if(n.done)continue;const kids=n.children||[];if(kids.some(c=>!c.done))leafOpenTasks(kids,out);else out.push(n)}return out}
+function diceFaces(force){const pool=leafOpenTasks(),sig=pool.map(n=>n.id).join();
+  if(force||!UI.dice||UI.dice.sig!==sig){const pick=pool.length>20?shuffle(pool.slice()).slice(0,20):pool;
+    const faces=pick.map(n=>({id:n.id,title:n.title})),fill=[{title:'🎲 Roll again',filler:1},{title:'✨ Free choice',filler:1}];let i=0;
+    while(faces.length<3)faces.push({...fill[i++%2]});UI.dice={sig,faces,result:null}}
+  return UI.dice}
+function dieSVG(n,label){const c=100,R=88,P=[];for(let i=0;i<n;i++){const a=-Math.PI/2+i*2*Math.PI/n;P.push([c+Math.cos(a)*R,c+Math.sin(a)*R])}
+  const k=n===3?.42:.58,I=P.map(([x,y])=>[c+(x-c)*k,c+(y-c)*k]),j=p=>p.map(q=>q.map(v=>v.toFixed(1)).join(',')).join(' ');
+  return`<svg viewBox="0 0 200 200"><defs><linearGradient id="dgr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d2b0ff"/><stop offset=".5" stop-color="#9b4dff"/><stop offset="1" stop-color="#e46bff"/></linearGradient></defs>
+    <polygon points="${j(P)}" fill="url(#dgr)" stroke="rgba(255,255,255,.6)" stroke-width="3" stroke-linejoin="round"/>
+    ${P.map((p,i)=>`<line x1="${I[i][0].toFixed(1)}" y1="${I[i][1].toFixed(1)}" x2="${p[0].toFixed(1)}" y2="${p[1].toFixed(1)}" stroke="rgba(255,255,255,.25)" stroke-width="1.5"/>`).join('')}
+    <polygon points="${j(I)}" fill="rgba(255,255,255,.12)" stroke="rgba(255,255,255,.35)" stroke-width="1.5" stroke-linejoin="round"/>
+    <text id="die-num" x="100" y="${n===3?114:116}" text-anchor="middle" font-size="${n===3?32:44}" font-weight="800" fill="#fff" style="paint-order:stroke" stroke="rgba(60,20,120,.35)" stroke-width="3">${label}</text></svg>`}
+function resultCard(task,head){if(!task)return'';
+  return`<div class="res"><div class="muted" style="font-size:.85rem">${head}</div><b>${esc(task.title)}</b>${task.filler?'':`<div class="row-g"><button class="btn sm" data-act="dec-focus" data-id="${task.id}">▶ Start focus</button><button class="btn sm ghost" data-act="dec-done" data-id="${task.id}">✓ Mark done</button></div>`}</div>`}
+function vDecide(){const m=UI.decide,pool=leafOpenTasks();
+  const head=`<div class="sec-h"><h2>Decide</h2></div><div class="seg" style="margin-bottom:12px"><button class="${m==='dice'?'on':''}" data-act="dec-mode" data-v="dice">🎲 Roll a dice</button><button class="${m==='coin'?'on':''}" data-act="dec-mode" data-v="coin">🪙 Flip a coin</button></div>`;
+  if(!pool.length)return head+`<div class="card empty">Add some quests first, then let fate pick one.<br><br><button class="btn sm" data-act="tab" data-v="tasks">Go to Quests</button></div>`;
+  return head+(m==='dice'?diceView(pool):coinView(pool))}
+function diceView(pool){const d=diceFaces(),n=d.faces.length,r=d.result;
+  return`<div class="card dice-card"><div class="muted" style="font-size:.85rem">${pool.length} open quest${pool.length===1?'':'s'} · <b style="color:#fff">d${n}</b>${pool.length>20?' · 20 picked at random each roll':pool.length<3?' · minimum 3 sides':''}</div>
+    <div class="table"><div id="die" class="die">${dieSVG(n,r!=null?r+1:'?')}</div></div>
+    <button class="btn" data-act="dice-roll" ${UI.rolling?'disabled':''} style="min-width:170px">🎲 Roll the d${n}</button>
+    <div id="dec-result">${r!=null?resultCard(d.faces[r],`You rolled a ${r+1}`):''}</div></div>
+  <div class="card faces">${d.faces.map((f,i)=>`<div class="face ${r===i?'on':''}"><span>${i+1}</span>${esc(f.title)}</div>`).join('')}</div>`}
+function rollDice(){if(UI.rolling)return;const d=diceFaces(leafOpenTasks().length>20),n=d.faces.length,res=Math.floor(Math.random()*n);
+  d.result=null;UI.rolling=true;render();
+  const el=$('#die'),num=$('#die-num'),D=reduced()?0:2600,t0=performance.now();let lastSwap=0;
+  const step=now=>{const p=D?Math.min(1,(now-t0)/D):1,e=1-Math.pow(1-p,3);
+    if(el&&el.isConnected){el.style.transform=`translate(${((1-e)*-130).toFixed(1)}px,${(-Math.abs(Math.sin(p*Math.PI*3.2))*(1-p)*70).toFixed(1)}px) rotate(${(e*1440).toFixed(1)}deg)`;
+      if(p<1&&now-lastSwap>40+300*p*p){lastSwap=now;num.textContent=1+Math.floor(Math.random()*n);tick()}}
+    if(p<1)requestAnimationFrame(step);
+    else{UI.rolling=false;d.result=res;beep([660,990]);vibrate([20,30,40]);render();$('#die')?.classList.add('land')}};
+  requestAnimationFrame(step)}
+function coinView(pool){const c=UI.coin,ids=pool.map(n=>n.id);
+  if(pool.length<2)return`<div class="card empty">You need at least 2 open quests to flip a coin.<br><br><button class="btn sm" data-act="tab" data-v="tasks">Add a quest</button></div>`;
+  if(!ids.includes(c.a))c.a=ids.find(i=>i!==c.b)||ids[0];if(!ids.includes(c.b)||c.b===c.a)c.b=ids.find(i=>i!==c.a);
+  const A=findNode(c.a).node,B=findNode(c.b).node,opt=sel=>pool.map(n=>`<option value="${n.id}" ${n.id===sel?'selected':''}>${esc(n.title)}</option>`).join('');
+  return`<div class="card dice-card"><div class="coin-pick"><div><label class="f" style="margin-top:0">🟡 Side A</label><select data-change="coin-a" ${UI.rolling?'disabled':''}>${opt(c.a)}</select></div>
+      <div><label class="f" style="margin-top:0">🟣 Side B</label><select data-change="coin-b" ${UI.rolling?'disabled':''}>${opt(c.b)}</select></div></div>
+    <div class="table coin-table"><div id="coin-toss" class="coin-toss"><div id="coin" class="coin" style="transform:rotateY(${c.result==='b'?180:0}deg)">
+      <div class="cf a"><b>A</b><span>${esc(A.title)}</span></div><div class="cf b"><b>B</b><span>${esc(B.title)}</span></div></div></div><div class="coin-shadow" id="coin-sh"></div></div>
+    <button class="btn" data-act="coin-flip" ${UI.rolling?'disabled':''} style="min-width:170px">🪙 Flip the coin</button>
+    <div id="dec-result">${c.result?resultCard(c.result==='a'?A:B,`Landed on side ${c.result.toUpperCase()}`):''}</div></div>`}
+function flipCoin(){if(UI.rolling)return;const c=UI.coin,res=Math.random()<.5?'a':'b';c.result=null;UI.rolling=true;render();
+  const coin=$('#coin'),toss=$('#coin-toss'),sh=$('#coin-sh'),D=reduced()?1:2400,end=360*6+(res==='b'?180:0);
+  if(coin.animate){
+    coin.animate([{transform:'rotateY(0deg)'},{transform:`rotateY(${end}deg)`}],{duration:D,easing:'cubic-bezier(.15,.55,.3,1)',fill:'forwards'});
+    toss.animate([{transform:'translateY(0) scale(1)',easing:'ease-out'},{transform:'translateY(-115px) scale(1.12)',offset:.42,easing:'ease-in'},{transform:'translateY(0) scale(1)',offset:.8,easing:'ease-out'},{transform:'translateY(-18px) scale(1)',offset:.9,easing:'ease-in'},{transform:'translateY(0) scale(1)'}],{duration:D});
+    sh.animate([{transform:'scale(1)',opacity:.5},{transform:'scale(.45)',opacity:.15,offset:.42},{transform:'scale(1)',opacity:.5,offset:.8},{transform:'scale(.85)',opacity:.4,offset:.9},{transform:'scale(1)',opacity:.5}],{duration:D})}
+  let ticks=0;const iv=setInterval(()=>{if(++ticks>16)clearInterval(iv);else tick()},Math.max(60,D/18));
+  setTimeout(()=>{clearInterval(iv);UI.rolling=false;c.result=res;beep([784,1046]);vibrate([20,30,40]);render();$('#coin-toss')?.classList.add('land')},D+40)}
+function tick(){if(!S.settings.sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();
+  o.type='triangle';o.frequency.value=900+Math.random()*500;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.start(t);o.stop(t+.06)}catch(e){}}
+
 /* ---------- sheets ---------- */
 function sheet(html,onSubmit,onMount){
   const b=document.createElement('div');b.className='backdrop';b.innerHTML=`<form class="sheet">${html}</form>`;document.body.appendChild(b);
@@ -539,26 +830,31 @@ function sheet(html,onSubmit,onMount){
   return close;
 }
 function skillForm(s){
-  const isNew=!s;s=s||{name:'',emoji:'✨',color:COLORS[S.skills.length%COLORS.length]};
+  const isNew=!s;s=s||{name:'',emoji:'✨',color:COLORS[S.skills.length%COLORS.length],attrs:[]};
   sheet(`<h3>${isNew?'New skill / habit':'Edit skill'}</h3>
     <label class="f">Name</label><input type="text" name="name" value="${esc(s.name)}" placeholder="e.g. Guitar, Running, Meditation" required maxlength="40">
     <label class="f">Emoji</label><input type="text" name="emoji" value="${esc(s.emoji)}" maxlength="4">
     <label class="f">Colour</label><div class="swatches">${COLORS.map(c=>`<button type="button" class="${c===s.color?'on':''}" style="background:${c}" data-c="${c}"></button>`).join('')}</div>
     <input type="hidden" name="color" value="${s.color}">
+    <label class="f">Attributes it trains</label><div class="chips" id="atchips">${S.attributes.map(a=>`<button type="button" class="chip ${(s.attrs||[]).includes(a.id)?'on':''}" data-a="${a.id}">${esc(a.emoji)} ${esc(a.name)}</button>`).join('')||'<span class="faint" style="font-size:.85rem">No attributes yet. Add some on the Radar page.</span>'}</div>
+    <input type="hidden" name="attrs" value="${(s.attrs||[]).join(',')}">
     <div class="acts">${isNew?'':'<button type="submit" class="btn danger" value="del">Delete</button>'}<button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" value="ok">Save</button></div>`,
   (fd,sub)=>{
     if(sub&&sub.value==='del'){if(!confirm(`Delete "${s.name}"? Its logged hours will be removed.`))return false;S.skills=S.skills.filter(x=>x.id!==s.id);save();render();return}
-    const name=fd.get('name').trim();if(!name)return false;
-    if(isNew){const t=dkey();S.skills.push({id:uid(),name,emoji:fd.get('emoji').trim()||'✨',color:fd.get('color'),minutes:0,createdAt:t,penalizedThrough:t});toast('New skill added')}
-    else{s.name=name;s.emoji=fd.get('emoji').trim()||'✨';s.color=fd.get('color')}
+    const name=fd.get('name').trim();if(!name)return false;const at=(fd.get('attrs')||'').split(',').filter(Boolean);
+    if(isNew){const t=dkey();S.skills.push({id:uid(),name,emoji:fd.get('emoji').trim()||'✨',color:fd.get('color'),minutes:0,createdAt:t,penalizedThrough:t,attrs:at});toast(`🔗 Day 1 of your ${name} chain starts today`)}
+    else{s.name=name;s.emoji=fd.get('emoji').trim()||'✨';s.color=fd.get('color');s.attrs=at}
     save();render()},
-  f=>f.querySelector('.swatches').addEventListener('click',e=>{const c=e.target.dataset.c;if(!c)return;f.color.value=c;f.querySelectorAll('.swatches button').forEach(b=>b.classList.toggle('on',b.dataset.c===c))}));
+  f=>{bindSwatches(f);bindChips(f,'attrs')});
 }
+function bindSwatches(f){f.querySelector('.swatches').addEventListener('click',e=>{const c=e.target.dataset.c;if(!c)return;f.elements.color.value=c;f.querySelectorAll('.swatches button').forEach(b=>b.classList.toggle('on',b.dataset.c===c))})}
+function bindChips(f,field){const box=f.querySelector('#atchips');box&&box.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;b.classList.toggle('on');f.elements[field].value=[...box.querySelectorAll('.chip.on')].map(x=>x.dataset.a).join(',')})}
 function skillSheet(s){
   const r=rankOf(s.minutes),p=rankProgress(s.minutes);
   sheet(`<div class="row-g"><div class="sk-emoji" style="background:${s.color}2e">${esc(s.emoji)}</div><div><h3>${esc(s.name)}</h3><span class="rank" style="--rc:${r.c}">${r.name} · ×${r.mult} XP</span></div></div>
-    <div class="stats" style="margin-top:16px"><div><b>${fmtH(s.minutes)}</b><span>logged</span></div><div><b>🔥 ${streak(s.id)}</b><span>day streak</span></div><div><b>${p.next?Math.ceil(p.left*10)/10+'h':'—'}</b><span>${p.next?'to '+p.next.name:'max rank'}</span></div></div>
+    <div class="stats" style="margin-top:16px"><div><b>${fmtH(s.minutes)}</b><span>logged</span></div><div><b>🔗 ${chainInfo(s.id).current}</b><span>chain · best ${chainInfo(s.id).best}</span></div><div><b>${p.next?Math.ceil(p.left*10)/10+'h':'—'}</b><span>${p.next?'to '+p.next.name:'max rank'}</span></div></div>
     <div class="bar" style="margin-top:14px"><i style="width:${p.pct*100}%"></i></div>
+    <label class="f">Last 30 days: don't break the chain</label>${chainGrid(s)}
     <label class="f">Log time manually (minutes)</label>
     <div class="row-g"><input type="number" name="min" min="1" max="1440" placeholder="30" inputmode="numeric"><button class="btn" value="log">Log</button></div>
     <div class="acts"><button type="submit" class="btn ghost" value="edit">Edit</button><button type="submit" class="btn" value="focus">Start focus timer</button></div>`,
@@ -617,7 +913,7 @@ function settingsSheet(){
     f.querySelector('.seg').addEventListener('click',e=>{const v=e.target.dataset.s;if(v==null)return;f.sound.value=v;f.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.s===v))});
     f.querySelector('[data-x=export]').onclick=()=>{const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`questly-backup-${dkey()}.json`;document.body.appendChild(a);a.click();a.remove()};
     const inp=f.querySelector('#impf');f.querySelector('[data-x=import]').onclick=()=>inp.click();
-    inp.onchange=()=>{const file=inp.files[0];if(!file)return;file.text().then(txt=>{try{const d=JSON.parse(txt);if(!Array.isArray(d.skills))throw 0;if(!confirm('Replace current progress with this backup?'))return;S={...defaultState(),...d};save();close();render();toast('Backup restored')}catch(e){toast('That file is not a Questly backup',true)}})};
+    inp.onchange=()=>{const file=inp.files[0];if(!file)return;file.text().then(txt=>{try{const d=JSON.parse(txt);if(!Array.isArray(d.skills))throw 0;if(!confirm('Replace current progress with this backup?'))return;S={...defaultState(),...d};migrate();save();close();render();toast('Backup restored')}catch(e){toast('That file is not a Questly backup',true)}})};
   });
 }
 
@@ -637,7 +933,8 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el||el.closest('.sheet'))return;
   const a=el.dataset.act,id=el.dataset.id,v=el.dataset.v;
   switch(a){
-    case 'tab':UI.view=v;render();window.scrollTo(0,0);break;
+    case 'tab':document.querySelector('.drawer-wrap')?.remove();UI.view=v;render();window.scrollTo(0,0);break;
+    case 'menu':openMenu();break;
     case 'settings':settingsSheet();break;
     case 'skill':skillSheet(getSkill(id));break;
     case 'skill-new':skillForm();break;
@@ -658,6 +955,16 @@ document.addEventListener('click',e=>{
     case 'cal-m':UI.calMonth=new Date(UI.calMonth.getFullYear(),UI.calMonth.getMonth()+Number(v),1);render();break;
     case 'cal-f':UI.calFilter=v;render();break;
     case 'cal-day':UI.calSel=v;render();break;
+    case 'stat-bar':{const n=(S.log[v]||[]).filter(e=>e.type==='task').length;toast(`${parseKey(v).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}: ${n} quest${n===1?'':'s'} done`);break}
+    case 'radar-mode':UI.radarMode=v;render();break;
+    case 'radar-pop':S.radarFloat={...S.radarFloat,on:true,min:false,mode:UI.radarMode};save();renderFloat();toast('Radar popped out. Drag it anywhere');break;
+    case 'attr-new':attrForm();break;
+    case 'attr-edit':attrForm(S.attributes.find(a=>a.id===id));break;
+    case 'dec-mode':if(!UI.rolling){UI.decide=v;render()}break;
+    case 'dice-roll':rollDice();break;
+    case 'coin-flip':flipCoin();break;
+    case 'dec-focus':{const n=findNode(id);UI.view='timer';render();window.scrollTo(0,0);if(n)toast(`Focus on: ${n.node.title}`);break}
+    case 'dec-done':{const n=findNode(id);if(UI.dice)UI.dice.result=null;UI.coin.result=null;if(n&&!n.node.done)toggleTask(id);else render();break}
     case 'rw-new':rewardForm();break;
     case 'rw-edit':rewardForm(S.rewards.find(r=>r.id===id));break;
     case 'rw-buy':{const r=S.rewards.find(r=>r.id===id);if(!r||S.gold<r.cost)break;if(!confirm(`Redeem "${r.name}" for ${r.cost} gold?`))break;
@@ -666,7 +973,10 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('submit',e=>{const f=e.target;if(f.dataset.form==='task-add'){e.preventDefault();const title=f.elements.title.value.trim();if(!title)return;
   S.tasks.push({id:uid(),title,diff:f.elements.diff.value,done:false,open:true,children:[]});save();render();setTimeout(()=>$('[data-form=task-add] input')?.focus(),0)}});
-document.addEventListener('change',e=>{if(e.target.dataset.change==='t-skill'){T().skillId=e.target.value;save();render()}});
+document.addEventListener('change',e=>{const ch=e.target.dataset.change;if(ch==='t-skill'){T().skillId=e.target.value;save();render()}
+  else if(ch==='coin-a'||ch==='coin-b'){const c=UI.coin,v=e.target.value,pool=leafOpenTasks();if(ch==='coin-a'){if(c.b===v)c.b=c.a;c.a=v}else{if(c.a===v)c.a=c.b;c.b=v}
+    if(c.a===c.b)c.b=(pool.find(n=>n.id!==c.a)||{}).id||'';c.result=null;render()}});
+window.addEventListener('resize',()=>{const el=$('#rfloat');if(el)placeFloat(el)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateTimerUI();if(dkey()!==UI.today){UI.today=dkey();applyPenalties();render()}}});
 window.addEventListener('pagehide',()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}});
 
