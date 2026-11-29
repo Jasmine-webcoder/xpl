@@ -65,7 +65,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)skyFrame(p
 let skyT=0;window.addEventListener('resize',()=>{clearTimeout(skyT);skyT=setTimeout(drawSky,200)});
 // Icons (habit, goal, tree skill and reward emoji) are redrawn as 16×16 sprites with hard edges and a dark outline.
 // The emoji itself stays in the page as hidden text, for screen readers and copy/paste.
-const SPRITES=new Map(),PX_SEL='.sk-emoji,.te,.reward .em,.if-val';
+const SPRITES=new Map(),PX_SEL='.sk-emoji,.te,.reward .em,.if-val,.cv-ic';
 function sprite(e){let u=SPRITES.get(e);if(u)return u;const N=16,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d',{willReadFrequently:true});
   x.textAlign='center';x.textBaseline='middle';x.font=`${N-2}px "Twemoji Country Flags","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;x.fillText(e,N/2,N/2+1);
   const im=x.getImageData(0,0,N,N),p=im.data,on=i=>p[i*4+3]>110;const out=new Uint8ClampedArray(p.length);
@@ -117,19 +117,19 @@ function defaultState(){const t=dkey(),attributes=defAttrs();return{
   skills:[{id:uid(),name:'Reading',emoji:'📚',color:'#a66bff',minutes:0,createdAt:t,penalizedThrough:t,attrs:[attributes[1].id],asc:{}}],
   tasks:[],
   rewards:[{id:uid(),name:'Watch an episode',emoji:'📺',cost:40},{id:uid(),name:'Fancy coffee',emoji:'☕',cost:60},{id:uid(),name:'Gaming hour',emoji:'🎮',cost:100}],
-  purchases:[],log:{},
+  purchases:[],log:{},events:[],
   settings:{work:25,short:5,long:15,penalty:5,sound:true},
   timer:null}}
 let S=null;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||typeof S!=='object'||!Array.isArray(S.skills))S=defaultState();
 else{const d=defaultState();S={...d,...S,settings:{...d.settings,...(S.settings||{})}}}
-function migrate(){if(!Array.isArray(S.attributes))S.attributes=defAttrs();if(!S.radarFloat||typeof S.radarFloat!=='object')S.radarFloat={on:false,min:false,x:null,y:null,mode:'attrs'};S.radarFloat.mode='attrs';if(!S.log||typeof S.log!=='object')S.log={};for(const s of S.skills){if(!Array.isArray(s.attrs))s.attrs=[];if(!s.asc||typeof s.asc!=='object')s.asc={}}if(!Array.isArray(S.trees))S.trees=[]}
+function migrate(){if(!Array.isArray(S.attributes))S.attributes=defAttrs();if(!S.radarFloat||typeof S.radarFloat!=='object')S.radarFloat={on:false,min:false,x:null,y:null,mode:'attrs'};S.radarFloat.mode='attrs';if(!S.log||typeof S.log!=='object')S.log={};for(const s of S.skills){if(!Array.isArray(s.attrs))s.attrs=[];if(!s.asc||typeof s.asc!=='object')s.asc={}}if(!Array.isArray(S.trees))S.trees=[];if(!Array.isArray(S.events))S.events=[]}
 migrate();
 let saveT=0;
 function persistLocal(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},120)}
 function save(){S._u=Date.now();persistLocal();schedulePush()}
-const UI={view:'home',calMonth:null,calFilter:'all',calSel:dkey(),timerMode:'pomo',today:dkey(),radarMode:'skills',decide:'dice',dice:null,coin:{a:'',b:'',result:null},rolling:false,treeId:null,drafts:{},fresh:null};
+const UI={view:'home',calDate:null,calView:null,cvTop:null,timerMode:'pomo',today:dkey(),radarMode:'skills',decide:'dice',dice:null,coin:{a:'',b:'',result:null},rolling:false,treeId:null,drafts:{},fresh:null};
 
 const getSkill=id=>S.skills.find(s=>s.id===id);
 function addLog(entry,day=dkey()){const e={id:uid(),t:Date.now(),...entry};(S.log[day]||(S.log[day]=[])).push(e);return e}
@@ -256,14 +256,23 @@ function render(){
     <button class="icon-btn" data-act="settings" aria-label="Settings" ${SY.uid?`data-sync="${syncState}"`:''}>${IC.gear}</button>`;
   $('#tabs').innerHTML=Object.entries(PAGES).map(([k,l])=>`<button class="${UI.view===k?'on':''} ${BAR.includes(k)?'':'x'}" data-act="tab" data-v="${k}">${IC[k]}<span>${l}</span></button>`).join('');
   const v=$('#view'),wy=window.scrollY;
+  if(UI.view!=='cal')UI.cvTop=null;
   if(UI.view==='timer')UI.view='home';
   if(UI.view!=='tree'||!UI.treeId){UI.treeSel=null;UI.selMode=false}
   v.innerHTML=(({home:vHome,tasks:vTasks,cal:vCal,shop:vShop,stats:vStats,radar:vRadar,decide:vDecide,tree:vTree})[UI.view]||vHome)();
+  document.body.classList.toggle('fit',(UI.view==='tree'&&!!UI.treeId&&S.trees.some(t=>t.id===UI.treeId))||UI.view==='cal');
   if(UI.view==='tree'){mountTree();if(UI.treeId&&window.scrollY!==wy)window.scrollTo(0,wy)}   // redraws never move the page on the tree
+  if(UI.view==='cal')mountCal();
+  refreshDayLog();
   updateTimerUI();
   renderFloat();
   cmpMount(cf);fabUpdate();
 }
+// The header and the bottom tab bar's real heights (CSS uses them so pages end inside the window).
+function measureBars(){const h=$('#hdr'),t=$('#tabs'),r=document.documentElement.style;if(h)r.setProperty('--hdr-h',h.offsetHeight+'px');
+  if(t){const b=t.getBoundingClientRect(),bottom=b.width>=innerWidth-2&&b.bottom>=innerHeight-2;r.setProperty('--tabs-h',(bottom?Math.round(b.height):0)+'px')}}
+if(window.ResizeObserver){const ro=new ResizeObserver(measureBars);ro.observe($('#hdr'));ro.observe($('#tabs'))}
+window.addEventListener('resize',measureBars);
 function openMenu(){const w=document.createElement('div');w.className='drawer-wrap';
   w.innerHTML=`<div class="drawer-bd"></div><nav class="drawer"><div class="brand drawer-brand"><i>✦</i>XP Life</div>${MENU.map(k=>`<button class="${UI.view===k?'on':''}" data-act="tab" data-v="${k}">${IC[k]}<span>${PAGES[k]}</span></button>`).join('')}</nav>`;
   document.body.appendChild(w);w.querySelector('.drawer-bd').onclick=()=>w.remove()}
@@ -337,37 +346,173 @@ function timerCard(){
   </div>`;
 }
 
-function vCal(){
-  if(!UI.calMonth){const n=new Date();UI.calMonth=new Date(n.getFullYear(),n.getMonth(),1)}
-  const m=UI.calMonth,y=m.getFullYear(),mo=m.getMonth(),first=(new Date(y,mo,1).getDay()+6)%7,days=new Date(y,mo+1,0).getDate(),today=dkey();
-  const skills=UI.calFilter==='all'?S.skills:S.skills.filter(s=>s.id===UI.calFilter);
-  let cells='';
-  for(let i=0;i<first;i++)cells+='<div class="day out"></div>';
-  for(let d=1;d<=days;d++){
-    const k=`${y}-${pad(mo+1)}-${pad(d)}`;
-    const tracked=skills.filter(s=>k>s.createdAt||(k===s.createdAt));
-    const done=tracked.filter(s=>doneOn(s.id,k)),missed=tracked.filter(s=>k>s.createdAt&&k<today&&!doneOn(s.id,k));
-    const full=tracked.length&&done.length===tracked.length;
-    const dots=UI.calFilter==='all'?done.map(s=>`<i style="background:${s.color}"></i>`).join('')+missed.map(()=>'<i class="x"></i>').join(''):(missed.length?'<i class="x"></i>':'');
-    cells+=`<div class="day ${k===today?'today':''} ${k===UI.calSel?'sel':''} ${full?'full':''} ${missed.length?'miss':''}" data-act="cal-day" data-v="${k}"><span>${d}</span><div class="dots">${full&&UI.calFilter!=='all'?'':dots}</div></div>`;
-  }
-  const ents=(S.log[UI.calSel]||[]).slice().sort((a,b)=>a.t-b.t);
-  const missSel=skills.filter(s=>UI.calSel>s.createdAt&&UI.calSel<today&&!doneOn(s.id,UI.calSel));
+/* ---------- calendar: plan your time in blocks (day, week, month, year), like Google Calendar ---------- */
+// S.events: {id,title,date,start,end,allDay?,color?,skillId?,rep?,desc?}. start/end are minutes after midnight (15-minute steps).
+// A repeating block is one series: date is its first day; editing, moving or deleting changes the whole series.
+const HOUR=48,CAL_VK='xplife.calView',SNAP=15;
+const fmtT=m=>{m=Math.round(m);const h=Math.floor(m/60)%24,mm=m%60;return(h%12||12)+(mm?':'+pad(mm):'')+(h<12?'am':'pm')};
+const fmtRange=(a,b)=>fmtT(a)+' – '+fmtT(b);
+const durTxt=m=>m<60?m+' min':+(m/60).toFixed(2)+' hr';
+const snapM=(m,st=SNAP)=>Math.round(m/st)*st;
+const evColor=e=>e.color||(getSkill(e.skillId)||{}).color||'#b08cff';
+function calView(){if(!UI.calView){let v=null;try{v=localStorage.getItem(CAL_VK)}catch(e){}UI.calView=['day','week','month','year'].includes(v)?v:isPhone()?'day':'week'}return UI.calView}
+function setCalView(v){UI.calView=v;try{localStorage.setItem(CAL_VK,v)}catch(e){}}
+const calDate=()=>UI.calDate||(UI.calDate=dkey());
+function calRange(){const v=calView(),k=calDate();if(v==='day')return[k,k];if(v==='week')return[weekStart(k),addDays(weekStart(k),6)];
+  if(v==='month'){const f=k.slice(0,8)+'01';return[f,addDays(addMonths(f,1,1),-1)]}return[k.slice(0,4)+'-01-01',k.slice(0,4)+'-12-31']}
+// every day a block falls on between from and to (inclusive)
+function occurrences(from,to){const out=[];
+  for(const e of S.events||[]){if(!e.rep){if(e.date>=from&&e.date<=to)out.push({e,d:e.date});continue}
+    const r=e.rep;let d=e.date,n=0;
+    if(d<from&&(r.u==='d'||(r.u==='w'&&!(r.wd&&r.wd.length)))){const step=(r.n||1)*(r.u==='d'?1:7),gap=Math.round((parseKey(from)-parseKey(d))/864e5);d=addDays(d,Math.floor(gap/step)*step)}
+    while(d<=to&&n++<3000){if(d>=from)out.push({e,d});d=repNext(r,d)}}
+  return out}
+function questsDue(from,to){const out=[];const walk=l=>{for(const n of l){if(!n.done&&n.due&&n.due>=from&&n.due<=to)out.push(n);walk(n.children||[])}};walk(S.tasks);return out}
+// side-by-side columns for blocks that overlap (like Google Calendar)
+function layoutDay(items){items.sort((a,b)=>a.s-b.s||b.t-a.t);let group=[],end=-1;const out=[];
+  const flush=()=>{const cols=[];for(const it of group){let c=cols.findIndex(x=>x<=it.s);if(c<0){c=cols.length;cols.push(0)}cols[c]=it.t;it.col=c}for(const it of group)it.cols=cols.length;out.push(...group);group=[]};
+  for(const it of items){if(it.s>=end&&group.length)flush();group.push(it);end=Math.max(end,it.t)}if(group.length)flush();return out}
+function calTitle(v,k){const D=parseKey(k);
+  if(v==='day')return D.toLocaleDateString(undefined,{weekday:'short',day:'numeric',month:'short'});
+  if(v==='month')return D.toLocaleDateString(undefined,{month:'long',year:'numeric'});
+  if(v==='year')return String(D.getFullYear());
+  const a=parseKey(weekStart(k)),b=parseKey(addDays(weekStart(k),6)),sm=a.getMonth()===b.getMonth();
+  return`${a.getDate()}${sm?'':' '+a.toLocaleDateString(undefined,{month:'short'})} – ${b.getDate()} ${b.toLocaleDateString(undefined,{month:'short'})} ${b.getFullYear()}`}
+const evChip=(o,time)=>{const e=o.e,sk=getSkill(e.skillId);return`<button type="button" class="cv-chip${e.allDay?' ad':''}" data-act="cal-ev" data-id="${e.id}" data-v="${o.d}" style="--ec:${evColor(e)}" title="${esc(e.title)}">${time&&!e.allDay?`<i class="cv-dot"></i><span class="cv-ct">${fmtT(e.start)}</span> `:''}${sk?esc(sk.emoji)+' ':''}${esc(e.title)}${e.rep?' 🔁':''}</button>`};
+const qChip=n=>`<button type="button" class="cv-chip q" data-act="cal-q" data-id="${n.id}" title="${esc(n.title)}"><i class="cv-qi">⚔️</i> ${esc(n.title)}</button>`;
+function vCal(){const v=calView(),k=calDate(),today=dkey();
+  const seg=[['day','Day'],['week','Week'],['month','Month'],['year','Year']].map(([x,l])=>`<button class="${v===x?'on':''}" data-act="cal-v" data-v="${x}" aria-pressed="${v===x}">${l}</button>`).join('');
+  const body=v==='month'?calMonth(k,today):v==='year'?calYear(k,today):calGrid(v==='day'?[k]:Array.from({length:7},(_,i)=>addDays(weekStart(k),i)),today);
+  return`<div class="calw cvw-${v}">
+    <div class="cv-bar"><button class="btn sm ghost cv-today" data-act="cal-today">Today</button>
+      <span class="cv-nav"><button class="icon-btn" data-act="cal-nav" data-v="-1" aria-label="Previous ${v}">‹</button><button class="icon-btn" data-act="cal-nav" data-v="1" aria-label="Next ${v}">›</button></span>
+      <h2 class="cv-title">${esc(calTitle(v,k))}</h2>
+      <span class="cv-tools">${v==='day'?'<button class="btn sm ghost" data-act="cal-log">Day log</button>':''}<span class="seg cv-seg">${seg}</span><button class="btn sm cv-plan" data-act="cal-plan">+ Plan</button></span></div>
+    <div class="cv-body">${calRail(k,today)}<div class="cv-main">${body}</div></div></div>`}
+function calRail(k,today){const m0=UI.calMini||k.slice(0,8)+'01',D=parseKey(m0),y=D.getFullYear(),m=D.getMonth(),ws=weekStart(k),v=calView();
+  let h='<span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>'+'<i></i>'.repeat((D.getDay()+6)%7);
+  for(let i=1,n=daysIn(y,m);i<=n;i++){const d=`${y}-${pad(m+1)}-${pad(i)}`,on=v==='day'?d===k:v==='week'?d>=ws&&d<=addDays(ws,6):false;
+    h+=`<button type="button" data-act="cal-go" data-v="${d}" class="${d===today?'td':''}${on?' on':''}" aria-label="${fmtLong(d)}">${i}</button>`}
+  return`<aside class="cv-rail"><div class="cv-mini"><div class="mcal-h"><b>${D.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><span><button type="button" data-act="cal-mini" data-v="-1" aria-label="Previous month">‹</button><button type="button" data-act="cal-mini" data-v="1" aria-label="Next month">›</button></span></div><div class="mcal-g">${h}</div></div>
+    ${S.skills.length?`<div class="cv-legend"><div class="faint fs-75">Plan time for</div>${S.skills.map(s=>`<button type="button" data-act="cal-plan" data-id="${s.id}"><i style="background:${s.color}"></i><span>${esc(s.emoji)} ${esc(s.name)}</span></button>`).join('')}</div>`:''}</aside>`}
+function calGrid(days,today){const from=days[0],to=days[days.length-1],occ=occurrences(from,to),qs=questsDue(from,to),now=new Date(),nowM=now.getHours()*60+now.getMinutes(),n=days.length;
+  const head=days.map(d=>{const D=parseKey(d);return`<button type="button" class="cv-dh${d===today?' today':''}" data-act="cal-day" data-v="${d}" aria-label="${fmtLong(d)}"><span>${D.toLocaleDateString(undefined,{weekday:'short'})}</span><b>${D.getDate()}</b></button>`}).join('');
+  const allday=days.map(d=>{const c=[...qs.filter(q=>q.due===d).map(qChip),...occ.filter(o=>o.d===d&&o.e.allDay).map(o=>evChip(o))];
+    return`<div class="cv-ad" data-day="${d}">${c.slice(0,3).join('')}${c.length>3?`<button type="button" class="cv-more" data-act="cal-day" data-v="${d}">+${c.length-3} more</button>`:''}</div>`}).join('');
+  const hours=Array.from({length:23},(_,i)=>`<span style="top:${(i+1)*HOUR}px">${fmtT((i+1)*60)}</span>`).join('');
+  const cols=days.map(d=>{const items=layoutDay(occ.filter(o=>o.d===d&&!o.e.allDay).map(o=>({o,s:o.e.start,t:Math.max(o.e.end,o.e.start+SNAP)})));
+    const past=t=>d<today||(d===today&&t<=nowM);
+    return`<div class="cv-col${d===today?' today':''}" data-day="${d}">${items.map(it=>{const e=it.o.e,sk=getSkill(e.skillId),h=(it.t-it.s)/60*HOUR;
+      return`<div class="cv-ev${past(it.t)?' past':''}${h<40?' short':''}${glow(e.id)}" role="button" tabindex="0" data-ev="${e.id}" data-d="${d}" style="top:${it.s/60*HOUR}px;height:${Math.max(16,h-2)}px;left:calc(${it.col/it.cols*100}% + 1px);width:calc(${100/it.cols}% - 3px);--ec:${evColor(e)}" aria-label="${esc(e.title)}, ${fmtRange(e.start,e.end)}">
+        <b>${sk?`<i class="cv-ic">${esc(sk.emoji)}</i>`:''}${esc(e.title)}${e.rep?' 🔁':''}</b><span>${fmtRange(e.start,e.end)}</span><i class="cv-rs" aria-hidden="true"></i></div>`}).join('')}
+      ${d===today?`<div class="cv-now" style="top:${nowM/60*HOUR}px" aria-hidden="true"></div>`:''}</div>`}).join('');
+  return`<div class="cv-scroll" id="cvscroll" style="--n:${n}"><div class="cv-sticky"><div class="cv-head"><div class="cv-gut"></div>${head}</div>
+      <div class="cv-allrow"><div class="cv-gut">all day</div>${allday}</div></div>
+    <div class="cv-grid" style="height:${24*HOUR}px"><div class="cv-hours">${hours}</div>${cols}</div></div>`}
+function calMonth(k,today){const first=k.slice(0,8)+'01',start=weekStart(first),end=addDays(start,41),occ=occurrences(start,end),qs=questsDue(start,end),max=isPhone()?2:3,mo=first.slice(0,7);
+  let cells='';for(let i=0;i<42;i++){const d=addDays(start,i),D=parseKey(d);
+    const ev=occ.filter(o=>o.d===d).sort((a,b)=>(b.e.allDay?1:0)-(a.e.allDay?1:0)||a.e.start-b.e.start),c=[...qs.filter(q=>q.due===d).map(qChip),...ev.map(o=>evChip(o,true))];
+    cells+=`<div class="cv-mc${d.slice(0,7)!==mo?' out':''}${d===today?' today':''}" data-day="${d}"><button type="button" class="cv-mn" data-act="cal-day" data-v="${d}" aria-label="${fmtLong(d)}">${D.getDate()}</button>${c.slice(0,max).join('')}${c.length>max?`<button type="button" class="cv-more" data-act="cal-day" data-v="${d}">+${c.length-max} more</button>`:''}</div>`}
+  return`<div class="cv-month"><div class="cv-mdow">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span>${x}</span>`).join('')}</div><div class="cv-mgrid">${cells}</div></div>`}
+function calYear(k,today){const y=k.slice(0,4),from=y+'-01-01',to=y+'-12-31',cnt={};
+  for(const o of occurrences(from,to))cnt[o.d]=(cnt[o.d]||0)+1;for(const q of questsDue(from,to))cnt[q.due]=(cnt[q.due]||0)+1;
+  let h='';for(let m=0;m<12;m++){const f=`${y}-${pad(m+1)}-01`,D=parseKey(f);let g='<span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>'+'<i></i>'.repeat((D.getDay()+6)%7);
+    for(let i=1,n=daysIn(+y,m);i<=n;i++){const d=`${y}-${pad(m+1)}-${pad(i)}`,c=cnt[d]||0;g+=`<button type="button" data-act="cal-day" data-v="${d}" class="${c?'n'+Math.min(3,c):''}${d===today?' td':''}" aria-label="${fmtLong(d)}${c?`, ${c} planned`:''}">${i}</button>`}
+    h+=`<div class="cv-ym"><button type="button" class="cv-ymh" data-act="cal-month" data-v="${f}">${D.toLocaleDateString(undefined,{month:'long'})}</button><div class="cv-ymg">${g}</div></div>`}
+  return`<div class="cv-scroll cv-year">${h}</div>`}
+function calNav(dir){const v=calView(),k=calDate();
+  UI.calDate=v==='day'?addDays(k,dir):v==='week'?addDays(k,7*dir):v==='month'?addMonths(k.slice(0,8)+'01',dir,1):`${+k.slice(0,4)+dir}-${k.slice(5)}`.replace(/-02-29$/,'-02-28');
+  UI.calMini=null;render()}
+// Where a new block goes by default: the next whole hour today (or 9am on another day), 1 hour long.
+function planAt(o={}){const now=new Date(),d=o.date||calDate(),h=d===dkey()?Math.min(23,now.getHours()+1):9,s=o.start!=null?o.start:h*60,e=o.end!=null?o.end:Math.min(1440,s+60);
+  openComposer('event',{date:d,start:s,end:e,skillId:o.skillId||'',anchor:o.anchor||null,ghost:o.ghost||null})}
+function shiftSeries(e,delta){if(!delta)return;e.date=addDays(e.date,delta);const r=e.rep;if(!r)return;
+  if(r.wd&&r.wd.length)r.wd=r.wd.map(x=>((x+delta)%7+7)%7);if(r.u==='m'||r.u==='y')r.md=parseKey(e.date).getDate()}
+function moveEvent(e,d0,d1,start,end){const snap={date:e.date,start:e.start,end:e.end,rep:e.rep?JSON.parse(JSON.stringify(e.rep)):null};
+  const delta=Math.round((parseKey(d1)-parseKey(d0))/864e5);shiftSeries(e,delta);e.start=start;e.end=end;save();render();
+  toastAction(`${e.title}: ${delta?fmtDay(d1)+' ':''}${fmtRange(start,end)}`,'Undo',()=>{const x=(S.events||[]).find(y=>y.id===e.id);if(!x)return;Object.assign(x,snap);if(!snap.rep)delete x.rep;save();render()})}
+function deleteEvent(e){const at=S.events.indexOf(e);if(at<0)return;S.events.splice(at,1);save();render();
+  toastAction(`Deleted ${e.title}`,'Undo',()=>{if(S.events.includes(e))return;S.events.splice(Math.min(at,S.events.length),0,e);save();render();toast(`Restored ${e.title}`)})}
+function evPop(anchor,id,d){const e=(S.events||[]).find(x=>x.id===id);if(!e)return;const sk=getSkill(e.skillId);
+  popover(anchor,`<div class="pt cvp"><div class="cvp-h"><i style="background:${evColor(e)}"></i><b>${esc(e.title)}</b></div>
+      <div class="muted fs-82">${fmtLong(d)} · ${e.allDay?'All day':`${fmtRange(e.start,e.end)} (${durTxt(e.end-e.start)})`}</div>
+      ${e.rep?`<div class="muted fs-82">🔁 ${esc(repLabel(e.rep))}</div>`:''}${sk?`<div class="muted fs-82">🔗 ${esc(sk.emoji)} ${esc(sk.name)}</div>`:''}${e.desc?`<div class="desc-t">${esc(e.desc)}</div>`:''}</div>
+    <div class="pa">${sk?'<button type="button" class="btn sm" data-p="focus">▶ Start focus</button>':''}<button type="button" class="btn sm ghost" data-p="edit">Edit</button><button type="button" class="btn sm danger" data-p="del">Delete</button></div>`,
+  (el,close)=>{const f=el.querySelector('[data-p=focus]');
+    if(f)f.onclick=()=>{close();const t=T();if(t.running||t.acc>0){toast('A timer is already running');return}t.skillId=sk.id;UI.view='home';timerStart();window.scrollTo(0,0);toast(`▶ Focusing on ${sk.name}`)};
+    el.querySelector('[data-p=edit]').onclick=()=>{close();openComposer('event',{item:e,anchor:anchor.isConnected?anchor:null})};
+    el.querySelector('[data-p=del]').onclick=()=>{close();deleteEvent(e)}},{label:'Planned block'})}
+function questPop(anchor,id){const f=findNode(id);if(!f)return;const n=f.node,du=n.due&&dueInfo(n.due);
+  popover(anchor,`<div class="pt"><b>⚔️ ${esc(n.title)}</b><br><span class="muted fs-82">Quest${du?' · due '+esc(du.l):''}${n.rep?' · 🔁 '+esc(repLabel(n.rep)):''}</span></div>
+    <div class="pa"><button type="button" class="btn sm ghost" data-p="open">Open in Quests</button><button type="button" class="btn sm" data-p="done">✓ Complete</button></div>`,
+  (el,close)=>{el.querySelector('[data-p=done]').onclick=()=>{close();toggleTask(id)};
+    el.querySelector('[data-p=open]').onclick=()=>{close();UI.view='tasks';render();window.scrollTo(0,0);const g=findNode(id);if(g)openComposer('quest',{item:g.node})}},{label:'Quest'})}
+/* the day's log (what you actually did), with ✎ to fix an entry */
+function dayLogHTML(day){const today=dkey(),ents=(S.log[day]||[]).slice().sort((a,b)=>a.t-b.t),missSel=S.skills.filter(s=>day>s.createdAt&&day<today&&!doneOn(s.id,day));
   const icon=e=>e.type==='goalcheck'?((S.trees.find(t=>t.id===e.treeId)||{}).emoji||'🎯'):e.type==='ascend'?'🏅':e.type==='tree'?'🌳':e.type==='task'?'⚔️':e.type==='purchase'?'🛍️':e.type==='penalty'?'💔':(getSkill(e.skillId)?.emoji||'✦');
   const desc=e=>{const sk=getSkill(e.skillId);if(e.type==='time')return`${esc(sk?.name||'Skill')} · ${e.minutes} min <span class="faint">(${esc(e.title)})</span>`;if(e.type==='habit')return`${esc(sk?.name||'Habit')} · checked in`;return esc(e.title)};
-  const selD=parseKey(UI.calSel);
-  return `<div class="sec-h"><h2>Calendar</h2></div>
-  <div class="chips mb-12"><button class="chip ${UI.calFilter==='all'?'on':''}" data-act="cal-f" data-v="all">All habits</button>${S.skills.map(s=>`<button class="chip ${UI.calFilter===s.id?'on':''}" data-act="cal-f" data-v="${s.id}">${esc(s.emoji)} ${esc(s.name)}</button>`).join('')}</div>
-  <div class="card">
-    <div class="cal-h"><button class="icon-btn" data-act="cal-m" data-v="-1">‹</button><b>${m.toLocaleString(undefined,{month:'long',year:'numeric'})}</b><button class="icon-btn" data-act="cal-m" data-v="1">›</button></div>
-    <div class="cal">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div class="dow">${d}</div>`).join('')}${cells}</div>
-    <div class="legend"><span><i class="lg-full"></i>All done</span><span><i class="lg-done"></i>Habit done</span><span><i class="lg-miss"></i>Missed</span></div>
-  </div>
-  <div class="card entries mt-12"><b>${selD.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}</b>
-    ${missSel.map(s=>`<div class="e"><span>💔</span><span>Skipped ${esc(s.name)}</span></div>`).join('')}
-    ${ents.map(e=>`<div class="e"><span>${icon(e)}</span><span>${desc(e)}</span>${LOG_EDIT.includes(e.type)?`<button type="button" class="log-ed" data-act="log-edit" data-v="${UI.calSel}" data-id="${e.id}" aria-label="Edit this entry" title="Edit">✎</button>`:''}<span class="v">${e.xp?`<span class="c-accent2">${e.xp>0?'+':''}${e.xp} XP</span><br>`:''}${e.gold?`<span style="color:${e.gold<0?'var(--danger)':'var(--gold)'}">${e.gold>0?'+':''}${e.gold} 🪙</span>`:''}</span></div>`).join('')}
-    ${!ents.length&&!missSel.length?'<div class="faint cal-empty">Nothing logged this day.</div>':''}</div>`;
-}
+  return`${missSel.map(s=>`<div class="e"><span>💔</span><span>Skipped ${esc(s.name)}</span></div>`).join('')}
+    ${ents.map(e=>`<div class="e"><span>${icon(e)}</span><span>${desc(e)}</span>${LOG_EDIT.includes(e.type)?`<button type="button" class="log-ed" data-act="log-edit" data-v="${day}" data-id="${e.id}" aria-label="Edit this entry" title="Edit">✎</button>`:''}<span class="v">${e.xp?`<span class="c-accent2">${e.xp>0?'+':''}${e.xp} XP</span><br>`:''}${e.gold?`<span style="color:${e.gold<0?'var(--danger)':'var(--gold)'}">${e.gold>0?'+':''}${e.gold} 🪙</span>`:''}</span></div>`).join('')}
+    ${!ents.length&&!missSel.length?'<div class="faint cal-empty">Nothing logged this day.</div>':''}`}
+function dayLogSheet(day){sheet(`<h3>Day log</h3><div class="muted fs-82">${parseKey(day).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</div>
+    <div class="entries daylog" data-day="${day}">${dayLogHTML(day)}</div><div class="acts"><button type="button" class="btn" data-close>Done</button></div>`,null,
+  f=>f.addEventListener('click',e=>{const b=e.target.closest('.log-ed');if(b){e.preventDefault();editLog(b,b.dataset.v,b.dataset.id)}}))}
+function refreshDayLog(){const dl=document.querySelector('.sheet .daylog');if(dl)dl.innerHTML=dayLogHTML(dl.dataset.day)}
+// After the calendar is drawn: keep the time grid where it was (or open it an hour before now) and wire up dragging.
+function mountCal(){const sc=$('#cvscroll');if(!sc)return;const v=calView();
+  if(v==='day'||v==='week'){const stick=sc.querySelector('.cv-sticky').offsetHeight;
+    if(UI.cvTop!=null)sc.scrollTop=UI.cvTop;else{const n=new Date(),m=calDate()<=dkey()&&addDays(calDate(),v==='week'?6:0)>=dkey()?n.getHours()*60+n.getMinutes()-60:7*60;sc.scrollTop=Math.max(0,m/60*HOUR)}
+    sc.addEventListener('scroll',()=>{UI.cvTop=sc.scrollTop},{passive:true});bindCalGrid(sc,stick)}
+  else if(v==='month')bindCalMonth($('.cv-mgrid'))}
+setInterval(()=>{const el=$('.cv-now');if(el){const n=new Date();el.style.top=(n.getHours()*60+n.getMinutes())/60*HOUR+'px'}},60000);
+// Day and Week: drag on empty space to draw a block, drag a block to move it, drag its bottom edge to resize.
+// Touch: tap empty space to plan an hour there; press and hold a block to move it; dragging otherwise scrolls.
+function bindCalGrid(sc){let d=null,hold=0,tap=null;
+  const grid=sc.querySelector('.cv-grid');
+  const minAt=(y)=>{const r=grid.getBoundingClientRect();return Math.max(0,Math.min(1440,(y-r.top)/HOUR*60))};
+  const colAt=(x,y)=>{const el=document.elementsFromPoint(x,y).find(e=>e.classList&&e.classList.contains('cv-col'));return el||null};
+  const ghost=(col,s,e)=>{let g=grid.querySelector('.cv-ev.draft');if(!g){g=document.createElement('div');g.className='cv-ev draft';g.innerHTML='<b>(New block)</b><span></span>'}
+    if(g.parentElement!==col)col.appendChild(g);g.style.top=s/60*HOUR+'px';g.style.height=Math.max(16,(e-s)/60*HOUR-2)+'px';g.style.left='1px';g.style.width='calc(100% - 3px)';g.querySelector('span').textContent=fmtRange(s,e);return g};
+  const edge=y=>{const r=sc.getBoundingClientRect(),top=r.top+sc.querySelector('.cv-sticky').offsetHeight;if(y<top+30)sc.scrollTop-=10;else if(y>r.bottom-30)sc.scrollTop+=10};
+  const startDrag=()=>{d.active=true;sc.classList.add('cv-dragging');if(d.el)d.el.classList.add('lifted');if(navigator.vibrate&&d.touch)try{navigator.vibrate(15)}catch(x){}};
+  sc.addEventListener('pointerdown',ev=>{if(ev.button!==0||d)return;const t=ev.target;if(!(t instanceof Element))return;
+    const blk=t.closest('.cv-ev:not(.draft)'),col=t.closest('.cv-col');if(!col&&!blk)return;
+    const touch=ev.pointerType==='touch';
+    if(blk){const e=(S.events||[]).find(x=>x.id===blk.dataset.ev);if(!e)return;const rs=t.closest('.cv-rs');
+      d={kind:rs?'resize':'move',e,el:blk,d0:blk.dataset.d,x0:ev.clientX,y0:ev.clientY,m0:minAt(ev.clientY),s:e.start,t:e.end,id:ev.pointerId,touch,active:false};
+      if(rs){ev.preventDefault();startDrag()}else if(touch)hold=setTimeout(()=>{if(d&&!d.moved)startDrag()},380)}
+    else{d={kind:'new',col,x0:ev.clientX,y0:ev.clientY,a:Math.floor(minAt(ev.clientY)/SNAP)*SNAP,id:ev.pointerId,touch,active:false,t0:Date.now()}}
+    if(!touch){try{sc.setPointerCapture(ev.pointerId)}catch(x){}}});
+  sc.addEventListener('touchmove',ev=>{if(d&&d.active)ev.preventDefault()},{passive:false});   // a picked-up block: the finger moves it, not the page
+  sc.addEventListener('pointermove',ev=>{if(!d||ev.pointerId!==d.id)return;const dist=Math.hypot(ev.clientX-d.x0,ev.clientY-d.y0);
+    if(!d.active){if(dist<5)return;d.moved=true;if(d.touch){clearTimeout(hold);if(d.kind!=='resize'){d=null;return}}else startDrag()}
+    edge(ev.clientY);const m=minAt(ev.clientY);
+    if(d.kind==='new'){if(m>=d.a){d.s=d.a;d.e=Math.min(1440,Math.max(d.a+SNAP,Math.ceil(m/SNAP)*SNAP))}else{d.s=Math.floor(m/SNAP)*SNAP;d.e=d.a+SNAP}ghost(d.col,d.s,d.e)}
+    else if(d.kind==='resize'){d.ne=Math.min(1440,Math.max(d.s+SNAP,snapM(d.t+(m-d.m0))));d.el.style.height=Math.max(16,(d.ne-d.s)/60*HOUR-2)+'px';d.el.querySelector(':scope>span').textContent=fmtRange(d.s,d.ne)}
+    else{const len=d.t-d.s,ns=Math.max(0,Math.min(1440-len,snapM(d.s+(m-d.m0))));d.ns=ns;const col=colAt(ev.clientX,ev.clientY)||d.el.parentElement;
+      if(col!==d.el.parentElement)col.appendChild(d.el);d.nd=col.dataset.day;d.el.style.top=ns/60*HOUR+'px';d.el.style.left='1px';d.el.style.width='calc(100% - 3px)';d.el.querySelector(':scope>span').textContent=fmtRange(ns,ns+len)}});
+  const end=ev=>{if(!d||ev.pointerId!==d.id)return;clearTimeout(hold);const x=d;d=null;sc.classList.remove('cv-dragging');if(x.el)x.el.classList.remove('lifted');
+    if(ev.type==='pointercancel'){if(x.active)render();return}
+    if(x.kind==='new'){if(x.active){if(CX)closeComposer(true,true);const g=ghost(x.col,x.s,x.e);planAt({date:x.col.dataset.day,start:x.s,end:x.e,anchor:g,ghost:g});return}
+      if(x.touch&&(x.moved||Date.now()-x.t0>600))return;
+      if(CX&&CX.kind==='event'){if(!CX.name.trim()&&!CX.desc.trim())closeComposer(false);return}   // a click outside an open box just closes it, like Google
+      tap={col:x.col,s:Math.min(1380,Math.floor(minAt(ev.clientY)/30)*30)};setTimeout(()=>{tap=null},500);return}   // planned on the click that follows, so that click can't land on the new box's backdrop
+    if(!x.active){if(!x.moved)evPop(x.el,x.e.id,x.d0);return}
+    if(x.kind==='resize'){if(x.ne!=null&&x.ne!==x.t)moveEvent(x.e,x.d0,x.d0,x.s,x.ne);else render();return}
+    if(x.ns!=null&&(x.ns!==x.s||(x.nd&&x.nd!==x.d0)))moveEvent(x.e,x.d0,x.nd||x.d0,x.ns,x.ns+(x.t-x.s));else render()};
+  sc.addEventListener('pointerup',end);sc.addEventListener('pointercancel',end);
+  sc.addEventListener('click',()=>{if(!tap)return;const t=tap;tap=null;if(!t.col.isConnected)return;const g=ghost(t.col,t.s,t.s+60);planAt({date:t.col.dataset.day,start:t.s,end:t.s+60,anchor:g,ghost:g})});
+  sc.addEventListener('keydown',ev=>{const b=ev.target.closest&&ev.target.closest('.cv-ev[data-ev]');if(b&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();evPop(b,b.dataset.ev,b.dataset.d)}})}
+// Month: click empty space in a day to plan a block that day; drag a block's chip to another day (mouse/pen).
+function bindCalMonth(g){if(!g)return;let d=null;
+  g.addEventListener('pointerdown',ev=>{if(ev.button!==0||ev.pointerType==='touch')return;const c=ev.target.closest('.cv-chip[data-act=cal-ev]');if(!c)return;d={c,x0:ev.clientX,y0:ev.clientY,id:ev.pointerId,on:false}});
+  g.addEventListener('pointermove',ev=>{if(!d||ev.pointerId!==d.id)return;if(!d.on){if(Math.hypot(ev.clientX-d.x0,ev.clientY-d.y0)<6)return;d.on=true;try{g.setPointerCapture(ev.pointerId)}catch(x){}d.c.classList.add('lifted');g.classList.add('cv-dragging')}
+    d.c.style.transform=`translate(${ev.clientX-d.x0}px,${ev.clientY-d.y0}px)`;g.querySelectorAll('.cv-mc.drop').forEach(x=>x.classList.remove('drop'));
+    const cell=document.elementsFromPoint(ev.clientX,ev.clientY).find(e=>e.classList&&e.classList.contains('cv-mc'));if(cell)cell.classList.add('drop');d.to=cell?cell.dataset.day:null});
+  const end=ev=>{if(!d||ev.pointerId!==d.id)return;const x=d;d=null;if(!x.on)return;g.classList.remove('cv-dragging');UI.swallowCal=true;setTimeout(()=>UI.swallowCal=false,0);
+    const e=(S.events||[]).find(y=>y.id===x.c.dataset.id),from=x.c.dataset.v;if(e&&x.to&&x.to!==from)moveEvent(e,from,x.to,e.start,e.end);else render()};
+  g.addEventListener('pointerup',end);g.addEventListener('pointercancel',end);
+  g.addEventListener('click',ev=>{if(UI.swallowCal){ev.stopPropagation();return}const c=ev.target.closest('.cv-mc');if(!c||ev.target.closest('button'))return;planAt({date:c.dataset.day,anchor:c})},true)}
 
 function vShop(){
   const hist=S.purchases.slice(-15).reverse();
@@ -645,6 +790,7 @@ function goalSheet(tr){const st=treeStats(tr),c=goalChain(tr),cc=chainCalc(c),ac
   sheet(`<div class="row-g"><div class="sk-emoji" style="background:${tr.color}2e">${esc(tr.emoji)}</div><div class="minw-0"><h3 class="break-word">${esc(tr.goal)}</h3><span class="muted fs-82">${tr.doneAt?`🏆 Achieved ${fmtDay(tr.doneAt)}`:`${Math.round(st.pct*100)}% complete`}</span></div></div>${tr.desc?`<div class="desc-t">${esc(tr.desc)}</div>`:''}
     <div class="stats mt-16"><div><b>${st.done}/${tr.nodes.length}</b><span>skills done</span></div><div><b>${fmtH(st.got*60)}</b><span>of ${fmtH(st.H*60)}</span></div><div><b>🔗 ${cc.current}</b><span>chain · best ${cc.best}</span></div></div>
     <div class="bar mt-14"><i style="width:${st.pct*100}%;background:linear-gradient(90deg,${tr.color},${tr.color}bb)"></i></div>
+    ${(left=>left?`<div class="faint fs-76 mt-8">${left} XP still to earn from skills, plus a bonus for completing the goal</div>`:'')(tr.nodes.filter(n=>!n.doneAt).reduce((a,n)=>a+Math.round(TREE_XP*n.hours),0))}
     <label class="f">Last 30 days: don't break the chain</label>${cGrid(c)}
     ${act.length?`<label class="f">Work on</label><div class="chips" id="gpick">${act.map(n=>`<button type="button" class="chip ${pick&&n.id===pick.id?'on':''}" data-n="${n.id}">${esc(n.emoji)} ${esc(n.name)}</button>`).join('')}</div>
     <label class="f">Log time manually (minutes)</label><div class="row-g"><input type="number" name="min" min="1" max="1440" placeholder="30" inputmode="numeric"><button class="btn" value="log">Log</button></div>`
@@ -659,7 +805,6 @@ function goalSheet(tr){const st=treeStats(tr),c=goalChain(tr),cc=chainCalc(c),ac
     box.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b))})})}
 function ringSVG(pct,r=28){const C=2*Math.PI*r,v=2*r+8;return`<svg viewBox="0 0 ${v} ${v}"><circle cx="${v/2}" cy="${v/2}" r="${r}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="5"/><circle cx="${v/2}" cy="${v/2}" r="${r}" fill="none" stroke="url(#tgr)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C*(1-pct)).toFixed(1)}"/></svg>`}
 function treeView(tr){const st=treeStats(tr),roots=tr.nodes.filter(n=>!n.parentId),sel=selIds(tr);
-  const left=tr.nodes.filter(n=>!n.doneAt).reduce((a,n)=>a+Math.round(TREE_XP*n.hours),0);
   const node=n=>{const s=nodeState(n),nm=esc(n.name);
     return`<div class="tnode ${s}${sel.includes(n.id)?' sel':''}" data-node="${n.id}"><button type="button" class="tn-body" data-act="tn-open" data-id="${n.id}"><div class="tring">${ringSVG(nodePct(n))}<span class="te">${esc(n.emoji)}</span>${s==='locked'?'<i class="tbadge">🔒</i>':s==='done'?'<i class="tbadge ok">✓</i>':s==='orphan'?'<i class="tbadge">⚠️</i>':''}</div>
       <b>${nm}</b><small>${s==='orphan'?'<span class="broke">skill deleted</span>':s==='done'?fmtH(n.hours*60)+' · done':`${fmtH(Math.min(nodeMin(n),n.hours*60))} / ${fmtH(n.hours*60)}`}</small></button>
@@ -667,17 +812,15 @@ function treeView(tr){const st=treeStats(tr),roots=tr.nodes.filter(n=>!n.parentI
       <button type="button" class="tn-add" data-act="tn-add" data-id="${n.id}" title="Add a sub-skill" aria-label="Add a sub-skill under ${nm}">+</button></div>`};
   return`<svg width="0" height="0" class="svg-defs"><defs><linearGradient id="tgr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b4dff"/><stop offset=".6" stop-color="#c15bff"/><stop offset="1" stop-color="#ff6bd6"/></linearGradient></defs></svg>
   <div class="sec-h"><button class="btn sm ghost" data-act="tg-back">‹ Goals</button><div class="row-g"><button class="btn sm ghost" data-act="tg-details" data-id="${tr.id}">Details</button><button class="btn sm ghost" data-act="tg-edit" data-id="${tr.id}">Edit</button><button class="btn sm" data-act="tn-new" data-id="${tr.id}">+ Skill</button></div></div>
-  ${isSlot('g:ed:'+tr.id)?slotHTML('g:ed:'+tr.id):`<div class="card"><div class="row-g"><div class="sk-emoji" style="background:${tr.color}2e">${esc(tr.emoji)}</div><div class="grow minw-0"><h2 class="break-word">${esc(tr.goal)}</h2>
-    <div class="muted fs-82 mt-2">${tr.doneAt?`🏆 Achieved ${tr.doneAt}`:`${st.done}/${tr.nodes.length} skills · ${fmtH(st.got*60)} of ${fmtH(st.H*60)}`}</div></div><b class="fs-130">${Math.round(st.pct*100)}%</b></div>
-    <div class="bar mt-12"><i style="width:${(st.pct*100).toFixed(1)}%"></i></div>
-    ${tr.desc?`<div class="desc-t">${esc(tr.desc)}</div>`:''}${left?`<div class="faint fs-76 mt-8">${left} XP still to earn from skills, plus a bonus for completing the goal</div>`:''}</div>`}
+  ${isSlot('g:ed:'+tr.id)?slotHTML('g:ed:'+tr.id):`<div class="card tg-head"><div class="sk-emoji" style="background:${tr.color}2e">${esc(tr.emoji)}</div><div class="grow minw-0"><h2 class="tg-name">${esc(tr.goal)}</h2>
+    <div class="muted fs-82">${tr.doneAt?`🏆 Achieved ${tr.doneAt}`:`${st.done}/${tr.nodes.length} skills · ${fmtH(st.got*60)} of ${fmtH(st.H*60)}`}</div><div class="bar mt-6"><i style="width:${(st.pct*100).toFixed(1)}%"></i></div></div><b class="fs-130">${Math.round(st.pct*100)}%</b></div>`}
   <div class="card tree-card">
     <div class="tree-tools">${treeTools(tr)}</div>
     <div class="tboard${UI.selMode?' selmode':''}" id="tboard"><div class="tzoom" aria-label="Zoom"><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="100" class="tz-pct" aria-label="Zoom to 100%">100%</button><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="fit" aria-label="Fit the whole tree">Fit</button></div><div class="tcanvas"><svg class="tlinks" aria-hidden="true"></svg>
       <div class="tnode tgoal ${tr.doneAt?'done':''}" data-node="goal"><button type="button" class="tn-body" data-act="tg-edit" data-id="${tr.id}"><div class="tring">${ringSVG(st.pct,38)}<span class="te">${esc(tr.emoji)}</span></div><b>${esc(tr.goal)}</b><small>Main goal</small></button>
         <button type="button" class="tn-add" data-act="tn-new" data-id="${tr.id}" title="Add a skill" aria-label="Add a skill to this goal">+</button></div>
       ${tr.nodes.map(node).join('')}</div></div>
-    ${roots.length?'<div class="faint fs-76 t-center mt-8">Tap a skill to focus, log time or see details. Locked skills open when the one above is done. On a phone or tablet, press and hold a skill to pick it up, drag empty space to move around and pinch to zoom.</div>':`<div class="empty p-10">Add the first skill on the path to your goal.<br><br><button class="btn sm" data-act="tn-new" data-id="${tr.id}">+ Add skill</button></div>`}</div>`}
+    ${roots.length?'':`<div class="empty p-10">Add the first skill on the path to your goal.<br><br><button class="btn sm" data-act="tn-new" data-id="${tr.id}">+ Add skill</button></div>`}</div>`}
 /* ---------- skill tree board: layout, lines, dragging ---------- */
 const TB={W:112,H:184};
 // Places skills that have no position yet (or all of them when full=true) in a tidy top-down tree.
@@ -715,8 +858,8 @@ function applyView(board,tr){const v=view(tr),cv=board.querySelector('.tcanvas')
 // Show the whole tree (never bigger than maxZ, never smaller than minZ), goal at the top. If it's still too big,
 // keep the goal centred at the top so the tree reads from there.
 function fitView(board,tr,maxZ,minZ=ZMIN){const cv=board.querySelector('.tcanvas'),zc=board.querySelector('.tzoom'),W=board.clientWidth,H=board.clientHeight,w=cv.offsetWidth,hh=cv.offsetHeight,o=board._off||{ox:0};
-  const top=zc&&zc.offsetTop<40?zc.offsetTop+zc.offsetHeight+6:12;   // phone: the zoom control sits at the top, start below it
-  const z=Math.max(minZ,Math.min(maxZ,(W-24)/w,(H-top-12)/hh));UI.tv[tr.id]={z,x:w*z<=W-24?(W-w*z)/2:W/2-(tr.gx+o.ox)*z,y:top};applyView(board,tr)}
+  const atTop=zc&&zc.offsetTop<40,top=atTop?zc.offsetTop+zc.offsetHeight+6:12,bot=zc&&!atTop?H-zc.offsetTop+6:12;   // keep the tree clear of the zoom control
+  const z=Math.max(minZ,Math.min(maxZ,(W-24)/w,(H-top-bot)/hh));UI.tv[tr.id]={z,x:w*z<=W-24?(W-w*z)/2:W/2-(tr.gx+o.ox)*z,y:top};applyView(board,tr)}
 // Zoom so the canvas point under (cx, cy) (board coordinates) stays where it is.
 function zoomAt(board,tr,z,cx,cy){const v=view(tr);z=Math.max(ZMIN,Math.min(ZMAX,z));const px=(cx-v.x)/v.z,py=(cy-v.y)/v.z;v.z=z;v.x=cx-px*z;v.y=cy-py*z;applyView(board,tr)}
 // Pan just enough to show a skill (a new one, say).
@@ -738,7 +881,7 @@ function resetTreeView(id){if(UI.treeOff)delete UI.treeOff[id];if(UI.tv)delete U
 // The bar above the board: hints, or "N selected · Delete · Clear", plus Select and Tidy up.
 function treeTools(tr){const sel=selIds(tr);
   return`${sel.length?`<span class="tsel"><b>${sel.length} selected</b><button type="button" class="btn sm danger" data-act="ts-del">Delete</button><button type="button" class="btn sm ghost" data-act="ts-clear">Clear</button></span>`
-      :`<span class="faint fs-76">${!tr.nodes.length?'Tap <b>+</b> under your goal to add a skill':UI.selMode?'Drag a box or tap skills to select them':matchMedia('(pointer:fine)').matches?'Scroll to move · Ctrl + scroll to zoom · hold Space to pan · drag empty space to select':'Drag to move around · pinch to zoom · press and hold a skill to move it'}</span>`}
+      :`<span class="faint fs-76">${!tr.nodes.length?'Tap <b>+</b> under your goal to add a skill':UI.selMode?'Drag a box or tap skills to select them':matchMedia('(pointer:fine)').matches?'Scroll to move · Ctrl + scroll to zoom · hold Space to pan · drag empty space to select':'Tap a skill for details · drag to move around · pinch to zoom · press and hold a skill to move it'}</span>`}
       <span class="row-g">${tr.nodes.length?`<button type="button" class="btn sm ghost${UI.selMode?' on':''}" data-act="ts-mode" aria-pressed="${!!UI.selMode}">${UI.selMode?'Done':'☐ Select'}</button>`:''}${tr.nodes.length>1?`<button type="button" class="btn sm ghost" data-act="tg-tidy" data-id="${tr.id}">⤧ Tidy up</button>`:''}</span>`}
 // Selection changes don't redraw the page: only the highlights and the bar update.
 function updateSel(tr){const b=$('#tboard'),s=selIds(tr);if(!b)return;b.querySelectorAll('.tnode[data-node]').forEach(el=>el.classList.toggle('sel',s.includes(el.dataset.node)));const t=$('.tree-tools');if(t)t.innerHTML=treeTools(tr)}
@@ -874,7 +1017,7 @@ let syncState=navigator.onLine?'pending':'offline',monthCache={},pushT=0,inFligh
 function setSync(st){syncState=st;const g=$('[data-act=settings]');if(g&&SY.uid)g.dataset.sync=st;const l=$('#sync-line');if(l)l.textContent=syncLabel()}
 function syncLabel(){return{synced:'✓ Synced',pending:'Syncing…',offline:'Offline. Changes will sync when you reconnect',error:'Sync problem. Will retry'}[syncState]||''}
 const hasBackup=()=>{try{return!!localStorage.getItem(BACKUP_KEY)}catch(e){return false}};
-function isPristine(){return!S.xp&&!S.tasks.length&&!(S.trees||[]).length&&!Object.values(S.log||{}).some(d=>d.length)}
+function isPristine(){return!S.xp&&!S.tasks.length&&!(S.trees||[]).length&&!(S.events||[]).length&&!Object.values(S.log||{}).some(d=>d.length)}
 function packState(){const{log,radarFloat,_u,...core}=S,all={},changed={};
   for(const k in log||{}){if(!log[k].length)continue;const m=k.slice(0,7);(all[m]||(all[m]={}))[k]=log[k]}
   for(const m in all){const j=JSON.stringify(all[m]);if(monthCache[m]!==j)changed[m]=j}
@@ -1023,6 +1166,12 @@ const DATE_RULES=[
   [`(next\\s+|this\\s+)?(${RX_WD})`,(g,t)=>{const nx=/next/i.test(g[1]||'');let d=nextWday(t,wdIdx(g[2]),!nx);if(nx&&weekStart(d)===weekStart(t))d=addDays(d,7);return{due:d}}],
   [`(${RX_MO})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?:,?\\s+(\\d{4}))?`,(g,t)=>mdDate(g[1],g[2],g[3],t)],
   [`(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${RX_MO})(?:,?\\s+(\\d{4}))?`,(g,t)=>mdDate(g[2],g[1],g[3],t)]];
+// "7pm", "9:30am", "14:30" → minutes after midnight
+function toMin(h,mm,ap){h=+h;mm=mm?+mm:0;if(mm>59)return null;if(ap){if(h<1||h>12)return null;h=h%12+(/^p/i.test(ap)?12:0)}else if(h>24)return null;const m=h*60+mm;return m<=1440?m:null}
+// "7-8pm", "11-1pm", "9:30am-11", "14:00-15:30"; plain "3-4" (no am/pm, no colon) is not a time
+function timeRange(g){const[,h1,m1,a1,h2,m2,a2]=g;if(!a1&&!a2&&!m1&&!m2)return null;
+  let s=toMin(h1,m1,a1||a2),e=toMin(h2,m2,a2||a1);if(s==null||e==null)return null;
+  if(!a1&&a2&&s>=e&&/^p/i.test(a2))s=toMin(h1,m1,'am');if(e===0&&s>0)e=1440;return e>s?{s,e}:null}
 const DIFFW={easy:'easy',medium:'medium',med:'medium',hard:'hard',epic:'epic',p1:'epic',p2:'hard',p3:'medium',p4:'easy'};
 const TOK_RX={};
 const tokRx=src=>TOK_RX[src]||(TOK_RX[src]=new RegExp('(^|\\s)('+src+')(?=$|[\\s.,!?;:)])','gi'));
@@ -1031,6 +1180,11 @@ function findTokens(text,kinds){const out=[],t=dkey();
   const run=(src,type,fn)=>{const re=tokRx(src);re.lastIndex=0;let m;while((m=re.exec(text))){const s=m.index+m[1].length,v=fn(m.slice(2),t);if(v!=null)out.push({s,e:s+m[2].length,t:type,v,txt:m[2]})}};
   if(kinds.includes('date'))for(const[src,fn]of DATE_RULES)run(src,'date',fn);
   if(kinds.includes('diff'))run('!(?:easy|medium|med|hard|epic)|p[1-4]','diff',g=>DIFFW[g[0].replace('!','').toLowerCase()]);
+  if(kinds.includes('time')){const T12='(\\d{1,2})(?::(\\d{2}))?\\s?(am|pm)?';
+    run(`(?:from\\s+|at\\s+|@\\s?)?${T12}\\s?(?:-|–|to|until|till)\\s?${T12}`,'time',timeRange);
+    run('(?:at\\s+|@\\s?)?(\\d{1,2})(?::(\\d{2}))?\\s?(am|pm)','time',g=>{const s=toMin(g[1],g[2],g[3]);return s==null||s>=1440?null:{s}});
+    run('(?:at\\s+|@\\s?)(\\d{1,2}):(\\d{2})','time',g=>{const s=toMin(g[1],g[2]);return s==null||s>=1440?null:{s}})}
+  if(kinds.includes('dur'))run('for\\s+(\\d{1,3}(?:[.,]\\d{1,2})?)\\s?(m|min|mins|minutes?|h|hr|hrs|hours?)','dur',g=>{const n=parseFloat(g[1].replace(',','.')),m=Math.round(/^h/i.test(g[2])?n*60:n);return m>=5&&m<=1440?m:null});
   if(kinds.includes('hours'))run('(\\d{1,5}(?:[.,]\\d)?)\\s?(?:h|hr|hrs|hour|hours)','hours',g=>{const h=Math.round(parseFloat(g[1].replace(',','.'))*2)/2;return h>=.5&&h<=10000?h:null});
   return out}
 // The shortcuts that count: no overlaps, none inside an ignored phrase, and the last one of each kind wins.
@@ -1098,9 +1252,25 @@ const CMP={
         toast(n.unlockedAt?`🌳 ${name} added`:`🔒 ${name} added. Complete ${par.name} to unlock it`)}
       setOpt(n,'desc',c.desc.trim());checkTrees();return n},
     del:c=>{const tr=c.tree,n=c.item;closeComposer(false);deleteBranch(tr,n)},
-    delLabel:c=>{const k=descIds(c.tree,c.item.id).length-1;return k?`Delete skill and ${k} sub-skill${k>1?'s':''}`:'Delete skill'}}};
+    delLabel:c=>{const k=descIds(c.tree,c.item.id).length-1;return k?`Delete skill and ${k} sub-skill${k>1?'s':''}`:'Delete skill'}},
+  event:{noun:'block',max:120,keep:120,ph:()=>'e.g. Gym 7-8am every mon',chips:()=>['date','time','link','color'],
+    init(c,o){const e=o.item;c.name=e?e.title:'';c.desc=e&&e.desc||'';c.skillId=e?e.skillId||'':o.skillId||'';c.color=e&&e.color||'';c.anchor=o.anchor||null;c.ghost=o.ghost||null;
+      c.base={due:e?e.date:o.date||dkey(),rep:e&&e.rep?JSON.parse(JSON.stringify(e.rep)):null,start:e?e.start:o.start,end:e?e.end:o.end,allDay:!!(e&&e.allDay)};
+      if(c.base.start==null){c.base.start=540;c.base.end=600}},
+    reset(){},
+    commit(c,name){const v=cmpVals(c),sk=getSkill(c.skillId);let e=c.item;const f={title:name,date:v.due||dkey(),start:v.allDay?0:v.start,end:v.allDay?1440:v.end};
+      if(!Array.isArray(S.events))S.events=[];if(e)Object.assign(e,f);else{e={id:uid(),...f};S.events.push(e);flash(e.id)}
+      setOpt(e,'allDay',v.allDay?1:null);setOpt(e,'skillId',sk?sk.id:null);setOpt(e,'color',c.color||null);setOpt(e,'rep',v.rep);setOpt(e,'desc',c.desc.trim());
+      if(UI.view==='cal'&&!c.item){const r=calRange();if(!occurrences(r[0],r[1]).some(o=>o.e===e))UI.calDate=e.date}
+      return e},
+    del:c=>{const e=c.item;closeComposer(false);deleteEvent(e)},delLabel:()=>'Delete block'}};
 // What the box will save: a shortcut typed in the name wins over the chips (base).
-function cmpVals(c){const t=c.toks,b=c.base;return{due:t.date?t.date.v.due:b.due||null,rep:t.date?t.date.v.rep||null:b.rep||null,diff:t.diff?t.diff.v:b.diff,hours:t.hours?t.hours.v:b.hours,parent:b.parent||null}}
+function cmpVals(c){const t=c.toks,b=c.base,r={due:t.date?t.date.v.due:b.due||null,rep:t.date?t.date.v.rep||null:b.rep||null,diff:t.diff?t.diff.v:b.diff,hours:t.hours?t.hours.v:b.hours,parent:b.parent||null};
+  if(c.kind==='event'){let s=b.start,e=b.end,ad=b.allDay;const len=Math.max(SNAP,(b.end-b.start)||60);
+    if(t.time){s=t.time.v.s;e=t.time.v.e!=null?t.time.v.e:Math.min(1440,s+len);ad=false}
+    if(t.dur){e=Math.min(1440,s+t.dur.v);ad=false}
+    if(s>=1440){s=1440-SNAP;e=1440}if(e<=s)e=Math.min(1440,s+SNAP);Object.assign(r,{start:s,end:e,allDay:!!ad})}
+  return r}
 // o: {item} to edit; {parentId} for a subtask or sub-skill; {tree} for tree skills; {anchor} for the "add a habit first" note.
 function openComposer(kind,o={}){
   if(kind==='node'&&!S.skills.length){needHabit(o.anchor);return}
@@ -1109,10 +1279,10 @@ function openComposer(kind,o={}){
   if(CX)closeComposer(true,true);
   const K=CMP[kind],c={kind,item:o.item||null,ign:new Set(),attrs:[],emoji:'',color:'',base:{},toks:{list:[]}};K.init(c,o);
   c.key=[kind,o.parentId||'',c.tree?c.tree.id:''].join('|');
-  const d=!c.item&&UI.drafts[c.key];
+  const d=!c.item&&kind!=='event'&&UI.drafts[c.key];
   if(d){Object.assign(c,JSON.parse(JSON.stringify(d.c)));c.ign=new Set(d.ign)}
-  else if(c.item)c.ign=new Set(findTokens(c.name,['date','diff','hours']).map(k=>k.txt.toLowerCase()));   // words already in a name stay words
-  c.host=isPhone()?'dock':kind==='node'?'float':'inline';
+  else if(c.item)c.ign=new Set(findTokens(c.name,['date','diff','hours','time','dur']).map(k=>k.txt.toLowerCase()));   // words already in a name stay words
+  c.host=isPhone()?'dock':kind==='node'||kind==='event'?'float':'inline';
   c.slot=kind==='quest'?(c.item?'q:ed:'+c.item.id:o.parentId?'q:sub:'+o.parentId:'q:add'):kind==='habit'?(c.item?'h:ed:'+c.item.id:'h:add'):kind==='goal'?(c.item?'g:ed:'+c.item.id:'g:add'):null;
   buildComposer(c);CX=c;
   if(c.host==='inline'){if(kind==='quest'&&o.parentId){const p=findNode(o.parentId);if(p)p.node.open=true}c.mounting=true;render();c.mounting=false}
@@ -1140,7 +1310,7 @@ function buildComposer(c){const K=CMP[c.kind],el=c.el=document.createElement('di
   ta.addEventListener('click',()=>acCheck(c));
   de.addEventListener('input',()=>{c.desc=de.value;growTA(de);cmpPlace(c)});
   if(window.ResizeObserver){c.ro=new ResizeObserver(()=>cmpPlace(c));c.ro.observe(el)}}
-function cmpUpdate(c){const K=CMP[c.kind];c.toks=pickTokens(c.name,c.kind==='quest'?['date','diff']:c.kind==='node'?['hours']:[],c.ign);const v=cmpVals(c);
+function cmpUpdate(c){const K=CMP[c.kind];c.toks=pickTokens(c.name,c.kind==='quest'?['date','diff']:c.kind==='node'?['hours']:c.kind==='event'?['date','time','dur']:[],c.ign);const v=cmpVals(c);
   c.hl.innerHTML=hlHTML(c.name,c.toks.list)+'​';c.nameTa.placeholder=K.ph(c);growTA(c.nameTa);
   for(const b of c.el.querySelectorAll('.cmp-chip')){const r=chipView(c,b.dataset.k,v);b.innerHTML=r.h;b.classList.toggle('set',!!r.set);
     if(r.cc)b.style.setProperty('--cc',r.cc);else b.style.removeProperty('--cc');
@@ -1150,18 +1320,20 @@ function cmpUpdate(c){const K=CMP[c.kind];c.toks=pickTokens(c.name,c.kind==='que
 const hlHTML=(s,toks)=>{let h='',i=0;for(const k of toks){h+=esc(s.slice(i,k.s))+`<mark class="hl-${k.t}${k.t==='diff'?' dc-'+k.v:''}">${esc(s.slice(k.s,k.e))}</mark>`;i=k.e}return h+esc(s.slice(i))};
 function chipView(c,k,v){const ce=x=>`<i class="ce">${esc(x)}</i>`,cx=(w,l)=>`<span class="cx" data-x="${w}" role="button" aria-label="${l}">×</span>`;
   switch(k){
-    case'date':{if(!v.due)return{h:ce('📅')+'Date'};const d=dueInfo(v.due);return{h:ce('📅')+esc(d.l)+(v.rep?' '+ce('🔁'):'')+cx('date','Remove date'),set:1,cc:DUEC[d.c],tip:v.rep?repLabel(v.rep):''}}
+    case'date':{if(!v.due)return{h:ce('📅')+'Date'};const d=dueInfo(v.due);return{h:ce('📅')+esc(d.l)+(v.rep?' '+ce('🔁'):'')+(c.kind==='event'?'':cx('date','Remove date')),set:1,cc:c.kind==='event'?'':DUEC[d.c],tip:v.rep?repLabel(v.rep):''}}
+    case'time':return{h:ce('🕒')+(v.allDay?'All day':esc(fmtRange(v.start,v.end))),set:1,tip:v.allDay?'':durTxt(v.end-v.start)};
     case'diff':{const D=DIFF[v.diff],off=!!(c.item&&c.item.done);return{h:`<i class="ce flag dc-${v.diff}">⚑</i>${D.label}`,set:1,cc:DIFFC[v.diff],off,tip:off?'Difficulty is locked once a quest is done':`+${D.xp} XP · +${D.gold} gold`}}
     case'icon':return{h:ce(c.emoji||CMP[c.kind].autoIcon(c))+'Icon'+(c.kind==='node'&&c.emoji?cx('icon',"Use the linked habit's icon"):''),set:!!c.emoji};
-    case'color':return{h:`<i class="sw" style="background:${c.color}"></i>Colour`};
+    case'color':return{h:`<i class="sw" style="background:${c.color||(getSkill(c.skillId)||{}).color||'#b08cff'}"></i>Colour`+(c.kind==='event'&&c.color?cx('color','Use the automatic colour'):'')};
     case'attrs':{const a=c.attrs.map(id=>S.attributes.find(t=>t.id===id)).filter(Boolean);return a.length?{h:ce(a[0].emoji)+esc(a[0].name)+(a.length>1?` +${a.length-1}`:''),set:1}:{h:ce('⚔️')+'Attributes'}}
-    case'link':{const s=getSkill(c.skillId)||S.skills[0];return{h:ce('🔗')+esc(s.emoji)+' '+esc(s.name),set:1,tip:'Linked habit: its hours count toward this skill'}}
+    case'link':{if(c.kind==='event'){const s=getSkill(c.skillId);return s?{h:ce('🔗')+esc(s.emoji)+' '+esc(s.name)+cx('link','Unlink the habit'),set:1,cc:s.color,tip:'Linked habit: the block gets a Start focus button'}:{h:ce('🔗')+'Habit'}}
+      const s=getSkill(c.skillId)||S.skills[0];return{h:ce('🔗')+esc(s.emoji)+' '+esc(s.name),set:1,tip:'Linked habit: its hours count toward this skill'}}
     case'hours':return{h:ce('⏱️')+v.hours+'h',set:1,tip:`Completing pays +${Math.round(TREE_XP*v.hours)} XP · +${Math.round(TREE_GOLD*v.hours)} gold`};
     default:return{h:'⋯'}}}
 function whereView(c,v){if(c.kind==='quest'){const p=v.parent&&findNode(v.parent);return{h:(p?`<i class="ce">↳</i><span>${esc(p.node.title)}</span>`:'<i class="ce">📥</i><span>Quests</span>')+' <b>▾</b>'}}
   const p=c.tree.nodes.find(n=>n.id===v.parent),l=p?`<i class="ce">↳</i><span>${esc(p.name)}</span>`:`<i class="ce">${esc(c.tree.emoji)}</i><span>${esc(c.tree.goal)}</span>`;return c.item?{h:l,off:1}:{h:l+' <b>▾</b>'}}
 function cmpClick(c,e){const x=e.target.closest('[data-x]');
-  if(x){if(x.dataset.x==='date'){const d=c.toks.date;if(d)c.ign.add(d.txt.toLowerCase());c.base.due=null;c.base.rep=null}else c.emoji='';cmpUpdate(c);if(!isPhone())c.nameTa.focus();return}
+  if(x){const w=x.dataset.x;if(w==='date'){const d=c.toks.date;if(d)c.ign.add(d.txt.toLowerCase());c.base.due=null;c.base.rep=null}else if(w==='link')c.skillId='';else if(w==='color')c.color='';else c.emoji='';cmpUpdate(c);if(!isPhone())c.nameTa.focus();return}
   const b=e.target.closest('[data-c]');if(!b)return;const a=b.dataset.c;
   if(a==='ok')cmpSubmit(c);else if(a==='cancel')closeComposer(false);
   else if(a==='where'){if(!b.disabled)cmpMenu(c,'where',b)}
@@ -1177,18 +1349,22 @@ const finalName=c=>{let s=c.name;for(const k of[...c.toks.list].sort((a,b)=>b.s-
 function cmpSubmit(c){if(CX!==c)return;if(c.ac){acPick(c);return}const name=finalName(c),ta=c.nameTa;
   if(!name){ta.classList.remove('shake');void ta.offsetWidth;ta.classList.add('shake');ta.focus();return}
   const K=CMP[c.kind];if(!K.commit(c,name))return;save();
-  if(c.item){closeComposer(false);if(c.host!=='inline')render();return}
+  if(c.item||c.kind==='event'){closeComposer(false);if(c.host!=='inline')render();return}
   delete UI.drafts[c.key];K.reset(c);c.name='';c.desc='';c.ign=new Set();ta.value='';c.descTa.value='';growTA(c.descTa);if(c.panelK)panelClose(c);
   render();cmpUpdate(c);ta.focus({preventScroll:true});if(c.host==='inline')c.el.scrollIntoView({block:'nearest'})}
 // Phone: sit on top of the keyboard (visualViewport). Floating box: Todoist's Quick Add spot, top centre of the page,
 // so the skill you just added shows on the board below it.
 function cmpPlace(c){if(!c||CX!==c)return;const el=c.el,vv=window.visualViewport,vh=vv?vv.height:innerHeight,vt=vv?vv.offsetTop:0;
   if(c.host==='dock'){el.classList.toggle('kb',innerHeight-vh-vt>60);el.style.maxHeight=Math.max(200,vh-12)+'px';const top=Math.round(vt+vh-el.offsetHeight);el.style.top=top+'px';document.body.style.setProperty('--dock-top',top+'px');return}
-  if(c.host!=='float')return;const v=$('#view'),r=v.getBoundingClientRect(),cs=getComputedStyle(v),mid=(r.left+parseFloat(cs.paddingLeft)+r.right-parseFloat(cs.paddingRight))/2,w=el.offsetWidth,h=el.offsetHeight;
+  if(c.host!=='float')return;
+  if(c.anchor&&c.anchor.isConnected){const r=c.anchor.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight;let x=r.right+12;if(x+w>innerWidth-8)x=r.left-w-12;if(x<8)x=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2));
+    el.style.left=Math.round(x)+'px';el.style.top=Math.round(Math.max(8,Math.min(vh-h-8,r.top)))+'px';return}
+  const v=$('#view'),r=v.getBoundingClientRect(),cs=getComputedStyle(v),mid=(r.left+parseFloat(cs.paddingLeft)+r.right-parseFloat(cs.paddingRight))/2,w=el.offsetWidth,h=el.offsetHeight;
   el.style.left=Math.round(Math.max(8,Math.min(innerWidth-w-8,mid-w/2)))+'px';el.style.top=Math.round(Math.max(8,Math.min(vh-h-8,Math.max(68,vh*.11))))+'px'}
 // keep: remember an unfinished new item as a draft. soft: swap the box for its "+ Add" row without a full render.
 function closeComposer(keep,soft){const c=CX;if(!c)return;CX=null;
-  if(!c.item){if(keep&&(c.name.trim()||c.desc.trim()))UI.drafts[c.key]={c:{name:c.name,desc:c.desc,base:c.base,emoji:c.emoji,color:c.color,attrs:c.attrs,skillId:c.skillId},ign:[...c.ign]};else delete UI.drafts[c.key]}
+  if(c.ghost)c.ghost.remove();
+  if(!c.item&&c.kind!=='event'){if(keep&&(c.name.trim()||c.desc.trim()))UI.drafts[c.key]={c:{name:c.name,desc:c.desc,base:c.base,emoji:c.emoji,color:c.color,attrs:c.attrs,skillId:c.skillId},ign:[...c.ign]};else delete UI.drafts[c.key]}
   acClose(c);if(c.menuOpen&&popClose)popClose();if(c.ro)c.ro.disconnect();
   const slot=c.el.parentElement;c.el.remove();if(c.scrim)c.scrim.remove();document.body.classList.remove('cmp-open');
   if(c.host!=='inline')return;if(!soft)return render();
@@ -1202,7 +1378,7 @@ document.addEventListener('pointerdown',e=>{const c=CX,t=e.target;if(!c||c.host=
 /* chip menus: a small menu under the chip, or a panel inside the docked box on a phone */
 // Runs before the menu's own outside-tap handler: a tap on the open menu's chip closes it instead of reopening it.
 document.addEventListener('pointerdown',e=>{const c=CX;if(!c)return;const b=e.target instanceof Element&&e.target.closest('.cmp [data-c=chip],.cmp [data-c=where]');c.skipK=b&&c.menuOpen&&(b.dataset.k||'where')===c.menuOpen?c.menuOpen:null},true);
-const MENU_LABEL={date:'Due date',diff:'Difficulty',where:'Where it goes',color:'Colour',attrs:'Attributes',link:'Linked habit',hours:'Hours needed',more:'More actions'};
+const MENU_LABEL={time:'Time',date:'Date',diff:'Difficulty',where:'Where it goes',color:'Colour',attrs:'Attributes',link:'Linked habit',hours:'Hours needed',more:'More actions'};
 function panelBox(c,k){const p=c.panel;if(c.panelK!==k||!p.firstElementChild){p.innerHTML='<div class="cmp-pin"></div>';c.panelK=k}p.hidden=false;return p.firstElementChild}
 function panelClose(c){c.panelK=null;c.panel.hidden=true;c.panel.innerHTML='';cmpPlace(c)}
 function cmpMenu(c,k,anchor){if(k==='date'){c.calM=null;c.repOpen=false}
@@ -1217,10 +1393,12 @@ const paysTxt=h=>`Completing pays +${Math.round(TREE_XP*h)} XP · +${Math.round(
 function menuHTML(c,k){const v=cmpVals(c);
   switch(k){
     case'date':return dateMenu(c,v);
+    case'time':return timeMenu(c,v);
     case'diff':return['epic','hard','medium','easy'].map(d=>mi(d,`<i class="flag dc-${d}">⚑</i>`,DIFF[d].label,`+${DIFF[d].xp} XP · +${DIFF[d].gold} 🪙`,v.diff===d)).join('')+'<div class="mn-foot">Tip: type !easy, !hard, !epic or p1–p4 in the name.</div>';
     case'color':return`<div class="sw-grid">${COLORS.map(x=>`<button type="button" data-v="${x}" class="${x===c.color?'on':''}" style="background:${x}" aria-label="Colour ${x}"></button>`).join('')}</div>`;
     case'attrs':return S.attributes.length?S.attributes.map(a=>mi(a.id,`<i>${esc(a.emoji)}</i>`,esc(a.name),'',c.attrs.includes(a.id))).join('')+'<div class="mn-foot">Tick every attribute this habit trains.</div>':'<div class="mn-foot">No attributes yet. Add some on the Radar page.</div>';
-    case'link':return S.skills.map(s=>mi(s.id,`<i>${esc(s.emoji)}</i>`,esc(s.name),'',s.id===c.skillId)).join('')+'<div class="mn-foot">Hours you log on this habit count toward the skill.</div>';
+    case'link':if(c.kind==='event')return mi('','<i>🚫</i>','No habit','',!c.skillId)+S.skills.map(s=>mi(s.id,`<i>${esc(s.emoji)}</i>`,esc(s.name),'',s.id===c.skillId)).join('')+'<div class="mn-foot">A linked block takes the habit\'s colour and gets a Start focus button.</div>';
+      return S.skills.map(s=>mi(s.id,`<i>${esc(s.emoji)}</i>`,esc(s.name),'',s.id===c.skillId)).join('')+'<div class="mn-foot">Hours you log on this habit count toward the skill.</div>';
     case'hours':return`<div class="hstep"><button type="button" data-h="-1" aria-label="Fewer hours">−</button><input type="number" class="mn-h" min="0.5" max="10000" step="0.5" value="${v.hours}" inputmode="decimal" aria-label="Hours needed"><button type="button" data-h="1" aria-label="More hours">+</button></div>
       <div class="chips mn-hv">${[1,2,5,10,20,50,100].map(h=>`<button type="button" class="chip${h===v.hours?' on':''}" data-hv="${h}">${h}h</button>`).join('')}</div><div class="mn-foot mn-pays">${paysTxt(v.hours)}</div>`;
     case'where':return whereMenu(c,v);
@@ -1230,18 +1408,26 @@ function dateMenu(c,v){const t=dkey(),wk=k=>parseKey(k).toLocaleDateString(undef
   const q=[['today','☀️','Today',t,wk(t)],['tmr','🌤️','Tomorrow',addDays(t,1),wk(addDays(t,1))],['wkend','🛋️',sun?'Next weekend':'This weekend',sat,wk(sat)],['nextwk','➡️','Next week',mon,wk(mon)+' '+fmtDay(mon)]];
   c.quick=Object.fromEntries(q.map(x=>[x[0],x[3]]));
   return`<input type="text" class="mn-q" placeholder="Type a date: fri, dec 5, every mon" aria-label="Type a date" autocomplete="off" enterkeyhint="done"><div class="mn-hint" hidden></div>
-    ${q.map(([id,ic,l,k,r])=>mi(id,`<i>${ic}</i>`,l,r,v.due===k)).join('')}${v.due?mi('none','<i>🚫</i>','No date','',false):''}
+    ${q.map(([id,ic,l,k,r])=>mi(id,`<i>${ic}</i>`,l,r,v.due===k)).join('')}${v.due&&c.kind!=='event'?mi('none','<i>🚫</i>','No date','',false):''}
     <div class="mn-sep"></div><div class="mcal">${calHTML(c,v)}</div><div class="mn-sep"></div>
     <button type="button" class="mi" data-rep="toggle" aria-expanded="${!!c.repOpen}"><i>🔁</i><span class="ml">Repeat</span><span class="r">${v.rep?esc(repLabel(v.rep)):'Never'} ▾</span></button>
     <div class="mn-reps"${c.repOpen?'':' hidden'}>${repOptions(c,v)}</div>`}
 function calHTML(c,v){const t=dkey(),cur=t.slice(0,8)+'01',m0=c.calM||(v.due&&v.due>t?v.due:t).slice(0,8)+'01',D=parseKey(m0),y=D.getFullYear(),m=D.getMonth();
   let h='<span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>'+'<i></i>'.repeat((D.getDay()+6)%7);
-  for(let i=1,n=daysIn(y,m);i<=n;i++){const k=`${y}-${pad(m+1)}-${pad(i)}`;h+=`<button type="button" data-day="${k}" class="${k===t?'td':''}${k===v.due?' on':''}"${k<t?' disabled':''} aria-label="${fmtLong(k)}">${i}</button>`}
-  return`<div class="mcal-h"><b>${D.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><span><button type="button" data-cal="-1"${m0<=cur?' disabled':''} aria-label="Previous month">‹</button><button type="button" data-cal="1" aria-label="Next month">›</button></span></div><div class="mcal-g">${h}</div>`}
+  for(let i=1,n=daysIn(y,m);i<=n;i++){const k=`${y}-${pad(m+1)}-${pad(i)}`;h+=`<button type="button" data-day="${k}" class="${k===t?'td':''}${k===v.due?' on':''}"${k<t&&c.kind!=='event'?' disabled':''} aria-label="${fmtLong(k)}">${i}</button>`}
+  return`<div class="mcal-h"><b>${D.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><span><button type="button" data-cal="-1"${m0<=cur&&c.kind!=='event'?' disabled':''} aria-label="Previous month">‹</button><button type="button" data-cal="1" aria-label="Next month">›</button></span></div><div class="mcal-g">${h}</div>`}
 function repOptions(c,v){const t=dkey(),a=v.due&&v.due>=t?v.due:t,D=parseKey(a),md=D.getDate();
   c.reps={none:null,d:{u:'d',n:1},wkd:{u:'w',n:1,wd:[1,2,3,4,5]},w:{u:'w',n:1,wd:[D.getDay()]},m:{u:'m',n:1,md},y:{u:'y',n:1,md}};
   const L={none:'Never',d:'Every day',wkd:'Every weekday (Mon–Fri)',w:'Every week on '+D.toLocaleDateString(undefined,{weekday:'long'}),m:`Every month on the ${ordinal(md)}`,y:'Every year on '+fmtDay(a)},cur=repKey(v.rep);
   return Object.keys(L).map(id=>mi('rep:'+id,'<i></i>',L[id],'',repKey(c.reps[id])===cur)).join('')}
+function timeMenu(c,v){const st=[],en=[];for(let m=0;m<1440;m+=15)st.push(m);for(let m=v.start+15;m<=1440;m+=15)en.push(m);
+  return`<button type="button" class="mi${v.allDay?' on':''}" data-v="allday"><i>🌐</i><span class="ml">All day</span>${v.allDay?'<b class="ck">✓</b>':''}</button><div class="mn-sep"></div>
+    <div class="mn-tt"><div><div class="mn-th">Starts</div><div class="mn-tl">${st.map(m=>`<button type="button" class="mt${!v.allDay&&m===v.start?' on':''}" data-s="${m}">${fmtT(m)}</button>`).join('')}</div></div>
+      <div><div class="mn-th">Ends</div><div class="mn-tl">${en.map(m=>`<button type="button" class="mt${!v.allDay&&m===v.end?' on':''}" data-e="${m}">${fmtT(m)} <small>${durTxt(m-v.start)}</small></button>`).join('')}</div></div></div>
+    <div class="mn-foot">Tip: type 7-8pm or at 9am for 45m in the name.</div>`}
+const scrollTimes=root=>root.querySelectorAll('.mn-tl').forEach(l=>{const o=l.querySelector('.on');if(o)l.scrollTop=Math.max(0,o.offsetTop-60)});
+// a time picked from the menu replaces the time typed in the name
+function setTime(c,s,e,allDay){[c.toks.time,c.toks.dur].filter(Boolean).sort((a,b)=>b.s-a.s).forEach(k=>dropTok(c,k));Object.assign(c.base,{start:s,end:Math.max(s+5,e),allDay:!!allDay});cmpUpdate(c)}
 function whereMenu(c,v){const rows=[];
   if(c.kind==='quest'){const ex=new Set(c.item?questIds(c.item):[]);rows.push(mi('','<i>📥</i>','Quests','',!v.parent));
     const walk=(l,d)=>{for(const n of l){if(ex.has(n.id)||n.done)continue;rows.push(mi(n.id,'<i>↳</i>',esc(n.title),'',v.parent===n.id,'',d));walk(n.children||[],d+1)}};walk(S.tasks,0)}
@@ -1271,11 +1457,16 @@ function menuBind(c,k,root,done,place){
       case'color':c.color=v;break;
       case'attrs':if(!v)return;c.attrs=c.attrs.includes(v)?c.attrs.filter(x=>x!==v):[...c.attrs,v];cmpUpdate(c);root.innerHTML=menuHTML(c,'attrs');if(place)place();return;
       case'link':c.skillId=v;break;
+      case'time':{const cur=cmpVals(c);
+        if(v==='allday'){setTime(c,cur.start,cur.end,!cur.allDay);return done()}
+        if(b.dataset.s!=null){const s=+b.dataset.s,len=cur.allDay?60:cur.end-cur.start;setTime(c,s,Math.min(1440,s+len));root.innerHTML=menuHTML(c,'time');scrollTimes(root);if(place)place();return}
+        if(b.dataset.e!=null){setTime(c,cur.allDay?540:cur.start,+b.dataset.e);return done()}return}
       case'hours':if(b.dataset.hv){setHours(c,Number(b.dataset.hv));return done()}
         if(b.dataset.h){setHours(c,cmpVals(c).hours+Number(b.dataset.h));root.querySelector('.mn-h').value=cmpVals(c).hours;root.querySelector('.mn-pays').textContent=paysTxt(cmpVals(c).hours)}return;
       case'where':c.base.parent=v||null;break;
       case'more':if(v==='del'){done();CMP[c.kind].del(c)}return}
     cmpUpdate(c);done()});
+  if(k==='time')requestAnimationFrame(()=>scrollTimes(root));
   const q=root.querySelector('.mn-q');
   if(k==='date'){const hint=root.querySelector('.mn-hint');let found=null;
     q.addEventListener('input',()=>{const s=q.value.trim(),r=pickTokens(s,['date']);found=r.date?r.date.v:null;hint.hidden=!s;
@@ -1322,10 +1513,11 @@ function deleteGoal(tr){const at=S.trees.indexOf(tr);if(at<0)return;S.trees.spli
   toastAction(`Deleted ${tr.goal}`,'Undo',()=>{if(S.trees.some(x=>x.id===tr.id))return;S.trees.splice(Math.min(at,S.trees.length),0,tr);save();render();toast(`Restored ${tr.goal}`)})}
 // The floating + (phone) and the Q key open the box for the page you're on, like Todoist's Quick Add.
 function quickAdd(){if(UI.view==='home')return openComposer('habit');
+  if(UI.view==='cal')return planAt();
   if(UI.view==='tree'){const tr=S.trees.find(x=>x.id===UI.treeId);return tr?openComposer('node',{tree:tr,anchor:$('.tnode[data-node="goal"] .tn-add')||$('#fab')}):openComposer('goal')}
   if(UI.view!=='tasks'){UI.view='tasks';render();window.scrollTo(0,0)}openComposer('quest')}
-function fabUpdate(){const f=$('#fab');if(!f)return;const on=['home','tasks','tree'].includes(UI.view);f.classList.toggle('hidden',!on);document.body.classList.toggle('has-fab',on);
-  f.setAttribute('aria-label',UI.view==='home'?'Add habit':UI.view==='tree'?(UI.treeId?'Add skill':'Add goal'):'Add quest')}
+function fabUpdate(){const f=$('#fab');if(!f)return;const on=['home','tasks','tree','cal'].includes(UI.view);f.classList.toggle('hidden',!on);document.body.classList.toggle('has-fab',on);
+  f.setAttribute('aria-label',UI.view==='cal'?'Plan a block':UI.view==='home'?'Add habit':UI.view==='tree'?(UI.treeId?'Add skill':'Add goal'):'Add quest')}
 function cmpFocusSnap(){const c=CX,a=document.activeElement;return c&&c.host==='inline'&&a&&c.el.contains(a)?{a,s:a.selectionStart,e:a.selectionEnd}:null}
 // After render(): put an inline box back into its slot (with its focus and caret). If its place isn't on this page, float it.
 function cmpMount(f){const c=CX;if(!c||c.host!=='inline')return;const s=document.querySelector(`.cmp-slot[data-slot="${c.slot}"]`);
@@ -1571,9 +1763,17 @@ document.addEventListener('click',e=>{
     case 'cd-set':T().cdMin=Number(v);timerReset();break;
     case 'cd-custom':sheet(`<h3>Custom countdown</h3><div class="row-g"><div class="grow"><label class="f">Hours</label><input type="number" name="h" min="0" max="12" value="0" inputmode="numeric"></div><div class="grow"><label class="f">Minutes</label><input type="number" name="m" min="0" max="59" value="20" inputmode="numeric"></div></div><div class="acts"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn">Set</button></div>`,
       fd=>{const m=(Number(fd.get('h'))||0)*60+(Number(fd.get('m'))||0);if(m<1)return false;T().cdMin=Math.min(m,720);timerReset()});break;
-    case 'cal-m':UI.calMonth=new Date(UI.calMonth.getFullYear(),UI.calMonth.getMonth()+Number(v),1);render();break;
-    case 'cal-f':UI.calFilter=v;render();break;
-    case 'cal-day':UI.calSel=v;render();break;
+    case 'cal-v':setCalView(v);render();break;
+    case 'cal-nav':calNav(Number(v));break;
+    case 'cal-today':UI.calDate=dkey();UI.calMini=null;UI.cvTop=null;render();break;
+    case 'cal-day':UI.calDate=v;UI.calMini=null;setCalView('day');render();break;
+    case 'cal-go':UI.calDate=v;render();break;
+    case 'cal-month':UI.calDate=v;UI.calMini=null;setCalView('month');render();break;
+    case 'cal-mini':UI.calMini=addMonths(UI.calMini||calDate().slice(0,8)+'01',Number(v),1);render();break;
+    case 'cal-plan':planAt({skillId:id||'',anchor:el});break;
+    case 'cal-ev':evPop(el,id,v);break;
+    case 'cal-q':questPop(el,id);break;
+    case 'cal-log':dayLogSheet(calDate());break;
     case 'stat-bar':{const n=(S.log[v]||[]).filter(e=>e.type==='task').length;toast(`${parseKey(v).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}: ${n} quest${n===1?'':'s'} done`);break}
     case 'radar-mode':UI.radarMode=v;render();break;
     case 'radar-pop':S.radarFloat={...S.radarFloat,on:true,min:false,mode:'attrs'};save();renderFloat();toast('Attribute radar popped out. Drag it anywhere');break;
