@@ -106,7 +106,7 @@ function rankInfo(s){const h=(s.minutes||0)/60;let i=0,gated=false;
   const quest=r.gate?{tier:r.tier,from:r.tierName,to:TIERS[r.tier+1][0],toRank:n.name,at:n.h,title:(s.asc&&s.asc[r.tier]&&s.asc[r.tier].title)||'',ready:gated}:null;
   return{...r,next:n,pct,left:n?Math.max(0,n.h-h):0,gated,quest}}
 function rankMeta(s,r){if(r.gated)return`<span class="qmeta">⚑ Ascension quest: ${r.quest.title?esc(r.quest.title):'write your big goal'}</span>`;
-  return`${fmtH(s.minutes)} logged · ×${r.mult} XP${r.next?` · ${fmtLeft(r.left)} to ${r.next.name}`:' · Max rank'}`}
+  const c=chainInfo(s.id).current;return`${fmtH(s.minutes)}${c?` · 🔗 ${c} day${c>1?'s':''}`:''} · ${r.next?`${fmtLeft(r.left)} to ${r.next.name}`:'Max rank'}`}
 
 /* ---------- state ---------- */
 const KEY='questly.v1';
@@ -294,9 +294,10 @@ Object.assign(IC,{
   radar:sv('<polygon points="12 2.5 21.5 9.4 17.9 20.5 6.1 20.5 2.5 9.4"/><polygon points="12 8 16 11 14 16 9.5 15.5 8.5 11"/>'),
   tree:sv('<circle cx="12" cy="4.5" r="2.5"/><circle cx="5" cy="19.5" r="2.5"/><circle cx="12" cy="19.5" r="2.5"/><circle cx="19" cy="19.5" r="2.5"/><path d="M12 7v10M12 12H5v5M12 12h7v5"/>'),
   decide:sv('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.1" fill="currentColor"/>'),
-  menu:sv('<path d="M4 6h16M4 12h16M4 18h16"/>')});
-const PAGES={home:'Home',tasks:'Quests',cal:'Calendar',tree:'Skill tree',stats:'Stats',radar:'Radar',decide:'Decide',shop:'Shop'};
-const BAR=['home','tasks'],MENU=['tree','stats','radar','decide','shop','cal'];
+  menu:sv('<path d="M4 6h16M4 12h16M4 18h16"/>'),more:sv('<circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/>')});
+IC.progress=IC.stats;
+const PAGES={home:'Home',tasks:'Quests',cal:'Calendar',tree:'Goals',progress:'Progress',shop:'Shop'};
+const BAR=['home','tasks','cal','tree'],MENU=['progress','shop'];   // phone: BAR in the bottom bar, MENU under More
 
 /* ---------- render ---------- */
 function render(){
@@ -304,18 +305,20 @@ function render(){
   if(!SY.uid){renderGate();return}
   const cf=cmpFocusSnap();
   const li=levelInfo(S.xp);
-  $('#hdr').innerHTML=`<button class="icon-btn" id="menuBtn" data-act="menu" aria-label="Menu">${IC.menu}</button>
-    <div class="brand"><i>✦</i><span class="bt">XP Life</span></div>
+  $('#hdr').innerHTML=`<div class="brand"><i>✦</i><span class="bt">XP Life</span></div>
     <span class="pill timer hidden" id="tpill" data-act="tab" data-v="home"></span>
     <span class="pill">Lv ${li.level}</span><span class="pill gold">🪙 ${S.gold}</span>
-    <button class="icon-btn ${UI.view==='cal'?'on':''}" data-act="tab" data-v="cal" aria-label="Calendar">${IC.cal}</button>
     <button class="icon-btn" data-act="settings" aria-label="Settings" ${SY.uid?`data-sync="${syncState}"`:''}>${IC.gear}</button>`;
-  $('#tabs').innerHTML=Object.entries(PAGES).map(([k,l])=>`<button class="${UI.view===k?'on':''} ${BAR.includes(k)?'':'x'}" data-act="tab" data-v="${k}">${IC[k]}<span>${l}</span></button>`).join('');
+  if(UI.view==='stats'||UI.view==='radar'){UI.progTab=UI.view==='radar'?'radar':'overview';UI.view='progress'}
+  const navOn=k=>UI.view===k||(k==='tasks'&&UI.view==='decide');
+  $('#tabs').innerHTML=Object.entries(PAGES).map(([k,l])=>`<button class="${navOn(k)?'on':''} ${BAR.includes(k)?'':'x'}" data-act="tab" data-v="${k}">${IC[k]}<span>${l}</span></button>`).join('')
+    +`<button class="more-b ${MENU.includes(UI.view)?'on':''}" data-act="menu" aria-label="More">${IC.more}<span>More</span></button>`;
   const v=$('#view'),wy=window.scrollY;
   if(UI.view!=='cal')UI.cvTop=null;
   if(UI.view==='timer')UI.view='home';
   if(UI.view!=='tree'||!UI.treeId){UI.treeSel=null;UI.selMode=false}
-  v.innerHTML=(({home:vHome,tasks:vTasks,cal:vCal,shop:vShop,stats:vStats,radar:vRadar,decide:vDecide,tree:vTree})[UI.view]||vHome)();
+  v.innerHTML=(({home:vHome,tasks:vTasks,cal:vCal,shop:vShop,progress:vProgress,decide:vDecide,tree:vTree})[UI.view]||vHome)();
+  if(UI.lenPopEl&&UI.lenPopEl.isConnected)UI.lenPopEl.innerHTML=timerLenHTML();
   document.body.classList.toggle('fit',(UI.view==='tree'&&!!UI.treeId&&S.trees.some(t=>t.id===UI.treeId))||UI.view==='cal');
   if(UI.view==='tree'){mountTree();if(UI.treeId&&window.scrollY!==wy)window.scrollTo(0,wy)}   // redraws never move the page on the tree
   if(UI.view==='cal')mountCal();
@@ -330,9 +333,19 @@ function measureBars(){const h=$('#hdr'),t=$('#tabs'),r=document.documentElement
 if(window.ResizeObserver){const ro=new ResizeObserver(measureBars);ro.observe($('#hdr'));ro.observe($('#tabs'))}
 window.addEventListener('resize',measureBars);
 function openMenu(){const w=document.createElement('div');w.className='drawer-wrap';
-  w.innerHTML=`<div class="drawer-bd"></div><nav class="drawer"><div class="brand drawer-brand"><i>✦</i>XP Life</div>${MENU.map(k=>`<button class="${UI.view===k?'on':''}" data-act="tab" data-v="${k}">${IC[k]}<span>${PAGES[k]}</span></button>`).join('')}</nav>`;
+  w.innerHTML=`<div class="drawer-bd"></div><nav class="drawer"><div class="brand drawer-brand"><i>✦</i>XP Life</div>${MENU.map(k=>`<button class="${UI.view===k?'on':''}" data-act="tab" data-v="${k}">${IC[k]}<span>${PAGES[k]}</span></button>`).join('')}<button data-act="settings">${IC.gear}<span>Settings</span></button></nav>`;
+  w.addEventListener('click',e=>{if(e.target.closest('[data-act=settings]'))w.remove()});
   document.body.appendChild(w);w.querySelector('.drawer-bd').onclick=()=>w.remove()}
 
+// Explanations open on demand (ⓘ buttons) instead of sitting on the page.
+const INFO={
+  ranks:()=>['How ranks work',`<div class="muted fs-82">Rank tiers: total hours on a skill · +6% XP per rank</div>
+    <div class="tiers">${TIERS.map((t,i)=>`<div class="tier" style="--rc:${t[1]}"><b>${t[0]}</b><span>${fmtNum(RANK_T[Math.min(33,i*3)])}h</span></div>`).join('')}</div>
+    <p class="muted fs-85 lh-145">Each tier has ranks 1, 2 and 3. To move up from a 3 rank you also finish that tier's ⚑ Ascension quest, a big goal you write yourself. Rookie 1 is where every skill starts; Legend takes 10,000 hours. Check in daily, or log time, to keep a habit alive. Missing a day costs ${S.settings.penalty} 🪙 per habit.</p>`],
+  goals:()=>['How goals work',`<p class="muted fs-85 lh-145">${GOALS_TXT()}</p>`],
+  radar:()=>['Radar and attributes','<p class="muted fs-85 lh-145">The Skills radar shows the hours logged on each skill. Attributes (like Strength or Creativity) grow with the hours of every skill tagged with them: tap an attribute to choose its skills. Pop out keeps the attribute radar floating over the app.</p>']};
+const GOALS_TXT=()=>`Each goal is a tree of skills linked to your habits. Hours you log on a habit count toward its skills. Completing a skill pays ${TREE_XP} XP and ${TREE_GOLD} 🪙 per hour and unlocks the skills below it, and finishing every skill achieves the goal for a bonus. Tap ✓ on days you work on a goal to keep its chain going (+${HABIT_XP} XP).`;
+function infoSheet(k){const f=INFO[k];if(!f)return;const[t,h]=f();sheet(`<h3>${t}</h3>${h}<div class="acts"><button type="button" class="btn" data-close>Got it</button></div>`)}
 function vHome(){
   const li=levelInfo(S.xp),today=dkey();
   const totalMin=S.skills.reduce((a,s)=>a+s.minutes,0),doneT=S.skills.filter(s=>doneOn(s.id,today)).length;
@@ -342,7 +355,7 @@ function vHome(){
       <div class="sk-emoji" style="background:${s.color}2e">${esc(s.emoji)}</div>
       <div class="sk-main"><div class="sk-top"><b>${esc(s.name)}</b><button type="button" class="sk-ed" data-act="skill-edit" data-id="${s.id}" aria-label="Rename or edit ${esc(s.name)}" title="Edit">✎</button><span class="rank" style="--rc:${r.c}">${r.gated?'⚑ ':''}${r.name}</span></div>
         <div class="bar${r.gated?' full':''}"><i style="width:${(r.pct*100).toFixed(1)}%;background:linear-gradient(90deg,${r.c},${r.next?r.next.c:r.c})"></i></div>
-        <div class="sk-meta">${rankMeta(s,r)}</div>${chainStrip(s)}</div>
+        <div class="sk-meta"${r.gated?'':` title="×${r.mult} XP per minute at this rank"`}>${rankMeta(s,r)}</div></div>
       <button class="check ${checked?'on':part?'part':''}" data-act="habit" data-id="${s.id}" aria-label="Check in today">✓</button></div>`}).join('');
   return `<section class="home">
     <div class="home-side">${timerCard()}
@@ -352,12 +365,9 @@ function vHome(){
       <div class="stats"><div><b>${fmtH(totalMin)}</b><span>total time</span></div><div><b>${doneT}/${S.skills.length}</b><span>habits today</span></div><div><b class="c-gold">${S.gold}</b><span>gold</span></div></div>
     </div></div>
     <div>
-      <div class="sec-h mt-4"><h2>Skills & habits</h2><button class="btn sm" data-act="skill-new">+ New</button></div>
+      <div class="sec-h"><h2>Skills & habits</h2><button type="button" class="icon-btn info-b" data-act="info" data-v="ranks" aria-label="How ranks work" title="How ranks work">ⓘ</button></div>
       ${cards||(isSlot('h:add')?'':'<div class="card empty">Add a skill or habit to start earning XP.</div>')}
       ${slotOr('h:add',addRow('h:add'))}
-      <div class="card mt-6"><div class="muted fs-82">Rank tiers: total hours on a skill · +6% XP per rank</div>
-        <div class="tiers">${TIERS.map((t,i)=>`<div class="tier" style="--rc:${t[1]}"><b>${t[0]}</b><span>${fmtNum(RANK_T[Math.min(33,i*3)])}h</span></div>`).join('')}</div>
-        <div class="faint fs-75 mt-12">Each tier has ranks 1, 2 and 3. To move up from a 3 rank you also finish that tier's ⚑ Ascension quest, a big goal you write yourself. Rookie 1 is where every skill starts; Legend takes 10,000 hours. Check in daily, or log time, to keep a habit alive. Missing a day costs ${S.settings.penalty} 🪙 per habit.</div></div>
     </div></section>`;
 }
 
@@ -369,8 +379,9 @@ function taskHTML(n){
     <div class="ttitle" data-act="t-edit" data-id="${n.id}"><span class="tt">${esc(n.title)}</span><span class="dtag d-${n.diff}">${DIFF[n.diff].label}</span>${kids.length?`<span class="tcount">${dn}/${kids.length}</span>`:''}${d1?`<span class="tdesc">${esc(d1)}</span>`:''}${due?`<span class="tdue due-${due.c}"${n.rep?` title="${esc(repLabel(n.rep))}"`:''}>📅 ${esc(due.l)}${n.rep?' 🔁':''}</span>`:''}</div>
     <button class="tadd" data-act="t-sub" data-id="${n.id}" aria-label="Add subtask">＋</button></div>`;
   return `<li>${row}${(kids.length&&n.open!==false)||sub?`<ul>${kids.map(taskHTML).join('')}${sub?`<li class="cmp-li">${slotHTML('q:sub:'+n.id)}</li>`:''}</ul>`:''}</li>`}
+const hasDone=l=>l.some(n=>n.done||hasDone(n.children||[]));
 function vTasks(){
-  return `<div class="sec-h"><h2>Quests</h2><button class="btn sm ghost" data-act="t-clear">Clear completed</button></div>
+  return `<div class="sec-h"><h2>Quests</h2><span class="row-g"><button class="btn sm ghost" data-act="tab" data-v="decide" title="Let a dice or coin pick your next quest">🎲 Decide</button>${hasDone(S.tasks)?'<button class="btn sm ghost" data-act="t-clear">Clear done</button>':''}</span></div>
   <div class="card tasks-card">${S.tasks.length?`<ul class="tree">${S.tasks.map(taskHTML).join('')}</ul>`:isSlot('q:add')?'':'<div class="empty">No quests yet. Add one below, then tap ＋ on a quest to give it subtasks, as deep as you like.</div>'}
     ${slotOr('q:add',addRow('q:add'))}</div>`;
 }
@@ -385,25 +396,31 @@ function timerCard(){
   const active=t.running||t.acc>0;
   const phaseLbl=t.mode==='pomo'?({work:'Focus',short:'Short break',long:'Long break'}[t.phase]):t.mode==='stopwatch'?'Stopwatch':'Countdown';
   const sk=getSkill(t.skillId);
-  const rate=sk?`Earning ${Math.round(XP_PER_MIN*rankInfo(sk).mult*10)/10} XP/min on ${esc(sk.name)} (${rankInfo(sk).name})`:'Pick a skill to earn XP & gold';
+  const rate=sk?Math.round(XP_PER_MIN*rankInfo(sk).mult*10)/10:0;
+  const len=t.mode==='pomo'?`${S.settings.work}m focus · ${S.settings.short}m break`:t.mode==='countdown'?`${t.cdMin}m`:'';
+  const pop=canPop()?'<button type="button" class="btn ghost t-pop" data-act="t-pop" aria-label="Pop out the timer" title="Pop out: keep the timer on screen while you use other apps">⧉</button>':'';
   return `<div class="card timer-card">
     <div class="seg">${[['pomo','Pomodoro'],['stopwatch','Stopwatch'],['countdown','Countdown']].map(([k,l])=>`<button class="${t.mode===k?'on':''}" data-act="t-mode" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="ring"><svg viewBox="0 0 260 260" shape-rendering="crispEdges" aria-hidden="true"><g id="tm-ring">${TICKS}</g></svg>
       <div class="tt"><span>${phaseLbl}</span><b id="tm-time">00:00</b>${t.mode==='pomo'?`<span class="fs-75">${'●'.repeat(t.cycles%4)}${'○'.repeat(4-t.cycles%4)}</span>`:''}</div></div>
-    ${t.mode==='countdown'&&!active?`<div class="chips cd-chips">${[5,10,15,25,30,45,60,90].map(m=>`<button class="chip ${t.cdMin===m?'on':''}" data-act="cd-set" data-v="${m}">${m}m</button>`).join('')}<button class="chip" data-act="cd-custom">Custom</button></div>`:''}
-    ${t.mode==='pomo'&&!active?`<div class="durs">${pomoStep('work','Focus')}${pomoStep('short','Break')}${pomoStep('long','Long break')}</div>
-      <div class="chips pomo-chips">${[15,25,45,60,90].map(m=>`<button class="chip ${S.settings.work===m?'on':''}" data-act="pomo-set" data-k="work" data-v="${m}">${m}m focus</button>`).join('')}</div>`:''}
+    ${active?'':`<div class="t-chips">${len?`<button type="button" class="chip t-chip" data-act="t-len" aria-haspopup="dialog"><i class="ce">⏱</i>${len} ▾</button>`:''}<button type="button" class="chip t-chip" data-act="t-sk" aria-haspopup="menu">${sk?`<i class="ce">${esc(sk.emoji)}</i>${esc(sk.name)}`:'<i class="ce">✦</i>No habit'} ▾</button></div>`}
     <div class="t-ctrl">
       ${t.running?`<button class="btn" data-act="t-pause">Pause</button>`:`<button class="btn" data-act="t-start">${t.acc>0?'Resume':'Start'}</button>`}
-      ${active?`<button class="btn ghost" data-act="t-stop">${t.mode==='pomo'&&t.phase!=='work'?'Skip break':'Stop & log'}</button><button class="btn ghost" data-act="t-reset">Discard</button>`:''}
+      ${active?`<button class="btn ghost" data-act="t-stop">${t.mode==='pomo'&&t.phase!=='work'?'Skip break':'Stop & log'}</button><button class="btn ghost" data-act="t-reset">Discard</button>`:''}${pop}
     </div>
-    ${canPop()?'<button type="button" class="btn sm ghost t-pop" data-act="t-pop" title="Keep the timer on screen while you use other apps">⧉ Pop out</button>':''}
-    <label class="f t-left">Skill for this session</label>
-    <select data-change="t-skill">${'<option value="">— None —</option>'+S.skills.map(s=>`<option value="${s.id}" ${s.id===t.skillId?'selected':''}>${esc(s.emoji)} ${esc(s.name)}</option>`).join('')}</select>
-    <div class="faint fs-78 mt-10">${rate} · 1 🪙 per ${MIN_PER_GOLD} min</div>
-    ${t.mode==='pomo'?`<div class="faint fs-78 mt-6">${active?`${S.settings.work}m focus · ${S.settings.short}m break · ${S.settings.long}m long break · stop or discard to change times`:'Long break after every 4 focus rounds'}</div>`:''}
+    ${active?`<button type="button" class="t-rate" data-act="t-sk">${sk?`${esc(sk.emoji)} ${esc(sk.name)} · ${rate} XP/min`:'No habit picked: tap to pick one and earn XP'}</button>`:''}
   </div>`;
 }
+// The timer's length menu (Pomodoro lengths or a countdown) and its habit menu, opened from the chips under the dial.
+function timerLenHTML(){const t=T();
+  if(t.mode==='countdown')return`<div class="mn-th">Countdown</div><div class="chips cd-chips">${[5,10,15,25,30,45,60,90].map(m=>`<button class="chip ${t.cdMin===m?'on':''}" data-act="cd-set" data-v="${m}">${m}m</button>`).join('')}<button class="chip" data-act="cd-custom">Custom</button></div>`;
+  return`<div class="durs">${pomoStep('work','Focus')}${pomoStep('short','Break')}${pomoStep('long','Long break')}</div>
+    <div class="chips pomo-chips">${[15,25,45,60,90].map(m=>`<button class="chip ${S.settings.work===m?'on':''}" data-act="pomo-set" data-k="work" data-v="${m}">${m}m</button>`).join('')}</div>
+    <div class="mn-foot">A long break comes after every 4 focus rounds.</div>`}
+function timerLenPop(anchor){popover(anchor,timerLenHTML(),el=>{UI.lenPopEl=el},{cls:'menu tlen',label:'Timer length',onClose:()=>{UI.lenPopEl=null}})}
+function timerSkillPop(anchor){const t=T();
+  popover(anchor,mi('','<i>✦</i>','No habit','',!t.skillId)+S.skills.map(s=>mi(s.id,`<i>${esc(s.emoji)}</i>`,esc(s.name),`${rankInfo(s).name} · ×${rankInfo(s).mult}`,s.id===t.skillId)).join('')+`<div class="mn-foot">Time on the timer earns XP for this habit, and 1 🪙 per ${MIN_PER_GOLD} min.</div>`,
+    (el,close)=>el.addEventListener('click',e=>{const b=e.target.closest('.mi');if(!b)return;T().skillId=b.dataset.v;save();close();render()}),{cls:'menu',label:'Habit for this session'})}
 
 /* ---------- calendar: plan your time in blocks (day, week, month, year), like Google Calendar ---------- */
 // S.events: {id,title,date,start,end,allDay?,color?,skillId?,rep?,desc?}. start/end are minutes after midnight (15-minute steps).
@@ -627,13 +644,19 @@ function rangeStats(from,to){const r={tasks:0,habits:0,minutes:0,xp:0};
       if((e.type==='habit'||e.type==='time')&&!seen.has(e.skillId)){seen.add(e.skillId);r.habits++}
       if(e.type==='time')r.minutes+=e.minutes||0;if(e.xp>0)r.xp+=e.xp}}
   return r}
+// Progress: Overview (one summary card for a chosen period, the 30-day chart, chains, focus) and Radar.
+function progHead(){const tab=UI.progTab||'overview';
+  return`<div class="sec-h"><h2>Progress</h2>${tab==='radar'?`<span class="row-g">${UI.radarMode==='attrs'?'<button class="btn sm ghost" data-act="radar-pop">⧉ Pop out</button>':''}<button type="button" class="icon-btn info-b" data-act="info" data-v="radar" aria-label="About the radar">ⓘ</button></span>`:''}</div>
+  <div class="seg mb-12"><button class="${tab==='overview'?'on':''}" data-act="prog-tab" data-v="overview">Overview</button><button class="${tab==='radar'?'on':''}" data-act="prog-tab" data-v="radar">Radar</button></div>`}
+function vProgress(){return(UI.progTab||'overview')==='radar'?progHead()+vRadar():vStats()}
 function vStats(){
-  const t=dkey(),y=addDays(t,-1),ws=weekStart(t);
-  const P=[['Today',t,t],['Yesterday',y,y],['This week',ws,t],['Last week',addDays(ws,-7),addDays(ws,-1)],['Last 7 days',addDays(t,-6),t],['Last 30 days',addDays(t,-29),t],['This month',t.slice(0,8)+'01',t],['All time','0000-00-00','9999-99-99']];
-  const st=P.map(([l,a,b])=>({l,...rangeStats(a,b)}));
-  const delta=(a,b)=>{const d=a-b;return d?`<span class="dl ${d>0?'up':'dn'}">${d>0?'▲':'▼'}${Math.abs(d)}</span>`:'<span class="dl">=</span>'};
-  const cards=st.map((x,i)=>`<div class="card pcard"><span class="pt">${x.l}</span><b>${x.tasks}</b><span class="pl">quest${x.tasks===1?'':'s'} done${i===0?delta(x.tasks,st[1].tasks):i===2?delta(x.tasks,st[3].tasks):''}</span>
-    <div class="ps">${x.habits} habit${x.habits===1?'':'s'} done · ${fmtH(x.minutes)} focus<br>+${x.xp} XP</div></div>`).join('');
+  const t=dkey(),y=addDays(t,-1),ws=weekStart(t),ms=t.slice(0,8)+'01',pm=addMonths(ms,-1,1),pme=addDays(ms,-1),P=UI.statP||'today';
+  const R={today:['Today',[t,t],[y,y],'yesterday'],week:['Week',[ws,t],[addDays(ws,-7),addDays(t,-7)],'this time last week'],month:['Month',[ms,t],[pm,addDays(pm,Math.min(+t.slice(8)-1,+pme.slice(8)-1))],'this time last month'],all:['All time',['0000-00-00','9999-99-99'],null,'']};
+  const cur=rangeStats(...R[P][1]),prev=R[P][2]&&rangeStats(...R[P][2]);
+  const dl=(a,b)=>{if(!prev)return'';const d=a-b;return`<span class="dl ${d>0?'up':d<0?'dn':''}">${d>0?'▲'+d:d<0?'▼'+(-d):'='}</span>`};
+  const head=progHead()+`<div class="card psum"><div class="seg sm">${Object.entries(R).map(([k,r])=>`<button class="${P===k?'on':''}" data-act="stat-p" data-v="${k}">${r[0]}</button>`).join('')}</div>
+    <div class="psum-g"><div><b>${cur.tasks}</b><span>quests ${dl(cur.tasks,prev&&prev.tasks)}</span></div><div><b>${cur.habits}</b><span>habit days ${dl(cur.habits,prev&&prev.habits)}</span></div><div><b>${fmtH(cur.minutes)}</b><span>focus</span></div></div>
+    <div class="faint fs-78 t-center">+${cur.xp} XP${prev?` · compared with ${R[P][3]}`:''}</div></div>`,sum='';
   const days=[];for(let i=29;i>=0;i--)days.push(addDays(t,-i));
   const cnt=days.map(k=>(S.log[k]||[]).filter(e=>e.type==='task').length),mx=Math.max(1,...cnt),W=600,H=170,bw=W/30;
   const bars=days.map((k,i)=>{const h=cnt[i]?Math.max(6,(H-46)*cnt[i]/mx):3,x=i*bw;
@@ -647,13 +670,13 @@ function vStats(){
       <div class="v"><b>🔗 ${c.current}</b><br><span class="faint">best ${c.best} · ${tot?Math.round(done/tot*100):0}%</span></div></div>`}).join('');
   const wk={};for(const k in S.log)if(k>=ws&&k<=t)for(const e of S.log[k])if(e.type==='time')wk[e.skillId]=(wk[e.skillId]||0)+e.minutes;
   const top=S.skills.map(sk=>({sk,m:wk[sk.id]||0})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m),tm=Math.max(1,...top.map(x=>x.m));
-  return`<div class="sec-h"><h2>Stats</h2></div><div class="pgrid">${cards}</div>
-  <div class="sec-h"><h2>Quests done · last 30 days</h2></div>
+  return`${head}${sum}
+  <div class="sec-h"><h2>Quests · last 30 days</h2></div>
   <div class="card chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Quests completed per day"><defs><linearGradient id="sbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6bd6"/><stop offset="1" stop-color="#8b4dff"/></linearGradient></defs>${bars}</svg></div>
   <div class="sec-h"><h2>Don't break the chain</h2></div>
-  <div class="card card-list">${chains||'<div class="empty">Add a habit to start a chain.</div>'}<div class="faint fs-74 py-8">Last 14 days · % = days done in the last 30</div></div>
-  <div class="sec-h"><h2>Focus this week</h2></div>
-  <div class="card">${top.length?top.map(x=>`<div class="hb"><span>${esc(x.sk.emoji)} ${esc(x.sk.name)}</span><div class="bar"><i style="width:${x.m/tm*100}%;background:${x.sk.color}"></i></div><b>${fmtH(x.m)}</b></div>`).join(''):'<div class="faint fs-90">No focus time logged this week yet.</div>'}</div>`;
+  <div class="card card-list">${chains||'<div class="empty">Add a habit to start a chain.</div>'}</div>
+  ${top.length?`<div class="sec-h"><h2>Focus this week</h2></div>
+  <div class="card">${top.map(x=>`<div class="hb"><span>${esc(x.sk.emoji)} ${esc(x.sk.name)}</span><div class="bar"><i style="width:${x.m/tm*100}%;background:${x.sk.color}"></i></div><b>${fmtH(x.m)}</b></div>`).join('')}</div>`:''}`;
 }
 
 /* ---------- radar ---------- */
@@ -681,10 +704,9 @@ function radarSVG(items,o={}){
     <filter id="${id}g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${g}</svg>`}
 function radarBars(items){const mx=Math.max(1,...items.map(i=>i.v));return items.map(it=>`<div class="hb w-full"><span>${esc(it.emoji)} ${esc(it.label)}</span><div class="bar"><i style="width:${it.v/mx*100}%;background:${it.color}"></i></div><b>${fmtH(it.v*60)}</b></div>`).join('')}
 function vRadar(){const m=UI.radarMode,items=radarItems(m),what=m==='attrs'?'attributes':'skills';
-  return`<div class="sec-h"><h2>Radar</h2>${m==='attrs'?'<button class="btn sm ghost" data-act="radar-pop">⧉ Pop out</button>':''}</div>
-  <div class="seg mb-12"><button class="${m==='skills'?'on':''}" data-act="radar-mode" data-v="skills">Skills</button><button class="${m==='attrs'?'on':''}" data-act="radar-mode" data-v="attrs">Attributes</button></div>
+  return`<div class="seg mb-12"><button class="${m==='skills'?'on':''}" data-act="radar-mode" data-v="skills">Skills</button><button class="${m==='attrs'?'on':''}" data-act="radar-mode" data-v="attrs">Attributes</button></div>
   <div class="card radar-card">${items.length>=3?radarSVG(items,{id:'rm'}):`<div class="faint fs-88 mb-10 t-center">Add at least 3 ${what} to draw the radar.</div>${radarBars(items)}`}
-    <div class="faint fs-74 mt-14 t-center">${m==='attrs'?'Attributes grow with the hours of every skill tagged with them.':'Each point is the hours logged on that skill.'}</div></div>
+</div>
   <div class="sec-h"><h2>Attributes</h2><button class="btn sm" data-act="attr-new">+ Attribute</button></div>
   <div class="card card-list">${S.attributes.map(a=>{const fed=S.skills.filter(s=>(s.attrs||[]).includes(a.id)),h=fed.reduce((x,s)=>x+s.minutes,0);
     return`<div class="srow pointer" data-act="attr-edit" data-id="${a.id}"><span class="sk-emoji sm" style="background:${a.color}2e">${esc(a.emoji)}</span>
@@ -750,7 +772,7 @@ function dieSVG(n,label){const c=100,R=88,P=[];for(let i=0;i<n;i++){const a=-Mat
 function resultCard(task,head){if(!task)return'';
   return`<div class="res"><div class="muted fs-85">${head}</div><b>${esc(task.title)}</b>${task.filler?'':`<div class="row-g"><button class="btn sm" data-act="dec-focus" data-id="${task.id}">▶ Start focus</button><button class="btn sm ghost" data-act="dec-done" data-id="${task.id}">✓ Mark done</button></div>`}</div>`}
 function vDecide(){const m=UI.decide,pool=leafOpenTasks();
-  const head=`<div class="sec-h"><h2>Decide</h2></div><div class="seg mb-12"><button class="${m==='dice'?'on':''}" data-act="dec-mode" data-v="dice">🎲 Roll a dice</button><button class="${m==='coin'?'on':''}" data-act="dec-mode" data-v="coin">🪙 Flip a coin</button></div>`;
+  const head=`<div class="sec-h"><span class="row-g"><button class="btn sm ghost" data-act="tab" data-v="tasks">‹ Quests</button><h2>Decide</h2></span></div><div class="seg mb-12"><button class="${m==='dice'?'on':''}" data-act="dec-mode" data-v="dice">🎲 Roll a dice</button><button class="${m==='coin'?'on':''}" data-act="dec-mode" data-v="coin">🪙 Flip a coin</button></div>`;
   if(!pool.length)return head+`<div class="card empty">Add some quests first, then let fate pick one.<br><br><button class="btn sm" data-act="tab" data-v="tasks">Go to Quests</button></div>`;
   return head+(m==='dice'?diceView(pool):coinView(pool))}
 function diceView(pool){const d=diceFaces(),n=d.faces.length,r=d.result;
@@ -831,11 +853,9 @@ function vTree(){const tr=S.trees.find(x=>x.id===UI.treeId);if(tr)return treeVie
       <button class="check ${checked?'on':part?'part':''}" data-act="goal-check" data-id="${t.id}" aria-label="Check in today for ${esc(t.goal)}">✓</button>
       <button type="button" class="hm-toggle${open?' open':''}" data-act="heat" data-id="${t.id}" aria-expanded="${open}"><span>Activity</span><i aria-hidden="true">⌄</i></button>
       ${open?goalHeatmap(t):''}</div>`}).join('');
-  return`<div class="sec-h mt-4"><h2>Skill tree</h2><button class="btn sm" data-act="tg-new">+ New</button></div>
-    ${cards||(isSlot('g:add')?'':'<div class="card empty">Add a goal to start building your skill tree.</div>')}
-    ${slotOr('g:add',addRow('g:add'))}
-    <div class="card mt-6"><div class="muted fs-82">How skill trees work</div>
-      <div class="faint fs-75 mt-12">Each goal is a tree of skills linked to your habits. Hours you log on a habit count toward its skills. Completing a skill pays ${TREE_XP} XP and ${TREE_GOLD} 🪙 per hour and unlocks the skills below it, and finishing every skill achieves the goal for a bonus. Tap ✓ on days you work on a goal to keep its chain going (+${HABIT_XP} XP). Logging time on a linked habit counts too.</div></div>`}
+  return`<div class="sec-h"><h2>Goals</h2><button type="button" class="icon-btn info-b" data-act="info" data-v="goals" aria-label="How goals work" title="How goals work">ⓘ</button></div>
+    ${cards||(isSlot('g:add')?'':`<div class="card empty"><b>Set a goal and grow a skill tree under it.</b><div class="faint fs-82 mt-8 lh-145">${GOALS_TXT()}</div></div>`)}
+    ${slotOr('g:add',addRow('g:add'))}`}
 // GitHub-style heatmap: last 12 weeks, darker = more time on the goal's habits that day.
 function goalHeatmap(tr){const t=dkey(),ids=goalSkillIds(tr),start=addDays(weekStart(t),-77);let cols='',months='',prev='',total=0,active=0;
   for(let w=0;w<12;w++){const ws=addDays(start,w*7),m=parseKey(ws).toLocaleDateString(undefined,{month:'short'});months+=`<span>${m!==prev?m:''}</span>`;prev=m;let cells='';
@@ -1757,7 +1777,7 @@ function settingsSheet(){
     <label class="f">Backup</label><div class="row-g"><button type="button" class="btn ghost grow" data-x="export">Export data</button><button type="button" class="btn ghost grow" data-x="import">Import data</button></div>
     <input type="file" accept="application/json" class="hidden" id="impf">
     <div class="acts"><button type="submit" class="btn danger" value="reset">Reset all</button><button class="btn" value="ok">Save</button></div>
-    <div class="faint fs-75 mt-14 t-center">Your progress is saved on this device and synced to your account, so it shows up on every device you sign in on. Export makes an extra backup file.</div>`,
+    <div class="faint fs-75 mt-14 t-center">Saved on this device and synced to your account. Export makes a backup file.</div>`,
   (fd,sub)=>{if(sub&&sub.value==='reset'){if(!confirm('Erase ALL progress, skills, quests and rewards?'))return false;S=defaultState();save();render();return}
     const n=(k,lo,hi,d)=>Math.min(hi,Math.max(lo,Math.round(Number(fd.get(k)))||d));
     st.penalty=Math.min(1000,Math.max(0,Math.round(Number(fd.get('penalty'))||0)));st.sound=fd.get('sound')==='1';
@@ -1823,6 +1843,11 @@ document.addEventListener('click',e=>{
     case 'cd-set':T().cdMin=Number(v);timerReset();break;
     case 'cd-custom':sheet(`<h3>Custom countdown</h3><div class="row-g"><div class="grow"><label class="f">Hours</label><input type="number" name="h" min="0" max="12" value="0" inputmode="numeric"></div><div class="grow"><label class="f">Minutes</label><input type="number" name="m" min="0" max="59" value="20" inputmode="numeric"></div></div><div class="acts"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn">Set</button></div>`,
       fd=>{const m=(Number(fd.get('h'))||0)*60+(Number(fd.get('m'))||0);if(m<1)return false;T().cdMin=Math.min(m,720);timerReset()});break;
+    case 'info':infoSheet(v);break;
+    case 'prog-tab':UI.progTab=v;render();break;
+    case 'stat-p':UI.statP=v;render();break;
+    case 't-len':timerLenPop(el);break;
+    case 't-sk':timerSkillPop(el);break;
     case 'cal-v':setCalView(v);render();break;
     case 'cal-nav':calNav(Number(v));break;
     case 'cal-today':UI.calDate=dkey();UI.calMini=null;UI.cvTop=null;render();break;

@@ -392,7 +392,7 @@ label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
 .icon-btn svg{width:20px;height:20px}
 .icon-btn.on{background:var(--grad);color:#fff}
 @media (max-width:999px){nav.tabs button.x{display:none}}
-@media (max-width:420px){.brand .bt{display:none}}
+@media (max-width:340px){.brand .bt{display:none}}
 @media (min-width:1000px){#menuBtn{display:none}}
 .drawer-bd{position:fixed;inset:0;z-index:45;background:rgba(5,2,15,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:fade .2s}
 .drawer{position:fixed;top:0;bottom:0;left:0;z-index:46;width:min(280px,82vw);background:#1e0f40;border-right:1px solid var(--line);padding:calc(18px + var(--safe-t)) 14px 20px;display:flex;flex-direction:column;gap:4px;animation:slidein .26s cubic-bezier(.2,.9,.3,1);box-shadow:20px 0 50px rgba(0,0,0,.4)}
@@ -954,3 +954,48 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:none}
    20. Reduced motion
    ===================================================================== */
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* =====================================================================
+   21. Calm layout: spacing rhythm, 5-item phone bar, timer chips,
+       ⓘ info buttons, Progress summary (declutter pass)
+   ===================================================================== */
+:root{--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px}
+.sec-h{margin:var(--s5) 2px var(--s3)}
+main>.sec-h:first-child,main>section>.sec-h:first-child,.home>div>.sec-h:first-child{margin-top:var(--s3)}
+.card.skill+.card.skill{margin-top:var(--s3)}
+/* phone bar: Home, Quests, Calendar, Goals, More */
+nav.tabs .more-b{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;color:var(--faint);font-size:.7rem;font-weight:600}
+nav.tabs .more-b svg{width:22px;height:22px}
+nav.tabs .more-b.on{color:var(--accent)}
+@media (min-width:1000px){nav.tabs .more-b{display:none}}
+.drawer button{width:100%}
+/* the timer: two setup chips, Start, and a square pop-out button */
+.t-chips{display:flex;justify-content:center;flex-wrap:wrap;gap:var(--s2);margin:var(--s1) 0 var(--s4)}
+.t-chip{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;font-size:.82rem;color:var(--text);background:rgba(255,255,255,.07)}
+.t-chip .ce{font-style:normal;font-family:var(--emoji)}
+.t-chip:hover{background:rgba(255,255,255,.12)}
+.t-ctrl{align-items:center}
+.t-ctrl .t-pop{min-width:0;width:44px;padding:11px 0;margin:0;font-size:1rem}
+.t-pop{margin-top:0}
+.t-rate{display:block;margin:var(--s3) auto 0;font-size:.78rem;color:var(--faint);padding:4px 8px}
+.t-rate:hover{color:var(--text)}
+.pop.tlen{width:min(320px,calc(100vw - 16px))}
+.pop.tlen .durs{margin:0}
+.pop.tlen .pomo-chips,.pop.tlen .cd-chips{justify-content:flex-start!important;margin:var(--s3) 0 0!important}
+/* ⓘ buttons in section headers */
+.info-b{width:30px;height:30px;font-size:.95rem;color:var(--muted);background:transparent}
+.info-b:hover{color:var(--text);background:rgba(255,255,255,.08)}
+/* habit cards: the ✓ reads as a button */
+.check{box-shadow:inset 0 0 0 2px rgba(169,125,255,.45)}
+.check:not(.on){color:rgba(169,125,255,.55)}
+@media (hover:hover){.sk-ed{opacity:0}.card.skill:hover .sk-ed,.sk-ed:focus-visible{opacity:1}}
+/* level card: flat stat tiles */
+.stats div{background:rgba(255,255,255,.04)}
+/* Progress: one summary card */
+.psum{display:flex;flex-direction:column;gap:var(--s4)}
+.seg.sm button{padding:7px 4px;font-size:.8rem}
+.psum-g{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s2);text-align:center}
+.psum-g b{display:block;font-family:var(--pxf);font-weight:400;font-size:2.1rem;line-height:1;color:#fff}
+.psum-g span{display:block;margin-top:6px;font-size:.76rem;color:var(--muted)}
+.empty .lh-145,.lh-145{line-height:1.45}
+.sheet .tiers{margin-bottom:var(--s3)}
