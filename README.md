@@ -16,6 +16,7 @@ A gamified habit tracker. It's a Progressive Web App (PWA), so one codebase runs
 - **Radar.** A radar chart of your skills, or of RPG attributes (Strength, Intelligence, Creativity, Discipline, Charisma, or your own) that grow with the hours of the skills tagged with them. Tap **Pop out** for a floating, draggable mini radar that stays on screen on every page.
 - **Decide.** Roll a die with one side per unfinished quest (3 to 20 sides), or flip a coin between two quests. Both are animated and finish in under 3 seconds.
 - **Navigation.** Phone: Home, Quests and Focus in the bottom bar, the calendar icon top right, and the ☰ menu top left for Stats, Radar, Decide and Shop. iPad and desktop: every page in the sidebar.
+- **Account and cloud sync.** Sign in with your email and password (Firebase). Progress syncs automatically to every device you sign in on. The app works offline and syncs when you reconnect. If two devices change things while offline, the app asks which progress to keep and saves the other as a backup you can restore from Settings. Accounts are created in the Firebase console (Authentication → Users); the app has no public sign-up. The code that talks to Firebase is in `cloud.js`.
 - **Backup.** Export and import your data in Settings. Data is stored on the device.
 
 ## Run it locally

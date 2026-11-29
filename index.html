@@ -10,6 +10,8 @@
 <meta name="apple-mobile-web-app-title" content="Questly">
 <meta name="description" content="Gamified habit tracker: earn XP and gold, level up, rank up your skills.">
 <link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<script type="module" src="cloud.js"></script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Questly</title>
@@ -68,7 +70,7 @@ nav.tabs button.on svg{filter:drop-shadow(0 0 8px rgba(198,107,255,.8))}
 .btn.sm{padding:7px 12px;font-size:.85rem;border-radius:11px}
 .btn:active{transform:scale(.97)}
 .btn[disabled]{opacity:.4;pointer-events:none}
-input[type=text],input[type=number],select{width:100%;padding:12px 14px;border-radius:13px;border:1px solid var(--line);background:rgba(0,0,0,.25);outline:none}
+input[type=text],input[type=number],input[type=email],input[type=password],select{width:100%;padding:12px 14px;border-radius:13px;border:1px solid var(--line);background:rgba(0,0,0,.25);outline:none}
 input:focus,select:focus{border-color:var(--accent)}
 select option{background:#24124a}
 label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
@@ -314,6 +316,23 @@ label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
 .tgoal .tring{width:84px;height:84px}
 .tgoal .te{font-size:2rem;inset:9px}
 .tgoal b{font-size:.92rem}
+/* account / sync */
+.gate{min-height:calc(100vh - 140px);display:grid;place-items:center;padding:20px 0}
+.gate-card{width:100%;max-width:400px;padding:28px 22px;text-align:center}
+.gate-card form{text-align:left;margin-top:8px}
+.gate-card .brand{justify-content:center;font-size:1.6rem;margin:0 0 8px}
+.gate-card .brand i{width:40px;height:40px;border-radius:12px;font-size:1.2rem}
+.gate-err{color:#ff8fa8;font-size:.85rem;min-height:1.2em;margin-top:10px}
+.link{color:var(--muted);font-size:.85rem;text-decoration:underline;margin-top:14px}
+.icon-btn[data-sync]{position:relative}
+.icon-btn[data-sync]::after{content:'';position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;box-shadow:0 0 0 2px #1c0e3a}
+.icon-btn[data-sync=synced]::after{background:var(--ok)}
+.icon-btn[data-sync=pending]::after{background:var(--gold)}
+.icon-btn[data-sync=offline]::after{background:#8a7bb0}
+.icon-btn[data-sync=error]::after{background:var(--danger)}
+.acct{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.2);border-radius:14px;padding:12px}
+.acct>div{flex:1;min-width:0}
+.acct b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -371,7 +390,8 @@ else{const d=defaultState();S={...d,...S,settings:{...d.settings,...(S.settings|
 function migrate(){if(!Array.isArray(S.attributes))S.attributes=defAttrs();if(!S.radarFloat||typeof S.radarFloat!=='object')S.radarFloat={on:false,min:false,x:null,y:null,mode:'skills'};if(!S.log||typeof S.log!=='object')S.log={};for(const s of S.skills)if(!Array.isArray(s.attrs))s.attrs=[];if(!Array.isArray(S.trees))S.trees=[]}
 migrate();
 let saveT=0;
-function save(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},120)}
+function persistLocal(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},120)}
+function save(){S._u=Date.now();persistLocal();schedulePush()}
 const UI={view:'home',calMonth:null,calFilter:'all',calSel:dkey(),timerMode:'pomo',today:dkey(),radarMode:'skills',decide:'dice',dice:null,coin:{a:'',b:'',result:null},rolling:false,treeId:null};
 
 const getSkill=id=>S.skills.find(s=>s.id===id);
@@ -541,13 +561,14 @@ const BAR=['home','tasks','timer'],MENU=['tree','stats','radar','decide','shop',
 
 /* ---------- render ---------- */
 function render(){
+  if(!SY.uid){renderGate();return}
   const li=levelInfo(S.xp);
   $('#hdr').innerHTML=`<button class="icon-btn" id="menuBtn" data-act="menu" aria-label="Menu">${IC.menu}</button>
     <div class="brand"><i>✦</i><span class="bt">Questly</span></div>
     <span class="pill timer hidden" id="tpill" data-act="tab" data-v="timer"></span>
     <span class="pill">Lv ${li.level}</span><span class="pill gold">🪙 ${S.gold}</span>
     <button class="icon-btn ${UI.view==='cal'?'on':''}" data-act="tab" data-v="cal" aria-label="Calendar">${IC.cal}</button>
-    <button class="icon-btn" data-act="settings" aria-label="Settings">${IC.gear}</button>`;
+    <button class="icon-btn" data-act="settings" aria-label="Settings" ${SY.uid?`data-sync="${syncState}"`:''}>${IC.gear}</button>`;
   $('#tabs').innerHTML=Object.entries(PAGES).map(([k,l])=>`<button class="${UI.view===k?'on':''} ${BAR.includes(k)?'':'x'}" data-act="tab" data-v="${k}">${IC[k]}<span>${l}</span></button>`).join('');
   const v=$('#view');
   v.innerHTML=(({home:vHome,tasks:vTasks,timer:vTimer,cal:vCal,shop:vShop,stats:vStats,radar:vRadar,decide:vDecide,tree:vTree})[UI.view]||vHome)();
@@ -961,6 +982,89 @@ function tnSheet(tr,n){const s=nodeState(n),sk=getSkill(n.skillId),par=tr.nodes.
     if(v==='del'){const ids=descIds(tr,n.id);if(!confirm(ids.length>1?`Delete "${n.name}" and its ${ids.length-1} sub-skill${ids.length>2?'s':''}?`:`Delete "${n.name}"?`))return false;
       tr.nodes=tr.nodes.filter(x=>!ids.includes(x.id));checkTrees();save();render()}})}
 
+/* ---------- cloud sync ---------- */
+const SYNC_KEY='questly.sync',BACKUP_KEY='questly.backup';
+let SY={uid:null,email:null,lastUid:null,syncedAt:0,device:null};
+try{Object.assign(SY,JSON.parse(localStorage.getItem(SYNC_KEY))||{})}catch(e){}
+if(!SY.device)SY.device=uid();
+const saveSY=()=>{try{localStorage.setItem(SYNC_KEY,JSON.stringify(SY))}catch(e){}};saveSY();
+let syncState=navigator.onLine?'pending':'offline',monthCache={},pushT=0,inFlight=false,unwatch=null,cloudOK=false,choosing=false;
+function setSync(st){syncState=st;const g=$('[data-act=settings]');if(g&&SY.uid)g.dataset.sync=st;const l=$('#sync-line');if(l)l.textContent=syncLabel()}
+function syncLabel(){return{synced:'✓ Synced',pending:'Syncing…',offline:'Offline. Changes will sync when you reconnect',error:'Sync problem. Will retry'}[syncState]||''}
+const hasBackup=()=>{try{return!!localStorage.getItem(BACKUP_KEY)}catch(e){return false}};
+function isPristine(){return!S.xp&&!S.tasks.length&&!(S.trees||[]).length&&!Object.values(S.log||{}).some(d=>d.length)}
+function packState(){const{log,radarFloat,_u,...core}=S,all={},changed={};
+  for(const k in log||{}){if(!log[k].length)continue;const m=k.slice(0,7);(all[m]||(all[m]={}))[k]=log[k]}
+  for(const m in all){const j=JSON.stringify(all[m]);if(monthCache[m]!==j)changed[m]=j}
+  return{core:{u:S._u||Date.now(),device:SY.device,json:JSON.stringify(core),months:Object.keys(all)},months:changed}}
+function schedulePush(){if(!SY.uid)return;setSync(navigator.onLine?'pending':'offline');clearTimeout(pushT);pushT=setTimeout(pushNow,1200)}
+function flushPush(){if(SY.uid&&pushT&&(S._u||0)>SY.syncedAt){clearTimeout(pushT);pushNow()}}
+async function pushNow(){pushT=0;if(!SY.uid||!cloudOK||inFlight)return;inFlight=true;const p=packState(),u=p.core.u;
+  try{await window.Cloud.push(SY.uid,p);for(const m in p.months)monthCache[m]=p.months[m];if(u>SY.syncedAt){SY.syncedAt=u;saveSY()}}
+  catch(e){console.warn('push failed',e);inFlight=false;setSync(navigator.onLine?'error':'offline');setTimeout(()=>{if((S._u||0)>SY.syncedAt)schedulePush()},15000);return}
+  inFlight=false;if((S._u||0)>SY.syncedAt)schedulePush();else setSync('synced')}
+function backupLocal(){if(isPristine())return;try{localStorage.setItem(BACKUP_KEY,JSON.stringify({t:Date.now(),S}))}catch(e){}}
+function remoteState(R){const log={};for(const m of R.core.months||[]){const j=R.months[m];if(j)Object.assign(log,JSON.parse(j))}return{...defaultState(),...JSON.parse(R.core.json),log,_u:R.core.u}}
+function backupRemote(R){try{localStorage.setItem(BACKUP_KEY,JSON.stringify({t:Date.now(),S:remoteState(R)}))}catch(e){}}
+function applyRemote(R){backupLocal();const core=JSON.parse(R.core.json),log={};monthCache={};
+  for(const m of R.core.months||[]){const j=R.months[m];if(!j)continue;monthCache[m]=j;Object.assign(log,JSON.parse(j))}
+  const float=S.radarFloat;S={...defaultState(),...core,log,radarFloat:float||defaultState().radarFloat,_u:R.core.u};migrate();
+  SY.syncedAt=R.core.u;saveSY();persistLocal();UI.dice=null;UI.treeId=null;
+  applyPenalties();checkTrees();render();if((S._u||0)<=SY.syncedAt)setSync('synced')}
+function primeCache(R){monthCache={};for(const m of R.core.months||[])if(R.months[m])monthCache[m]=R.months[m]}
+const fmtWhen=t=>t?new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'unknown';
+function chooseSide(R){choosing=true;return new Promise(res=>{let done=false;const fin=v=>{if(done)return;done=true;choosing=false;res(v)};
+  sheet(`<h3>Which progress should we keep?</h3>
+    <p class="muted" style="font-size:.9rem;line-height:1.45">Your account has progress from another device (saved ${fmtWhen(R.core.u)}), and this device has different progress (saved ${fmtWhen(S._u)}).</p>
+    <p class="faint" style="font-size:.82rem;line-height:1.45">The progress you don't pick is kept as a backup. You can bring it back from Settings.</p>
+    <div class="acts" style="flex-direction:column"><button class="btn" value="cloud">Use my account's progress</button><button class="btn ghost" value="local">Keep this device's progress</button></div>`,
+  (fd,sub)=>fin(!sub||sub.value!=='local'));
+  const bd=[...document.querySelectorAll('.backdrop')].pop();if(bd)new MutationObserver((m,o)=>{if(!bd.isConnected){o.disconnect();fin(true)}}).observe(document.body,{childList:true})})}
+async function fullSync(manual){if(!SY.uid||!cloudOK)return;setSync(navigator.onLine?'pending':'offline');let R;
+  try{R=await window.Cloud.pull(SY.uid)}catch(e){console.warn('pull failed',e);setSync(navigator.onLine?'error':'offline');if(manual)toast('Could not reach the cloud. Will retry',true);return}
+  if(!R){S._u=S._u||Date.now();await pushNow();if(manual)toast('☁️ Uploaded to your account');return}
+  const ru=R.core.u,lu=S._u||0;
+  if(R.core.device===SY.device&&ru>SY.syncedAt){SY.syncedAt=ru;saveSY()}
+  if(ru<=SY.syncedAt){primeCache(R);if(lu>SY.syncedAt)await pushNow();else setSync('synced');if(manual)toast('✓ Up to date');return}
+  const localChanged=SY.syncedAt?lu>SY.syncedAt:!isPristine();
+  if(!localChanged||await chooseSide(R)){applyRemote(R);if(manual||localChanged)toast('☁️ Loaded progress from your account')}
+  else{backupRemote(R);monthCache={};S._u=Date.now();persistLocal();await pushNow();toast('☁️ Uploaded this device\'s progress')}}
+function startWatch(){if(unwatch)unwatch();unwatch=window.Cloud.watch(SY.uid,core=>{
+  if(core.device===SY.device){if(core.u>SY.syncedAt){SY.syncedAt=core.u;saveSY()}return}
+  if(core.u<=SY.syncedAt||choosing)return;fullSync().then(()=>toast('☁️ Updated from your other device'))})}
+function onCloudReady(){cloudOK=true;window.Cloud.onAuth(user=>{
+  if(user){const fresh=!SY.uid;if(SY.lastUid&&SY.lastUid!==user.uid)SY.syncedAt=0;Object.assign(SY,{uid:user.uid,email:user.email,lastUid:user.uid});saveSY();
+    if(fresh)render();fullSync();startWatch()}
+  else{if(unwatch){unwatch();unwatch=null}if(SY.uid){SY.uid=null;saveSY();render()}else renderGate()}})}
+function renderGate(){$('#hdr').innerHTML='';$('#tabs').innerHTML='';const fl=$('#rfloat');if(fl)fl.remove();
+  if($('#gate'))return updateGate();
+  $('#view').innerHTML=`<section class="gate" id="gate"><div class="card gate-card"><div class="brand"><i>✦</i>Questly</div>
+    <p class="muted" style="margin:0 0 6px">Sign in to sync your progress on all your devices.</p>
+    <form data-form="signin" autocomplete="on"><label class="f">Email</label><input type="email" name="email" autocomplete="username" required inputmode="email" value="${esc(SY.email||'')}">
+      <label class="f">Password</label><input type="password" name="password" autocomplete="current-password" required>
+      <div class="gate-err" id="gate-err"></div><button class="btn" style="width:100%;margin-top:6px">Sign in</button></form>
+    <button class="link" data-act="pw-reset">Forgot password?</button>
+    <p class="faint" style="font-size:.76rem;margin:14px 0 0" id="gate-note"></p></div></section>`;updateGate()}
+function updateGate(){const n=$('#gate-note');if(n)n.textContent=cloudOK?'Your progress is private to your account.':navigator.onLine?'Connecting…':'You need an internet connection to sign in the first time.'}
+function authMsg(e){const c=(e&&e.code)||'';
+  if(/invalid-credential|wrong-password|user-not-found|invalid-email|invalid-login/.test(c))return'Wrong email or password.';
+  if(/too-many-requests/.test(c))return'Too many attempts. Wait a few minutes or reset your password.';
+  if(/network-request-failed/.test(c))return'No internet connection. Check your connection and try again.';
+  if(/user-disabled/.test(c))return'This account has been disabled.';
+  return'Could not sign in ('+(c||'unknown error')+').'}
+async function doSignIn(f){const err=$('#gate-err'),btn=f.querySelector('button');err.textContent='';
+  if(!cloudOK){err.textContent=navigator.onLine?'Still connecting. Try again in a moment.':'You need an internet connection to sign in the first time.';return}
+  btn.disabled=true;btn.textContent='Signing in…';
+  try{await window.Cloud.signIn(f.elements.email.value.trim(),f.elements.password.value)}
+  catch(e){err.textContent=authMsg(e);btn.disabled=false;btn.textContent='Sign in'}}
+async function doSignOut(){
+  if((S._u||0)>SY.syncedAt){await pushNow();if((S._u||0)>SY.syncedAt&&!confirm("Some changes haven't synced yet (you may be offline). If you sign out now, those changes will be lost. Sign out anyway?"))return}
+  else if(!confirm('Sign out? Your progress stays safe in your account. This device\'s copy will be removed until you sign in again.'))return;
+  clearTimeout(pushT);pushT=0;if(unwatch){unwatch();unwatch=null}
+  try{await window.Cloud.signOut()}catch(e){}
+  S=defaultState();monthCache={};try{localStorage.removeItem(KEY);localStorage.removeItem(BACKUP_KEY)}catch(e){}
+  Object.assign(SY,{uid:null,syncedAt:0});saveSY();UI.view='home';render()}
+
 /* ---------- sheets ---------- */
 function sheet(html,onSubmit,onMount){
   const b=document.createElement('div');b.className='backdrop';b.innerHTML=`<form class="sheet">${html}</form>`;document.body.appendChild(b);
@@ -1037,19 +1141,25 @@ function rewardForm(r){
 function settingsSheet(){
   const st=S.settings;
   sheet(`<h3>Settings</h3>
+    <label class="f">Account</label><div class="acct"><div><b>${esc(SY.email||'Signed in')}</b><span class="faint" style="font-size:.8rem" id="sync-line">${syncLabel()}</span></div>
+      <button type="button" class="btn sm ghost" data-x="syncnow">Sync now</button><button type="button" class="btn sm ghost" data-x="signout">Sign out</button></div>
+    ${hasBackup()?`<button type="button" class="btn sm ghost" style="margin-top:8px" data-x="restore">Restore data from before the last cloud download</button>`:''}
     <div class="faint" style="font-size:.8rem;margin-top:6px">Focus and break lengths are set on the Focus tab.</div>
     <label class="f">Gold lost per missed habit day</label><input type="number" name="penalty" value="${st.penalty}" min="0" max="1000">
     <label class="f">Sounds</label><div class="seg"><button type="button" data-s="1" class="${st.sound?'on':''}">On</button><button type="button" data-s="0" class="${st.sound?'':'on'}">Off</button></div><input type="hidden" name="sound" value="${st.sound?1:0}">
     <label class="f">Backup</label><div class="row-g"><button type="button" class="btn ghost" style="flex:1" data-x="export">Export data</button><button type="button" class="btn ghost" style="flex:1" data-x="import">Import data</button></div>
     <input type="file" accept="application/json" class="hidden" id="impf">
     <div class="acts"><button type="submit" class="btn danger" value="reset">Reset all</button><button class="btn" value="ok">Save</button></div>
-    <div class="faint" style="font-size:.75rem;margin-top:14px;text-align:center">Your progress is stored on this device. Export a backup to move it to another device.</div>`,
+    <div class="faint" style="font-size:.75rem;margin-top:14px;text-align:center">Your progress is saved on this device and synced to your account, so it shows up on every device you sign in on. Export makes an extra backup file.</div>`,
   (fd,sub)=>{if(sub&&sub.value==='reset'){if(!confirm('Erase ALL progress, skills, quests and rewards?'))return false;S=defaultState();save();render();return}
     const n=(k,lo,hi,d)=>Math.min(hi,Math.max(lo,Math.round(Number(fd.get(k)))||d));
     st.penalty=Math.min(1000,Math.max(0,Math.round(Number(fd.get('penalty'))||0)));st.sound=fd.get('sound')==='1';
     save();render();toast('Settings saved')},
   (f,close)=>{
     f.querySelector('.seg').addEventListener('click',e=>{const v=e.target.dataset.s;if(v==null)return;f.sound.value=v;f.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.s===v))});
+    f.querySelector('[data-x=syncnow]').onclick=()=>{toast('Syncing…');fullSync(true)};
+    f.querySelector('[data-x=signout]').onclick=()=>{close();doSignOut()};
+    const rb=f.querySelector('[data-x=restore]');if(rb)rb.onclick=()=>{if(!confirm('Replace your current progress with the copy saved before the last cloud download? It will then sync to your other devices.'))return;try{const b=JSON.parse(localStorage.getItem(BACKUP_KEY));S={...defaultState(),...b.S};migrate();save();close();render();toast('Restored')}catch(e){toast('No backup found',true)}};
     f.querySelector('[data-x=export]').onclick=()=>{const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`questly-backup-${dkey()}.json`;document.body.appendChild(a);a.click();a.remove()};
     const inp=f.querySelector('#impf');f.querySelector('[data-x=import]').onclick=()=>inp.click();
     inp.onchange=()=>{const file=inp.files[0];if(!file)return;file.text().then(txt=>{try{const d=JSON.parse(txt);if(!Array.isArray(d.skills))throw 0;if(!confirm('Replace current progress with this backup?'))return;S={...defaultState(),...d};migrate();save();close();render();toast('Backup restored')}catch(e){toast('That file is not a Questly backup',true)}})};
@@ -1072,6 +1182,10 @@ document.addEventListener('click',e=>{
   const el=e.target.closest('[data-act]');if(!el||el.closest('.sheet'))return;
   const a=el.dataset.act,id=el.dataset.id,v=el.dataset.v;
   switch(a){
+    case 'pw-reset':{const em=($('[data-form=signin] input[name=email]')||{}).value||'';const err=$('#gate-err');
+      if(!em.trim()){err.textContent='Type your email above first, then tap Forgot password.';break}
+      if(!cloudOK){err.textContent='Not connected yet. Try again in a moment.';break}
+      window.Cloud.reset(em.trim()).then(()=>{err.textContent='';toast('Password reset email sent. Check your inbox.')}).catch(x=>{err.textContent=authMsg(x)});break}
     case 'tab':document.querySelector('.drawer-wrap')?.remove();UI.view=v;render();window.scrollTo(0,0);break;
     case 'menu':openMenu();break;
     case 'settings':settingsSheet();break;
@@ -1121,20 +1235,25 @@ document.addEventListener('click',e=>{
       S.gold-=r.cost;S.purchases.push({name:r.name,emoji:r.emoji,cost:r.cost,t:Date.now()});addLog({type:'purchase',title:`Redeemed ${r.name}`,xp:0,gold:-r.cost});save();render();celebrate('ENJOY!',`${r.emoji} ${r.name}`);break}
   }
 });
-document.addEventListener('submit',e=>{const f=e.target;if(f.dataset.form==='task-add'){e.preventDefault();const title=f.elements.title.value.trim();if(!title)return;
+document.addEventListener('submit',e=>{const f=e.target;if(f.dataset.form==='signin'){e.preventDefault();doSignIn(f);return}if(f.dataset.form==='task-add'){e.preventDefault();const title=f.elements.title.value.trim();if(!title)return;
   S.tasks.push({id:uid(),title,diff:f.elements.diff.value,done:false,open:true,children:[]});save();render();setTimeout(()=>$('[data-form=task-add] input')?.focus(),0)}});
 document.addEventListener('change',e=>{const ch=e.target.dataset.change;if(ch==='t-skill'){T().skillId=e.target.value;save();render()}
   else if(ch==='coin-a'||ch==='coin-b'){const c=UI.coin,v=e.target.value,pool=leafOpenTasks();if(ch==='coin-a'){if(c.b===v)c.b=c.a;c.a=v}else{if(c.a===v)c.a=c.b;c.b=v}
     if(c.a===c.b)c.b=(pool.find(n=>n.id!==c.a)||{}).id||'';c.result=null;render()}});
 window.addEventListener('resize',()=>{const el=$('#rfloat');if(el)placeFloat(el)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateTimerUI();if(dkey()!==UI.today){UI.today=dkey();applyPenalties();render()}}});
-window.addEventListener('pagehide',()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}});
+window.addEventListener('pagehide',()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}flushPush()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushPush()});
+window.addEventListener('online',()=>{if(SY.uid&&window.Cloud)fullSync()});
+window.addEventListener('offline',()=>{if(SY.uid)setSync('offline')});
 
 /* ---------- boot ---------- */
 applyPenalties();
 checkTrees();
 jar.fill=levelInfo(S.xp).pct*.0; // start empty and pour in on load
 render();
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+if(window.Cloud)onCloudReady();else window.addEventListener('cloud-ready',onCloudReady,{once:true});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
