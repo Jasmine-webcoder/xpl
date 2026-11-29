@@ -43,9 +43,17 @@ Then open http://localhost:8080.
 ## Put it online (free)
 Upload the folder to any static host: Netlify Drop (drag and drop the folder), GitHub Pages, Vercel or Cloudflare Pages. It must be served over HTTPS for install and offline mode to work.
 
-## Install on phones and tablets
+## Install on PC, phones and tablets
+XP Life installs like a normal app (its own icon and window, works offline) straight from its web address. No app store is needed.
+- **PC or Mac (Chrome or Edge):** open the site, then click the install icon at the right of the address bar (or ⋮ menu → **Install XP Life**). It gets a desktop/Start menu icon and its own window.
 - **iPhone / iPad:** open the site in Safari, tap Share, then **Add to Home Screen**.
 - **Android:** open the site in Chrome, open the ⋮ menu, then tap **Install app**.
+
+## Inviting testers
+The app has no public sign-up, so only people you add can use it. In the [Firebase console](https://console.firebase.google.com), open your project → **Authentication** → **Users** → **Add user**, and enter the tester's email and a temporary password. Send them the site address and the install steps above; they can change the password with **Forgot password?** on the sign-in screen. Each account has its own separate progress. To remove someone, disable or delete their user there.
+
+## Updates
+Every change pushed to `main` is live about a minute later on every installed copy. An app that's already open shows **XP Life was updated · Reload**; it never reloads on its own, so nothing you're typing or timing is cut off. When you change app files, bump `VERSION` in `sw.js` so the offline copy refreshes.
 
 ## Publish to the App Store and Google Play (optional)
 Wrap the app with [Capacitor](https://capacitorjs.com):
