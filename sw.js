@@ -1,6 +1,6 @@
 // Offline cache for Questly. Bump VERSION when you change files.
-const VERSION = 'questly-v8';
-const FILES = ['./', 'index.html', 'styles.css', 'cloud.js', 'emoji.json', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+const VERSION = 'questly-v9';
+const FILES = ['./', 'index.html', 'styles.css', 'cloud.js', 'emoji.json', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'fonts/TwemojiCountryFlags.woff2'];
 const SDK = ['app', 'auth', 'firestore'].map(n => `https://www.gstatic.com/firebasejs/11.0.2/firebase-${n}.js`);
 
 self.addEventListener('install', e => {

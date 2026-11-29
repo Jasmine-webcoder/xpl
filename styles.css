@@ -23,6 +23,7 @@
      17. Sign-in screen and sync status
      18. Icon field and emoji icon picker
      18b. Ascension quests, popovers and action toasts
+     18c. Add/edit box (Todoist-style), its menus, the phone dock and + button
      19. Utilities
      20. Reduced motion (turns animations off when the device asks for it)
 
@@ -39,12 +40,14 @@
   --accent:#a66bff;--accent2:#e46bff;--gold:#ffcf5a;--danger:#ff6b8b;--ok:#6fe3b4;
   --grad:linear-gradient(135deg,#8b4dff 0%,#c15bff 55%,#ff6bd6 100%);
   --r:18px;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);
+  /* emoji: "Twemoji Country Flags" only exists on devices without flag emoji (Windows); see the flag loader in index.html */
+  --emoji:"Twemoji Country Flags","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
   /* wide screens: sidebar width, content column width, and the gutter that centres the column next to the sidebar */
   --side:210px;--col:1120px;--gut:max(36px,calc((100% - var(--side) - var(--col)) / 2));
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%}
-body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Inter,system-ui,sans-serif;color:var(--text);
+body{font-family:"Twemoji Country Flags",-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Inter,system-ui,sans-serif;color:var(--text);
   background-color:var(--bg1);background-image:radial-gradient(1200px 700px at 85% -10%,rgba(228,107,255,.28),transparent 60%),linear-gradient(165deg,var(--bg1) 0%,var(--bg2) 55%,var(--bg3) 130%);
   background-attachment:fixed;min-height:100vh;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
 button,input,select{font:inherit;color:inherit}
@@ -140,9 +143,6 @@ label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
 /* =====================================================================
    5. Quests (to-do list with subtasks)
    ===================================================================== */
-.add-task{display:flex;gap:8px;flex-wrap:wrap;padding:12px}
-.add-task input{flex:1 1 120px;min-width:0}
-.add-task select{flex:0 0 104px;width:auto;padding-right:8px}
 .tree,.tree ul{list-style:none;margin:0;padding:0}
 .tree ul{margin-left:16px;padding-left:10px;border-left:1px dashed var(--line)}
 .trow{display:flex;align-items:center;gap:6px;padding:8px 6px;border-radius:12px}
@@ -205,7 +205,7 @@ label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
 .gold-pill{flex:none;padding:9px 14px;border-radius:14px;font-weight:750;color:var(--gold);background:rgba(255,207,90,.1);border:1px solid rgba(255,207,90,.4);white-space:nowrap}
 .shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(min(200px,calc(50% - 6px)),calc((100% - 24px) / 3)),1fr));gap:12px}
 .reward{position:relative;display:flex;flex-direction:column;align-items:flex-start;padding:20px;min-height:168px}
-.reward .em{font-size:2.2rem;line-height:1;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.reward .em{font-size:2.2rem;line-height:1;font-family:var(--emoji)}
 .reward .nm{font-weight:700;font-size:1.02rem;margin:12px 0 14px;word-break:break-word;flex:1}
 .reward .nm small{display:block;margin-top:4px;font-size:.76rem;font-weight:500;color:var(--muted)}
 .reward .buy{width:100%;padding:10px 8px;border-radius:999px;background:var(--gold);color:#3a2600;font-weight:750;font-size:.9rem}
@@ -462,7 +462,7 @@ label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
 .ep-e:hover{background:var(--card2)}
 .ep-e.on{background:var(--grad);box-shadow:0 0 12px rgba(198,107,255,.5)}
 .ep-msg{grid-column:1/-1;text-align:center;color:var(--muted);padding:32px 12px;font-size:.9rem}
-.ep-e,.ep-tab,.if-val{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.ep-e,.ep-tab,.if-val{font-family:var(--emoji)}
 
 /* =====================================================================
    18b. Ascension quests, popovers and action toasts
@@ -494,26 +494,120 @@ label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
 .utoast.out{opacity:0;transition:opacity .25s}
 @media (min-width:1000px){.utoast{bottom:28px}.toasts,.utoast{left:calc(50% + var(--side) / 2)}}
 
-.pop.qadd{width:min(330px,calc(100vw - 16px));padding:8px}
-.pop.away{visibility:hidden}
-.qa-top{display:flex;align-items:center;gap:6px}
-.qa-ic{width:38px;height:38px;flex:none;border-radius:11px;background:var(--card2);font-size:1.25rem;display:grid;place-items:center;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
-.pop .qa-name{flex:1;min-width:0;padding:9px 11px}
-.qa-sum{display:flex;gap:6px;margin-top:7px;flex-wrap:wrap}
-.qa-chip{padding:5px 10px;border-radius:999px;background:rgba(0,0,0,.25);border:1px solid var(--line);font-size:.76rem;font-weight:600;color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.qa-chip span{opacity:.6;margin-left:2px}
-.qa-chip.on{border-color:var(--accent);color:#fff}
-.qa-more{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
-.qa-more:empty{display:none}
-.qa-label{font-size:.72rem;color:var(--muted);margin-bottom:6px}
-.qa-hours{display:flex;align-items:center;gap:6px}
-.qa-step{width:34px;height:34px;flex:none;border-radius:10px;background:var(--card2);font-weight:800;font-size:1.1rem}
-.pop .qa-h{flex:1;min-width:0;text-align:center;padding:8px}
-.qa-name.shake{animation:shake .35s}
 @keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 .tnode .tring::after{content:'';position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--accent2);opacity:0;pointer-events:none}
 .tnode.fresh .tring::after{animation:fresh 1.1s ease-out 2}
 @keyframes fresh{0%{opacity:1;transform:scale(.85)}100%{opacity:0;transform:scale(1.35)}}
+
+/* =====================================================================
+   18c. Add/edit box (Todoist-style): "+ Add" rows, the box and its chips,
+        chip menus, the phone dock, the floating + button, due dates
+   ===================================================================== */
+.add-row{display:flex;align-items:center;gap:10px;width:100%;padding:10px 8px;border-radius:12px;color:var(--muted);font-size:.9rem;font-weight:500;text-align:left;transition:color .15s}
+.add-row i{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:1.25rem;font-weight:400;line-height:1;color:var(--accent2);transition:background .15s,color .15s}
+.add-row:hover{color:var(--text)}
+.add-row:hover i,.add-row:focus-visible i{background:var(--grad);color:#fff}
+.cmp{background:#22104a;border:1px solid rgba(255,255,255,.15);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.35);color:var(--text);text-align:left}
+.cmp:focus-within{border-color:rgba(166,107,255,.55)}
+.cmp.inline{margin:6px 0 10px;animation:popin .16s ease-out}
+.cmp-li{padding:2px 0}
+.cmp-main{padding:11px 12px 10px}
+.cmp-nw{position:relative}
+.cmp-name,.cmp-hl{display:block;width:100%;margin:0;padding:0;border:0;font-family:inherit;font-size:1rem;font-weight:600;line-height:1.4;letter-spacing:normal;white-space:pre-wrap;overflow-wrap:break-word;word-break:break-word}
+.cmp-hl{position:absolute;inset:0;color:transparent;pointer-events:none;overflow:hidden}
+.cmp-hl mark{color:transparent;border-radius:4px;background:rgba(228,107,255,.3);box-shadow:0 0 0 1.5px rgba(228,107,255,.3)}
+.cmp-hl mark.hl-diff{background:color-mix(in srgb,var(--dc) 30%,transparent);box-shadow:0 0 0 1.5px color-mix(in srgb,var(--dc) 30%,transparent)}
+.cmp-hl mark.hl-hours{background:rgba(111,227,180,.26);box-shadow:0 0 0 1.5px rgba(111,227,180,.26)}
+.cmp-name{position:relative;background:transparent;color:var(--text);outline:none;resize:none;overflow:hidden;caret-color:var(--accent2)}
+.cmp-desc{display:block;width:100%;margin:5px 0 0;padding:0;border:0;background:transparent;color:var(--muted);font-family:inherit;font-size:.85rem;line-height:1.4;outline:none;resize:none;overflow:hidden}
+.cmp-name::placeholder,.cmp-desc::placeholder{color:var(--faint);opacity:1}
+.cmp-name.shake{animation:shake .35s}
+.cmp-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+.cmp-chip{display:inline-flex;align-items:center;gap:5px;flex:none;height:28px;max-width:100%;padding:0 9px;border-radius:7px;border:1px solid var(--line);color:var(--muted);font-size:.78rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmp-chip:hover{background:rgba(255,255,255,.05);color:var(--text)}
+.cmp-chip.set{color:var(--cc,var(--text));border-color:color-mix(in srgb,var(--cc,#ffffff) 38%,transparent)}
+.cmp-chip[aria-disabled=true]{opacity:.55}
+.cmp-chip .ce,.cmp-where .ce,.mi>i{font-style:normal;font-family:var(--emoji)}
+.cmp-chip .ce.flag,.mi>i.flag{font-family:-apple-system,"Segoe UI Symbol",system-ui,sans-serif;color:var(--dc)}
+.cmp-chip .sw{width:12px;height:12px;border-radius:50%;flex:none}
+.cmp-chip .cx{display:grid;place-items:center;width:18px;height:18px;margin-right:-4px;border-radius:5px;font-size:.95rem;opacity:.75}
+.cmp-chip .cx:hover{background:rgba(255,255,255,.14);opacity:1}
+.cmp-panel{margin-top:10px;padding-top:8px;border-top:1px solid var(--line)}
+.cmp-panel[hidden]{display:none}
+.cmp-foot{display:flex;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid var(--line)}
+.cmp-foot .sp{flex:1}
+.cmp-where{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:60%;padding:6px 9px;border-radius:8px;color:var(--muted);font-size:.8rem;font-weight:600;white-space:nowrap}
+.cmp-where span{overflow:hidden;text-overflow:ellipsis}
+.cmp-where b{font-weight:400;opacity:.7}
+.cmp-where:hover:not(:disabled){background:var(--card2);color:var(--text)}
+.cmp-where:disabled{cursor:default}
+.cmp-send{width:38px;height:38px;flex:none;border-radius:50%;background:var(--grad);color:#fff;font-size:1.15rem;font-weight:800;display:grid;place-items:center;box-shadow:0 6px 18px rgba(166,107,255,.45)}
+.cmp-send[disabled]{opacity:.35;box-shadow:none}
+/* tablet/computer: a floating box next to a tree's + ; phone: docked on top of the keyboard */
+.cmp.float{position:fixed;z-index:38;width:min(440px,calc(100vw - 16px));animation:popin .16s ease-out}
+.cmp-scrim{position:fixed;inset:0;z-index:37;background:rgba(5,2,15,.42);animation:fade .2s}
+.cmp.dock{position:fixed;left:0;right:0;z-index:38;display:flex;flex-direction:column;border-radius:18px 18px 0 0;border-bottom:0;padding-bottom:var(--safe-b);box-shadow:0 -12px 40px rgba(0,0,0,.45);animation:up .22s cubic-bezier(.2,.9,.3,1)}
+.cmp.dock.kb{padding-bottom:0}
+.cmp.dock .cmp-main{overflow:auto;min-height:0}
+.cmp.dock .cmp-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-12px;padding-right:12px}
+.cmp.dock .cmp-chips::-webkit-scrollbar{display:none}
+.cmp.dock .cmp-foot{border-top:0;padding-top:0}
+body.cmp-open .utoast{bottom:auto;top:calc(var(--dock-top,60vh) - 58px)}
+/* chip menus */
+.pop.menu{width:min(280px,calc(100vw - 16px));padding:6px;max-height:min(470px,calc(100vh - 24px));overflow:auto}
+.pop.menu.ac{width:min(300px,calc(100vw - 16px))}
+.mi{display:flex;align-items:center;gap:10px;width:100%;padding:7px 9px;border-radius:8px;font-size:.86rem;color:var(--text);text-align:left}
+.mi:hover,.mi.hi{background:var(--card2)}
+.mi>i{flex:none;width:20px;text-align:center}
+.mi .ml{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mi .r{flex:none;font-size:.74rem;color:var(--faint);white-space:nowrap}
+.mi .ck{flex:none;color:var(--accent2);font-weight:800}
+.mi.danger{color:var(--danger)}
+.mi[hidden]{display:none}
+.mn-q{margin-bottom:4px;padding:9px 11px!important;border-radius:10px!important;font-size:.86rem}
+.mn-hint{padding:2px 4px 6px;font-size:.76rem;color:var(--accent2)}
+.mn-hint[hidden],.mn-reps[hidden]{display:none}
+.mn-sep{height:1px;margin:5px 2px;background:var(--line)}
+.mn-foot{padding:6px 8px 4px;font-size:.72rem;line-height:1.35;color:var(--faint)}
+.mn-list{max-height:300px;overflow:auto}
+.mn-reps{padding-left:14px}
+.mcal{padding:2px}
+.mcal-h{display:flex;align-items:center;justify-content:space-between;padding:2px 2px 6px 6px;font-size:.82rem}
+.mcal-h button{width:28px;height:28px;border-radius:8px;color:var(--muted);font-size:1.05rem}
+.mcal-h button:hover:not(:disabled){background:var(--card2);color:var(--text)}
+.mcal-h button:disabled{opacity:.3}
+.mcal-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
+.mcal-g span{padding:3px 0;font-size:.64rem;font-weight:700;color:var(--faint)}
+.mcal-g button{height:28px;border-radius:50%;font-size:.8rem;color:var(--text)}
+.mcal-g button:hover:not(:disabled){background:var(--card2)}
+.mcal-g button.td{color:var(--accent2);font-weight:800}
+.mcal-g button.on{background:var(--grad);color:#fff}
+.mcal-g button:disabled{opacity:.28}
+.sw-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:6px}
+.sw-grid button{aspect-ratio:1;border-radius:50%;border:3px solid transparent}
+.sw-grid button.on{border-color:#fff}
+.hstep{display:flex;align-items:center;gap:6px;padding:4px}
+.hstep button{width:36px;height:36px;flex:none;border-radius:10px;background:var(--card2);font-weight:800;font-size:1.1rem}
+.hstep input{flex:1;min-width:0;text-align:center;padding:8px!important}
+.mn-hv{padding:4px}
+.dc-easy{--dc:var(--ok)}.dc-medium{--dc:#8cc9ff}.dc-hard{--dc:#ffae6b}.dc-epic{--dc:#f08cff}
+/* quest rows: description and due date (Todoist colours) */
+.tdesc{display:block;margin-top:2px;font-size:.76rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tdue{display:block;width:max-content;max-width:100%;margin-top:3px;font-size:.72rem;font-weight:650}
+.due-today{color:var(--ok)}.due-tmr{color:#ffae6b}.due-week{color:#c9a6ff}.due-late{color:var(--danger)}.due-later{color:var(--muted)}
+.trow.done .tdue{color:var(--faint)}
+.desc-t{margin-top:10px;font-size:.85rem;line-height:1.45;color:var(--muted);white-space:pre-wrap;word-break:break-word}
+.glow{animation:glow 1.5s ease-out}
+@keyframes glow{0%{box-shadow:0 0 0 2px rgba(228,107,255,.75),0 0 24px rgba(228,107,255,.35)}100%{box-shadow:0 0 0 2px rgba(228,107,255,0),0 0 24px rgba(228,107,255,0)}}
+/* phone: floating + button above the tab bar */
+.fab{display:none}
+@media (max-width:719px){
+  .fab{position:fixed;right:16px;bottom:calc(84px + var(--safe-b));z-index:21;width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--grad);color:#fff;font-size:2rem;font-weight:300;line-height:1;box-shadow:0 10px 28px rgba(166,107,255,.55),0 2px 6px rgba(0,0,0,.35);transition:transform .2s}
+  .fab:active{transform:scale(.93)}
+  body:has(#utoast) .fab{transform:translateY(-62px)}
+  body.cmp-open .fab{display:none}
+  body.has-fab main{padding-bottom:calc(160px + var(--safe-b))}
+}
 
 /* =====================================================================
    19. Utilities: small single-purpose classes used in the HTML templates.
@@ -524,7 +618,6 @@ label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
 #die-num{paint-order:stroke}
 .svg-defs{position:absolute!important}
 .drawer-brand{margin:0 0 14px 6px!important}
-.diff-legend{margin:10px 2px 4px!important}
 .cd-chips{justify-content:center!important;margin-bottom:12px!important}
 .pomo-chips{justify-content:center!important;margin:10px 0 14px!important}
 .tasks-card{margin-top:10px!important;padding:8px!important}
