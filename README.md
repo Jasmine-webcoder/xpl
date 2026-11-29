@@ -7,9 +7,10 @@ A gamified habit tracker. It's a Progressive Web App (PWA), so one codebase runs
 - **XP and levels.** A liquid "magic jar" fills as you earn XP. It sloshes, bubbles and sparkles, then empties and refills each time you level up.
 - **Skill ranks.** Ranks are based on the hours logged on a skill: Bronze (0h), Silver (10h), Gold (30h), Platinum (75h), Diamond (150h), Titanium (300h). A higher rank earns more XP per minute (×1 up to ×2.5).
 - **Timers.** Pomodoro (focus, short break, and a long break every 4 rounds), Stopwatch and Countdown. Link a timer to a skill to log the time and earn XP and gold. Change the focus, break and long-break lengths right on the Focus screen with the − / + buttons or the quick chips. Tap a number to type an exact value.
-- **Skill tree.** Set a main goal and build a branching tree of skills under it. Each tree skill links to a habit you track and needs a number of hours. Hours you log on that habit count toward it. Completing a skill pays 50 XP and 10 gold per hour and unlocks the skills below it. Finishing the whole tree achieves the goal for a bonus.
+- **Skill tree.** Set a main goal and build a branching tree of skills under it. Each tree skill links to a habit you track and needs a number of hours. Hours you log on that habit count toward it. Completing a skill pays 50 XP and 10 gold per hour and unlocks the skills below it. Finishing the whole tree achieves the goal for a bonus. The tree is a board you can arrange freely: drag a skill (on a phone or tablet, press and hold it first) and its sub-skills move with it. Every skill has **+** (add a sub-skill) and **−** (remove it and its sub-skills) buttons, and **Tidy up** puts everything back in a neat layout. The arrangement syncs to your other devices.
 - **Quests.** A to-do list with subtasks nested to any depth. Difficulty sets the reward: Easy +10 XP / 5 gold, Medium +25 / 12, Hard +50 / 25, Epic +100 / 50.
-- **Gold and shop.** Create your own rewards with any name, emoji and price, then redeem them with gold.
+- **Gold and shop.** Create your own rewards with any name, icon and price, then redeem them with gold.
+- **Icon picker.** Habits, goals, tree skills, attributes and rewards get their icon from a picker with 1,800+ emoji: categories, a "Popular for habits" set, search (try "gym", "guitar", "study") and your recently used icons.
 - **Calendar.** See what you did each day and which habit days you missed. Each missed day costs gold (5 by default; you can change this in Settings).
 - **Stats.** Quests completed today, yesterday, this week, last week, the last 7 and 30 days, this month and all time, with habits done, focus time and XP. A 30-day bar chart and focus hours per skill for the week.
 - **Don't break the chain.** Every habit shows a 14-day chain on Home and a 30-day grid in its details. Check-ins show your chain length, and 3, 7, 14, 30, 50, 100 and 365 days trigger a celebration. A missed day shows "Chain broken".
@@ -21,7 +22,7 @@ A gamified habit tracker. It's a Progressive Web App (PWA), so one codebase runs
 
 ## Run it locally
 ```bash
-cd questly
+cd Habit-Tracker
 ```
 ```bash
 python3 -m http.server 8080
@@ -41,7 +42,7 @@ Wrap the app with [Capacitor](https://capacitorjs.com):
 npm init -y && npm i @capacitor/core @capacitor/cli @capacitor/ios @capacitor/android
 ```
 ```bash
-mkdir www && cp index.html manifest.json sw.js icon* www/
+mkdir www && cp index.html styles.css cloud.js emoji.json manifest.json sw.js icon* www/
 ```
 ```bash
 npx cap init Questly com.yourname.questly --web-dir=www
@@ -54,9 +55,25 @@ npx cap open ios
 ```
 Building for iOS needs a Mac with Xcode and an Apple Developer account. Building for Android needs Android Studio.
 
+## Files
+| File | What it is |
+|---|---|
+| `index.html` | The page and all the app logic (JavaScript) |
+| `styles.css` | All the styling, in numbered sections (contents list at the top) |
+| `cloud.js` | Sign-in and cloud sync (Firebase) |
+| `emoji.json` | Data for the icon picker, built by `tools/build-emoji.mjs` |
+| `sw.js` | Offline cache. Bump `VERSION` whenever you change any file |
+| `manifest.json`, `icon*` | App name, colours and home-screen icons |
+
 ## Tuning
 The game rules are constants near the top of the `<script>` in `index.html`:
 - `RANKS`: hour thresholds and XP multipliers
 - `DIFF`: rewards for each quest difficulty
 - `XP_PER_MIN`, `HABIT_XP`, `HABIT_GOLD`, `MIN_PER_GOLD`
 - `xpForLevel`: the level curve
+- `TREE_XP`, `TREE_GOLD`: skill tree rewards per hour; `MILESTONES`: chain celebration days
+
+The colours are in section 1 of `styles.css` (`--bg1`, `--bg2`, `--bg3`, `--accent`, `--grad`).
+
+## Credits
+Emoji names and search keywords come from [emojibase-data](https://emojibase.dev) (MIT licence).

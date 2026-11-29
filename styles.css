@@ -1,0 +1,487 @@
+/* Questly stylesheet
+   ------------------
+   All styling for the app lives here; index.html only links to it.
+   Rule order matters (later rules win ties), so add new rules to the section they belong to.
+
+   Contents
+     1. Design tokens (colours, radius) and base elements
+     2. Layout: header bar, main area, tab bar / iPad sidebar
+     3. Shared components: cards, buttons, inputs, segments, chips, bars
+     4. Home: XP jar, stats, skill cards, rank ladder
+     5. Quests (to-do list with subtasks)
+     6. Focus timer
+     7. Calendar
+     8. Reward shop
+     9. Pop-up sheets, toasts and celebrations
+     10. Header buttons and menu drawer
+     11. Don't-break-the-chain strips and grids
+     12. Stats page
+     13. Radar chart and floating radar
+     14. Decide: dice and coin
+     15. Focus / break length steppers
+     16. Skill tree
+     17. Sign-in screen and sync status
+     18. Icon field and emoji icon picker
+     19. Utilities
+     20. Reduced motion (turns animations off when the device asks for it)
+
+   Colours: change the --bg1/--bg2/--bg3 and --accent/--grad tokens in section 1 to re-theme the app.
+   Values set from data (skill colours, progress widths, positions) stay inline in index.html. */
+
+/* =====================================================================
+   1. Design tokens (colours, radius) and base elements
+   ===================================================================== */
+:root{
+  --bg1:#120828;--bg2:#2a1258;--bg3:#5d2aa6;
+  --card:rgba(255,255,255,.065);--card2:rgba(255,255,255,.11);--line:rgba(255,255,255,.11);
+  --text:#f5f0ff;--muted:#b4a3d8;--faint:#7d6aa6;
+  --accent:#a66bff;--accent2:#e46bff;--gold:#ffcf5a;--danger:#ff6b8b;--ok:#6fe3b4;
+  --grad:linear-gradient(135deg,#8b4dff 0%,#c15bff 55%,#ff6bd6 100%);
+  --r:18px;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%}
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Inter,system-ui,sans-serif;color:var(--text);
+  background-color:var(--bg1);background-image:radial-gradient(1200px 700px at 85% -10%,rgba(228,107,255,.28),transparent 60%),linear-gradient(165deg,var(--bg1) 0%,var(--bg2) 55%,var(--bg3) 130%);
+  background-attachment:fixed;min-height:100vh;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+h1,h2,h3{margin:0;font-weight:650;letter-spacing:-.01em}
+h2{font-size:1.15rem}
+.muted{color:var(--muted)}.faint{color:var(--faint)}
+.hidden{display:none!important}
+
+/* =====================================================================
+   2. Layout: header bar, main area, tab bar / iPad sidebar
+   ===================================================================== */
+header.top{position:sticky;top:0;z-index:15;display:flex;align-items:center;gap:8px;padding:calc(10px + var(--safe-t)) 16px 10px;
+  background:linear-gradient(to bottom,rgba(18,8,40,.92),rgba(18,8,40,.6));backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px)}
+.brand{font-weight:750;font-size:1.1rem;margin-right:auto;display:flex;align-items:center;gap:8px}
+.brand i{width:26px;height:26px;border-radius:8px;background:var(--grad);display:inline-grid;place-items:center;font-style:normal;font-size:.9rem}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;background:var(--card2);font-size:.85rem;font-weight:600;white-space:nowrap}
+.pill.gold{color:var(--gold)}
+.pill.timer{background:var(--grad);color:#fff}
+.icon-btn{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--card2)}
+main{padding:8px 16px calc(100px + var(--safe-b));max-width:980px;margin:0 auto;width:100%}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;justify-content:space-around;
+  padding:8px 6px calc(8px + var(--safe-b));background:rgba(18,8,40,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line)}
+nav.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;border-radius:14px;color:var(--faint);font-size:.7rem;font-weight:600}
+nav.tabs button svg{width:22px;height:22px}
+nav.tabs button.on{color:#fff}
+nav.tabs button.on svg{filter:drop-shadow(0 0 8px rgba(198,107,255,.8))}
+@media (min-width:1000px){
+  nav.tabs{top:0;right:auto;width:210px;flex-direction:column;justify-content:flex-start;gap:4px;padding:84px 12px 20px;border-top:0;border-right:1px solid var(--line)}
+  nav.tabs button{flex:none;flex-direction:row;gap:12px;padding:12px 14px;font-size:.95rem}
+  nav.tabs button.on{background:var(--card2)}
+  header.top{padding-left:226px}
+  main{padding-left:226px;max-width:none;padding-right:32px;padding-bottom:40px}
+  main>*{max-width:1000px}
+}
+
+/* =====================================================================
+   3. Shared components: cards, buttons, inputs, segments, chips, bars
+   ===================================================================== */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.sec-h{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:18px 2px 10px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:11px 16px;border-radius:14px;background:var(--grad);color:#fff;font-weight:650;box-shadow:0 6px 20px rgba(166,107,255,.35)}
+.btn.ghost{background:var(--card2);box-shadow:none}
+.btn.danger{background:rgba(255,107,139,.16);color:var(--danger);box-shadow:none}
+.btn.sm{padding:7px 12px;font-size:.85rem;border-radius:11px}
+.btn:active{transform:scale(.97)}
+.btn[disabled]{opacity:.4;pointer-events:none}
+input[type=text],input[type=number],input[type=email],input[type=password],select{width:100%;padding:12px 14px;border-radius:13px;border:1px solid var(--line);background:rgba(0,0,0,.25);outline:none}
+input:focus,select:focus{border-color:var(--accent)}
+select option{background:#24124a}
+label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
+.row-g{display:flex;gap:10px;align-items:center}
+.seg{display:flex;background:rgba(0,0,0,.25);border-radius:14px;padding:4px;gap:4px}
+.seg button{flex:1;padding:9px 8px;border-radius:11px;font-weight:600;font-size:.88rem;color:var(--muted)}
+.seg button.on{background:var(--card2);color:#fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{padding:7px 12px;border-radius:999px;background:var(--card2);font-size:.82rem;font-weight:600;color:var(--muted)}
+.chip.on{background:var(--grad);color:#fff}
+.bar{height:7px;border-radius:9px;background:rgba(0,0,0,.3);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:9px;background:var(--grad);transition:width .6s cubic-bezier(.2,.8,.2,1)}
+.empty{text-align:center;padding:28px 12px;color:var(--muted)}
+
+/* =====================================================================
+   4. Home: XP jar, stats, skill cards, rank ladder
+   ===================================================================== */
+.home{display:grid;gap:16px}
+@media (min-width:720px){.home{grid-template-columns:minmax(260px,330px) 1fr;align-items:start}.jar-card{position:sticky;top:76px}}
+.jar-card{text-align:center;padding:18px 16px 16px;background:linear-gradient(180deg,rgba(166,107,255,.14),rgba(255,255,255,.04))}
+.jar-wrap{width:min(220px,62vw);margin:0 auto;aspect-ratio:4/5}
+.jar-wrap canvas{width:100%;height:100%;display:block}
+.lvl-big{font-size:1.5rem;font-weight:750;margin-top:6px}
+.lvl-big b{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.stats div{background:rgba(0,0,0,.2);border-radius:13px;padding:10px 4px}
+.stats b{display:block;font-size:1.05rem}
+.stats span{font-size:.72rem;color:var(--muted)}
+.skill{display:flex;align-items:center;gap:12px;margin-bottom:10px;padding:14px;cursor:pointer}
+.sk-emoji{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:1.4rem;flex:none}
+.sk-main{flex:1;min-width:0}
+.sk-top{display:flex;align-items:center;gap:8px;margin-bottom:7px}
+.sk-top b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rank{font-size:.68rem;font-weight:750;letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:999px;color:var(--rc);background:color-mix(in srgb,var(--rc) 16%,transparent);border:1px solid color-mix(in srgb,var(--rc) 40%,transparent);white-space:nowrap}
+.sk-meta{font-size:.76rem;color:var(--muted);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.check{width:42px;height:42px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none;color:transparent;font-weight:800;transition:all .2s}
+.check.on{background:var(--grad);border-color:transparent;color:#fff;box-shadow:0 0 16px rgba(198,107,255,.6)}
+.check.part{border-color:var(--ok);color:var(--ok)}
+.ladder{display:flex;justify-content:space-between;gap:4px;margin-top:8px}
+.ladder div{flex:1;text-align:center;font-size:.66rem;color:var(--muted)}
+.ladder div i{display:block;height:6px;border-radius:6px;margin-bottom:6px;background:var(--rc)}
+
+/* =====================================================================
+   5. Quests (to-do list with subtasks)
+   ===================================================================== */
+.add-task{display:flex;gap:8px;flex-wrap:wrap;padding:12px}
+.add-task input{flex:1 1 120px;min-width:0}
+.add-task select{flex:0 0 104px;width:auto;padding-right:8px}
+.tree,.tree ul{list-style:none;margin:0;padding:0}
+.tree ul{margin-left:16px;padding-left:10px;border-left:1px dashed var(--line)}
+.trow{display:flex;align-items:center;gap:6px;padding:8px 6px;border-radius:12px}
+.trow:hover{background:rgba(255,255,255,.03)}
+.tog{width:22px;height:22px;color:var(--faint);font-size:.8rem;flex:none;display:grid;place-items:center}
+.tcheck{width:24px;height:24px;border-radius:8px;border:2px solid var(--muted);flex:none;display:grid;place-items:center;font-size:.8rem;color:transparent;font-weight:800}
+.trow.done .tcheck{background:var(--grad);border-color:transparent;color:#fff}
+.ttitle{flex:1;min-width:0;cursor:pointer;line-height:1.3;word-break:break-word}
+.trow.done .ttitle .tt{text-decoration:line-through;color:var(--faint)}
+.dtag{font-size:.64rem;font-weight:750;padding:2px 7px;border-radius:999px;margin-left:6px;vertical-align:1px;text-transform:uppercase;letter-spacing:.03em}
+.d-easy{background:rgba(111,227,180,.15);color:var(--ok)}
+.d-medium{background:rgba(124,196,255,.15);color:#8cc9ff}
+.d-hard{background:rgba(255,160,90,.16);color:#ffae6b}
+.d-epic{background:rgba(228,107,255,.18);color:#f08cff}
+.tcount{font-size:.72rem;color:var(--faint);margin-left:6px}
+.tadd{width:30px;height:30px;border-radius:10px;color:var(--muted);font-size:1.1rem;flex:none}
+.tadd:hover{background:var(--card2)}
+
+/* =====================================================================
+   6. Focus timer
+   ===================================================================== */
+.timer-card{text-align:center;padding:20px 16px}
+.ring{position:relative;width:min(270px,72vw);aspect-ratio:1;margin:18px auto 10px}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .tt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ring .tt b{font-size:clamp(2.4rem,11vw,3.4rem);font-weight:300;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.ring .tt span{color:var(--muted);font-size:.85rem;text-transform:uppercase;letter-spacing:.12em}
+.t-ctrl{display:flex;justify-content:center;gap:10px;margin-top:6px;flex-wrap:wrap}
+.t-ctrl .btn{min-width:110px}
+
+/* =====================================================================
+   7. Calendar
+   ===================================================================== */
+.cal-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.cal .dow{text-align:center;font-size:.7rem;color:var(--faint);padding:4px 0;font-weight:600}
+.day{aspect-ratio:1;border-radius:12px;background:rgba(0,0,0,.18);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:.85rem;position:relative;border:1.5px solid transparent;cursor:pointer;min-width:0}
+.day.out{opacity:0}
+.day.today{border-color:var(--accent)}
+.day.sel{background:var(--card2)}
+.day.full{background:linear-gradient(135deg,rgba(139,77,255,.7),rgba(228,107,255,.55))}
+.day.miss{box-shadow:inset 0 0 0 1.5px rgba(255,107,139,.65)}
+.day.miss.full{box-shadow:none}
+.dots{display:flex;gap:2px;flex-wrap:wrap;justify-content:center;max-width:90%}
+.dots i{width:6px;height:6px;border-radius:50%}
+.dots i.x{background:transparent!important;border:1.5px solid var(--danger);width:6px;height:6px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:.75rem;color:var(--muted);margin-top:12px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:4px;display:inline-block}
+.entries .e{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:.9rem}
+.entries .e:last-child{border:0}
+.entries .e .v{margin-left:auto;font-size:.8rem;white-space:nowrap;text-align:right}
+
+/* =====================================================================
+   8. Reward shop
+   ===================================================================== */
+.wallet{display:flex;align-items:center;gap:14px;background:linear-gradient(135deg,rgba(255,207,90,.16),rgba(166,107,255,.1))}
+.wallet .coin{font-size:2.2rem}
+.wallet b{font-size:1.8rem;color:var(--gold)}
+.shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.reward{text-align:center;padding:16px 12px;position:relative}
+.reward .em{font-size:2rem}
+.reward .nm{font-weight:650;margin:6px 0 4px;word-break:break-word}
+.reward .cost{color:var(--gold);font-weight:700;font-size:.9rem;margin-bottom:10px}
+.reward .ed{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:9px;color:var(--muted)}
+
+/* =====================================================================
+   9. Pop-up sheets, toasts and celebrations
+   ===================================================================== */
+.backdrop{position:fixed;inset:0;background:rgba(5,2,15,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:40;display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
+.sheet{width:100%;max-width:520px;max-height:88vh;overflow:auto;background:#1e0f40;border:1px solid var(--line);border-radius:24px 24px 0 0;padding:20px 18px calc(20px + var(--safe-b));animation:up .28s cubic-bezier(.2,.9,.3,1)}
+@media (min-width:640px){.backdrop{align-items:center}.sheet{border-radius:24px}}
+.sheet h3{font-size:1.2rem;margin-bottom:4px}
+.sheet .acts{display:flex;gap:10px;margin-top:20px}
+.sheet .acts .btn{flex:1}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.swatches button{width:32px;height:32px;border-radius:50%;border:3px solid transparent}
+.swatches button.on{border-color:#fff}
+@keyframes fade{from{opacity:0}}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.toasts{position:fixed;top:calc(64px + var(--safe-t));left:50%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:max-content;max-width:92vw}
+.toast{background:rgba(30,15,64,.95);border:1px solid var(--line);padding:10px 16px;border-radius:14px;font-weight:600;font-size:.9rem;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:up .3s;text-align:center}
+.toast.bad{color:var(--danger)}
+.celebrate{position:fixed;inset:0;z-index:70;display:grid;place-items:center;pointer-events:none;background:radial-gradient(circle,rgba(166,107,255,.35),transparent 60%);animation:fade .3s}
+.celebrate div{text-align:center;animation:pop .7s cubic-bezier(.2,1.6,.4,1)}
+.celebrate .big{font-size:clamp(2.4rem,10vw,4rem);font-weight:850;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 24px rgba(228,107,255,.6))}
+.celebrate .sub{font-size:1.1rem;font-weight:650;margin-top:4px}
+@keyframes pop{from{transform:scale(.3);opacity:0}}
+
+/* =====================================================================
+   10. Header buttons and menu drawer
+   ===================================================================== */
+.icon-btn svg{width:20px;height:20px}
+.icon-btn.on{background:var(--grad);color:#fff}
+@media (max-width:999px){nav.tabs button.x{display:none}}
+@media (max-width:420px){.brand .bt{display:none}}
+@media (min-width:1000px){#menuBtn{display:none}}
+.drawer-bd{position:fixed;inset:0;z-index:45;background:rgba(5,2,15,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:fade .2s}
+.drawer{position:fixed;top:0;bottom:0;left:0;z-index:46;width:min(280px,82vw);background:#1e0f40;border-right:1px solid var(--line);padding:calc(18px + var(--safe-t)) 14px 20px;display:flex;flex-direction:column;gap:4px;animation:slidein .26s cubic-bezier(.2,.9,.3,1);box-shadow:20px 0 50px rgba(0,0,0,.4)}
+.drawer button{display:flex;align-items:center;gap:14px;padding:13px 14px;border-radius:14px;font-weight:600;color:var(--muted);text-align:left}
+.drawer button svg{width:22px;height:22px}
+.drawer button.on{background:var(--card2);color:#fff}
+@keyframes slidein{from{transform:translateX(-100%)}}
+
+/* =====================================================================
+   11. Don't-break-the-chain strips and grids
+   ===================================================================== */
+.chain{display:flex;gap:3px;margin-top:9px}
+.lk{flex:1;min-width:0;height:9px;border-radius:6px;border:1.5px solid rgba(255,255,255,.14)}
+.lk.done{background:var(--grad);border-color:transparent;box-shadow:0 0 6px rgba(198,107,255,.45)}
+.lk.jl{margin-left:-3px;border-top-left-radius:0;border-bottom-left-radius:0}
+.lk.jr{border-top-right-radius:0;border-bottom-right-radius:0}
+.lk.miss{border:1.5px dashed rgba(255,107,139,.75);background:rgba(255,107,139,.08)}
+.lk.pre{opacity:.3}
+.lk.today{border-color:var(--accent);animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 3px rgba(166,107,255,.28);border-color:#e9d8ff}}
+.broke{color:#ff8fa8}
+.cgrid{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:8px}
+.cgrid .lk{height:auto;aspect-ratio:1;border-radius:5px}
+
+/* =====================================================================
+   12. Stats page
+   ===================================================================== */
+.pgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media (min-width:720px){.pgrid{grid-template-columns:repeat(4,1fr)}}
+.pcard{padding:14px}
+.pcard .pt{font-size:.78rem;color:var(--muted);display:block}
+.pcard>b{display:block;font-size:2rem;font-weight:750;margin:2px 0 0;line-height:1.15}
+.pl{font-size:.75rem;color:var(--muted)}
+.ps{font-size:.72rem;color:var(--faint);margin-top:6px;line-height:1.35}
+.dl{font-weight:700;margin-left:4px;white-space:nowrap}.dl.up{color:var(--ok)}.dl.dn{color:var(--danger)}
+.chart{padding:14px 10px 8px}
+.chart svg{width:100%;height:auto;display:block}
+.srow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.srow:last-child{border:0}
+.sk-emoji.sm{width:36px;height:36px;border-radius:11px;font-size:1.1rem}
+.srow .v{text-align:right;font-size:.85rem;white-space:nowrap}
+.hb{display:grid;grid-template-columns:minmax(80px,140px) 1fr auto;gap:10px;align-items:center;margin:8px 0;font-size:.85rem}
+.hb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* =====================================================================
+   13. Radar chart and floating radar
+   ===================================================================== */
+.radar-card{display:flex;flex-direction:column;align-items:center;padding:26px 14px}
+.radar{width:100%;max-width:440px;overflow:visible;display:block}
+.rpoly{animation:grow .8s cubic-bezier(.2,.9,.3,1);transform-origin:center;transform-box:view-box}
+@keyframes grow{from{transform:scale(.15);opacity:0}}
+.rfloat{position:fixed;z-index:30;width:236px;background:rgba(30,15,64,.88);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:20px;box-shadow:0 16px 40px rgba(0,0,0,.45);padding:8px 10px 10px;animation:fade .2s}
+.rfloat.min{width:auto;padding:0;border:0;background:none;box-shadow:none;border-radius:50%}
+.rf-head{display:flex;align-items:center;gap:4px;touch-action:none;cursor:grab;font-size:.76rem;font-weight:700;color:var(--muted);padding:2px 0 4px;user-select:none;-webkit-user-select:none}
+.rf-head span{margin-right:auto}
+.rf-head button{min-width:28px;height:26px;padding:0 7px;border-radius:8px;background:var(--card2);font-size:.75rem;font-weight:700}
+.rf-bubble{width:56px;height:56px;border-radius:50%;background:var(--grad);display:grid;place-items:center;color:#fff;box-shadow:0 8px 24px rgba(166,107,255,.55);touch-action:none;cursor:grab}
+.rf-bubble svg{width:26px;height:26px}
+
+/* =====================================================================
+   14. Decide: dice and coin
+   ===================================================================== */
+.dice-card{text-align:center;padding:18px 16px}
+.table{position:relative;height:250px;display:grid;place-items:center;margin:6px 0 12px}
+.die{width:170px;height:170px;will-change:transform;filter:drop-shadow(0 14px 22px rgba(0,0,0,.4)) drop-shadow(0 0 18px rgba(198,107,255,.45))}
+.die svg{width:100%;height:100%;display:block}
+.land{animation:land .55s cubic-bezier(.2,1.6,.4,1)}
+@keyframes land{0%{transform:scale(1.18,.82)}60%{transform:scale(.95,1.05)}100%{transform:none}}
+.coin-table{perspective:900px;height:290px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding-bottom:34px}
+.coin-toss{width:170px;height:170px;transform-style:preserve-3d;position:relative;z-index:1}
+.coin{position:relative;width:100%;height:100%;transform-style:preserve-3d}
+.cf{position:absolute;inset:0;border-radius:50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:22px;text-align:center;border:5px solid rgba(255,255,255,.45);box-shadow:inset 0 0 0 7px rgba(0,0,0,.1),0 10px 30px rgba(0,0,0,.35)}
+.cf.a{background:radial-gradient(circle at 30% 25%,#fff4c2,#ffcf5a 45%,#d8962a);color:#5a3a00}
+.cf.b{background:radial-gradient(circle at 30% 25%,#f0d4ff,#a66bff 45%,#5d2aa6);color:#fff;transform:rotateY(180deg)}
+.cf b{font-size:3rem;line-height:1;font-weight:850}
+.cf span{font-size:.72rem;font-weight:700;margin-top:4px;max-width:112px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.coin-shadow{position:absolute;bottom:18px;width:130px;height:16px;border-radius:50%;background:rgba(0,0,0,.5);filter:blur(6px);opacity:.5}
+.coin-pick{display:grid;grid-template-columns:1fr 1fr;gap:10px;text-align:left}
+.faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px;margin-top:12px;padding:12px}
+.face{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:rgba(0,0,0,.18);font-size:.88rem;min-width:0;word-break:break-word;text-align:left}
+.face span{flex:none;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--card2);font-weight:800;font-size:.8rem}
+.face.on{background:var(--grad)}
+.res{margin-top:16px;padding:14px;border-radius:16px;background:linear-gradient(135deg,rgba(139,77,255,.35),rgba(228,107,255,.25));animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+.res b{display:block;font-size:1.2rem;margin:4px 0 12px;word-break:break-word}
+.res .row-g{justify-content:center;flex-wrap:wrap}
+
+/* =====================================================================
+   15. Focus / break length steppers
+   ===================================================================== */
+.durs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:2px 0 0}
+.stp{background:rgba(0,0,0,.2);border-radius:14px;padding:8px 4px}
+.stp>span{display:block;white-space:nowrap;font-size:.64rem;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px}
+.stp>div{display:flex;align-items:center;justify-content:center;gap:2px}
+.stp button{width:26px;height:28px;border-radius:9px;background:var(--card2);font-weight:700;font-size:1.05rem;flex:none}
+.stp b{min-width:0;flex:1;font-size:.95rem;cursor:pointer;font-variant-numeric:tabular-nums}
+
+/* =====================================================================
+   16. Skill tree
+   ===================================================================== */
+.tree-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 6px 8px;min-height:32px}
+.tree-tools .btn{white-space:nowrap;flex:none}
+.tboard{position:relative;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+.tboard.dragging{cursor:grabbing}
+.tcanvas{position:relative;min-height:220px}
+.tlinks{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.tlink{fill:none;stroke-width:2.5;stroke-linecap:round}
+.tlink.lit{stroke:#b77bff;filter:drop-shadow(0 0 4px rgba(183,123,255,.55))}
+.tlink.dim{stroke:rgba(255,255,255,.22);stroke-dasharray:5 6}
+.tnode{position:absolute;z-index:1;width:96px;display:flex;flex-direction:column;align-items:center;touch-action:pan-x pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.tn-body{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;padding:0;text-align:center;color:var(--text);cursor:grab;transition:transform .15s}
+.tn-body:active{transform:scale(.95)}
+.tnode.lifted{z-index:5}
+.tnode.lifted .tn-body{transform:scale(1.08);filter:drop-shadow(0 14px 18px rgba(0,0,0,.5))}
+.tring{position:relative;width:64px;height:64px}
+.tring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.te{position:absolute;inset:8px;border-radius:50%;display:grid;place-items:center;font-size:1.45rem;background:rgba(0,0,0,.35)}
+.tnode b{font-size:.76rem;line-height:1.2;word-break:break-word;font-weight:650}
+.tnode small{font-size:.66rem;color:var(--muted)}
+.tnode.locked .tn-body{opacity:.45}
+.tnode.done .te{background:var(--grad);box-shadow:0 0 18px rgba(228,107,255,.65)}
+.tbadge{position:absolute;right:-3px;bottom:-3px;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:.66rem;font-style:normal;background:#2a1258;border:1.5px solid var(--line)}
+.tbadge.ok{background:var(--ok);color:#073;font-weight:900;border-color:transparent}
+.tn-add,.tn-del{position:relative;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:1rem;line-height:1;flex:none;padding:0}
+.tn-add::before,.tn-del::before{content:'';position:absolute;inset:-6px}
+.tn-add{margin-top:5px;background:#2a1258;border:1.5px solid rgba(183,123,255,.65);color:#e9d8ff}
+.tn-add:hover{background:var(--grad);border-color:transparent;color:#fff}
+.tn-del{position:absolute;top:-6px;left:68px;z-index:2;background:#2a1258;border:1.5px solid rgba(255,107,139,.6);color:#ff8fa8}
+.tn-del:hover{background:#4a1a3a}
+.tgoal{width:130px}
+.tgoal .tring{width:84px;height:84px}
+.tgoal .te{font-size:2rem;inset:9px}
+.tgoal b{font-size:.92rem}
+/* =====================================================================
+   17. Sign-in screen and sync status
+   ===================================================================== */
+.gate{min-height:calc(100vh - 140px);display:grid;place-items:center;padding:20px 0}
+.gate-card{width:100%;max-width:400px;padding:28px 22px;text-align:center}
+.gate-card form{text-align:left;margin-top:8px}
+.gate-card .brand{justify-content:center;font-size:1.6rem;margin:0 0 8px}
+.gate-card .brand i{width:40px;height:40px;border-radius:12px;font-size:1.2rem}
+.gate-err{color:#ff8fa8;font-size:.85rem;min-height:1.2em;margin-top:10px}
+.link{color:var(--muted);font-size:.85rem;text-decoration:underline;margin-top:14px}
+.icon-btn[data-sync]{position:relative}
+.icon-btn[data-sync]::after{content:'';position:absolute;top:5px;right:5px;width:8px;height:8px;border-radius:50%;box-shadow:0 0 0 2px #1c0e3a}
+.icon-btn[data-sync=synced]::after{background:var(--ok)}
+.icon-btn[data-sync=pending]::after{background:var(--gold)}
+.icon-btn[data-sync=offline]::after{background:#8a7bb0}
+.icon-btn[data-sync=error]::after{background:var(--danger)}
+.acct{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.2);border-radius:14px;padding:12px}
+.acct>div{flex:1;min-width:0}
+.acct b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* =====================================================================
+   18. Icon field (in forms) and the emoji icon picker
+   ===================================================================== */
+.icon-field{display:flex;align-items:center;gap:12px;width:100%;padding:8px 12px 8px 8px;border-radius:14px;border:1px solid var(--line);background:rgba(0,0,0,.25);text-align:left}
+.icon-field:hover{border-color:rgba(255,255,255,.22)}
+.if-val{width:48px;height:48px;flex:none;border-radius:13px;display:grid;place-items:center;font-size:1.7rem;background:var(--ic,rgba(255,255,255,.08))}
+.if-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.if-txt b{font-size:.92rem;font-weight:650}
+.if-txt small{font-size:.76rem;color:var(--muted)}
+.if-chev{font-size:1.4rem;color:var(--muted);line-height:1}
+.if-reset{display:block;margin-top:8px}
+.sheet.picker{height:min(82vh,680px);display:flex;flex-direction:column;overflow:hidden;padding-bottom:calc(10px + var(--safe-b))}
+.ep-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+.sheet .ep-head h3{margin:0}
+.ep-search{width:100%;padding:12px 14px;border-radius:13px;border:1px solid var(--line);background:rgba(0,0,0,.25);outline:none;-webkit-appearance:none;appearance:none;flex:none}
+.ep-search:focus{border-color:var(--accent)}
+.ep-tabs{display:flex;gap:4px;overflow-x:auto;margin:10px 0 6px;padding-bottom:2px;scrollbar-width:none;flex:none}
+.ep-tabs::-webkit-scrollbar{display:none}
+.ep-tab{flex:none;width:42px;height:40px;border-radius:12px;font-size:1.25rem;display:grid;place-items:center;opacity:.55}
+.ep-tab.on{background:var(--card2);opacity:1}
+.ep-grid{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));align-content:start;gap:2px;margin:0 -4px;padding:0 4px}
+.ep-label{grid-column:1/-1;font-size:.72rem;font-weight:650;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;padding:6px 2px}
+.ep-e{height:44px;border-radius:11px;font-size:1.65rem;line-height:1;display:grid;place-items:center}
+.ep-e:hover{background:var(--card2)}
+.ep-e.on{background:var(--grad);box-shadow:0 0 12px rgba(198,107,255,.5)}
+.ep-msg{grid-column:1/-1;text-align:center;color:var(--muted);padding:32px 12px;font-size:.9rem}
+.ep-e,.ep-tab,.if-val{font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+
+/* =====================================================================
+   19. Utilities: small single-purpose classes used in the HTML templates.
+   They are !important so they behave like the inline styles they replaced.
+   ===================================================================== */
+/* one-off layout pieces */
+#tm-ring{transition:stroke-dashoffset .25s linear;filter:drop-shadow(0 0 8px rgba(198,107,255,.6))}
+#die-num{paint-order:stroke}
+.svg-defs{position:absolute!important}
+.drawer-brand{margin:0 0 14px 6px!important}
+.diff-legend{margin:10px 2px 4px!important}
+.cd-chips{justify-content:center!important;margin-bottom:12px!important}
+.pomo-chips{justify-content:center!important;margin:10px 0 14px!important}
+.tasks-card{margin-top:10px!important;padding:8px!important}
+.tree-card{margin-top:12px!important;padding:12px 8px!important}
+.card-list{padding:6px 16px!important}
+.cal-empty{padding:12px 0 2px!important;font-size:.9rem!important}
+.rf-hint{font-size:.76rem!important;padding:6px 2px 8px!important}
+.rank-ok{--rc:#6fe3b4}
+.legend i.lg-full{background:var(--grad)!important}
+.legend i.lg-done{background:var(--accent)!important}
+.legend i.lg-miss{border:1.5px solid var(--danger)!important}
+/* flex / grid / sizing */
+.grow{flex:1!important}
+.minw-0{min-width:0!important}
+.minw-170{min-width:170px!important}
+.w-full{width:100%!important}
+.wrap-row{flex-wrap:wrap!important}
+.basis-full{flex-basis:100%!important}
+.col{flex-direction:column!important}
+.span-all{grid-column:1/-1!important}
+.pointer{cursor:pointer!important}
+/* text */
+.t-left{text-align:left!important}
+.t-center{text-align:center!important}
+.break-word{word-break:break-word!important}
+.lh-145{line-height:1.45!important}
+.c-gold{color:var(--gold)!important}
+.c-accent2{color:var(--accent2)!important}
+.c-white{color:#fff!important}
+.fs-74{font-size:.74rem!important}
+.fs-75{font-size:.75rem!important}
+.fs-76{font-size:.76rem!important}
+.fs-78{font-size:.78rem!important}
+.fs-80{font-size:.8rem!important}
+.fs-82{font-size:.82rem!important}
+.fs-85{font-size:.85rem!important}
+.fs-88{font-size:.88rem!important}
+.fs-90{font-size:.9rem!important}
+.fs-130{font-size:1.3rem!important}
+.fs-240{font-size:2.4rem!important}
+/* spacing (m-0 first so mt-/mb- can override one side) */
+.m-0{margin:0!important}
+.p-10{padding:10px!important}
+.py-8{padding-top:8px!important;padding-bottom:8px!important}
+.mt-0{margin-top:0!important}
+.mt-2{margin-top:2px!important}
+.mt-4{margin-top:4px!important}
+.mt-6{margin-top:6px!important}
+.mt-8{margin-top:8px!important}
+.mt-10{margin-top:10px!important}
+.mt-12{margin-top:12px!important}
+.mt-14{margin-top:14px!important}
+.mt-16{margin-top:16px!important}
+.mb-6{margin-bottom:6px!important}
+.mb-10{margin-bottom:10px!important}
+.mb-12{margin-bottom:12px!important}
+
+/* =====================================================================
+   20. Reduced motion
+   ===================================================================== */
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
