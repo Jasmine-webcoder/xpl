@@ -7,14 +7,14 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Questly">
+<meta name="apple-mobile-web-app-title" content="XP Life">
 <meta name="description" content="Gamified habit tracker: earn XP and gold, level up, rank up your skills.">
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <script type="module" src="cloud.js"></script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
-<title>Questly</title>
+<title>XP Life</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -50,11 +50,11 @@ function flagFont(){if(document.getElementById('flagfont'))return;const s=docume
 try{if(emojiOK('\u{1F60A}')&&!emojiOK('\u{1F1E8}\u{1F1ED}'))flagFont()}catch(e){}
 
 /* ---------- game rules ---------- */
-// Skill ranks. Every skill starts at Mud 1; RANK_T[i] = total hours on the skill when it reaches rank i.
+// Skill ranks. Every skill starts at Rookie 1; RANK_T[i] = total hours on the skill when it reaches rank i.
 // Each rank takes a little longer than the one before, and Legend is reached at 10,000 hours.
 // Every "3" rank is a gate: moving up to the next tier also needs that tier's Ascension quest (a big goal you write).
-const TIERS=[['Mud','#b9946f'],['Wood','#d6a96f'],['Stone','#a9b3be'],['Copper','#f08b5e'],['Bronze','#dba05a'],['Silver','#d5dcea'],
-  ['Gold','#ffcf5a'],['Platinum','#7fe8d6'],['Diamond','#80c8ff'],['Champion','#ff7aa8'],['Grand Champion','#e46bff'],['Legend','#fff1b8']];
+const TIERS=[['Rookie','#b9946f'],['Amateur','#d6a96f'],['Skilled','#a9b3be'],['Veteran','#f08b5e'],['Elite','#dba05a'],['Specialist','#d5dcea'],
+  ['Pro','#ffcf5a'],['Expert','#7fe8d6'],['Master','#80c8ff'],['Senior','#ff7aa8'],['Prodigy','#e46bff'],['Legend','#fff1b8']];
 const RANK_T=[0,8,18,29,41,55,71,89,109,131,157,186,219,256,298,346,400,461,531,613,710,827,975,1169,1419,1740,2148,2658,3306,4117,5137,6438,8055,10000];
 const RANKS=RANK_T.map((h,i)=>{const t=Math.min(11,Math.floor(i/3)),legend=i===33;
   return{i,tier:t,tierName:TIERS[t][0],name:legend?'Legend':`${TIERS[t][0]} ${i%3+1}`,h,c:TIERS[t][1],mult:Math.round((1+i*.06)*100)/100,gate:!legend&&i%3===2}});
@@ -110,8 +110,7 @@ function award(xp,gold,silent){
   const before=levelInfo(S.xp).level;
   S.xp=Math.max(0,S.xp+xp);S.gold=Math.max(0,S.gold+gold);
   const li=levelInfo(S.xp);
-  if(li.level>before){jar.levelUp(li.pct);celebrate('LEVEL UP',`You reached level ${li.level}`)}
-  else jar.set(li.pct,xp>0);
+  if(li.level>before)celebrate('LEVEL UP',`You reached level ${li.level}`);
   if(!silent&&(xp||gold))toast(`${xp>=0?'+':''}${xp} XP  ·  ${gold>=0?'+':''}${gold} 🪙`);
   save();
 }
@@ -161,59 +160,6 @@ function beep(notes=[880,660,880]){if(!S.settings.sound)return;try{actx=actx||ne
     const t=t0+i*.14;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.18,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.start(t);o.stop(t+.4)})}catch(e){}}
 function notify(title,body){try{if('Notification' in window&&Notification.permission==='granted'&&document.hidden)new Notification(title,{body,icon:'icon-192.png'})}catch(e){}}
 
-/* ---------- liquid jar ---------- */
-const jar={cv:null,ctx:null,w:0,h:0,dpr:1,fill:0,vel:0,target:0,amp:5,t:0,bubbles:[],sparks:[],pending:null,
-  attach(cv){this.cv=cv;this.ctx=cv.getContext('2d');this.resize();if(!this.ro){this.ro=new ResizeObserver(()=>this.resize())}this.ro.disconnect();this.ro.observe(cv)},
-  resize(){if(!this.cv)return;const r=this.cv.getBoundingClientRect();this.dpr=Math.min(window.devicePixelRatio||1,3);this.w=r.width;this.h=r.height;this.cv.width=Math.round(r.width*this.dpr);this.cv.height=Math.round(r.height*this.dpr)},
-  set(p,gain){this.target=Math.max(0,Math.min(1,p));if(gain)this.bump()},
-  bump(){this.amp=Math.min(this.amp+9,20);for(let i=0;i<14;i++)this.spawnBubble(true)},
-  levelUp(p){this.target=1;this.pending=p;this.bump()},
-  spawnBubble(burst){this.bubbles.push({x:.2+Math.random()*.6,y:1.02,r:1.5+Math.random()*(burst?4:3),s:.0018+Math.random()*.004,wob:Math.random()*6})},
-  path(c,W,H){const nw=W*.40,nx=(W-nw)/2,ny=H*.08,sh=H*.22,bx=W*.08,bw=W*.84,by=H*.97,rr=W*.2;
-    c.beginPath();c.moveTo(nx,ny);c.lineTo(nx,sh-H*.04);c.bezierCurveTo(nx,sh+H*.02,bx,sh+H*.0,bx,sh+H*.12);
-    c.lineTo(bx,by-rr);c.quadraticCurveTo(bx,by,bx+rr,by);c.lineTo(bx+bw-rr,by);c.quadraticCurveTo(bx+bw,by,bx+bw,by-rr);
-    c.lineTo(bx+bw,sh+H*.12);c.bezierCurveTo(bx+bw,sh,nx+nw,sh+H*.02,nx+nw,sh-H*.04);c.lineTo(nx+nw,ny);c.closePath();
-    return{top:sh+H*.02,bottom:by,nx,nw,ny}},
-  frame(){
-    if(!this.cv||!this.cv.isConnected||!this.w)return;
-    const c=this.ctx,W=this.w,H=this.h;c.setTransform(this.dpr,0,0,this.dpr,0,0);c.clearRect(0,0,W,H);
-    // spring physics for a fluid, slightly sloshy fill
-    this.vel+=(this.target-this.fill)*.018;this.vel*=.86;this.fill+=this.vel;
-    if(this.pending!==null&&this.fill>.985){this.fill=0;this.vel=0;this.target=this.pending;this.pending=null;for(let i=0;i<25;i++)this.spawnBubble(true)}
-    this.amp+=(3.2+Math.abs(this.vel)*400-this.amp)*.03;this.t+=.016;
-    const g=this.path(c,W,H);
-    // glass back
-    c.save();c.fillStyle='rgba(255,255,255,.04)';c.fill();c.clip();
-    const level=g.bottom-(g.bottom-g.top)*Math.max(0,Math.min(1,this.fill));
-    const visFill=this.fill>.002;
-    if(visFill){
-      const wave=(ph,a,k)=>{c.beginPath();c.moveTo(0,H);for(let x=0;x<=W;x+=4){const y=level+Math.sin(x*k+this.t*2.2+ph)*a+Math.sin(x*k*1.9-this.t*1.6+ph)*a*.45;c.lineTo(x,y)}c.lineTo(W,H);c.closePath()};
-      wave(1.8,this.amp*1.1,.035);c.fillStyle='rgba(120,60,230,.55)';c.fill();
-      wave(0,this.amp,.028);
-      const lg=c.createLinearGradient(0,level-10,0,g.bottom);lg.addColorStop(0,'#f08cff');lg.addColorStop(.35,'#b15cff');lg.addColorStop(1,'#4b1fb0');
-      c.fillStyle=lg;c.shadowColor='rgba(228,107,255,.8)';c.shadowBlur=18;c.fill();c.shadowBlur=0;
-      // inner glow
-      const rg=c.createRadialGradient(W/2,g.bottom-(g.bottom-level)*.4,4,W/2,g.bottom-(g.bottom-level)*.4,W*.6);rg.addColorStop(0,'rgba(255,200,255,.28)');rg.addColorStop(1,'rgba(255,200,255,0)');c.fillStyle=rg;c.fillRect(0,level-20,W,H);
-      // bubbles
-      if(Math.random()<.08)this.spawnBubble();
-      this.bubbles=this.bubbles.filter(b=>{b.y-=b.s;const px=b.x*W+Math.sin(this.t*3+b.wob)*3,py=g.top+(g.bottom-g.top)*b.y;
-        if(py<level+3){if(Math.random()<.5)this.sparks.push({x:px,y:level,vy:-(.4+Math.random()*.8),life:1});return false}
-        c.beginPath();c.arc(px,py,b.r,0,7);c.strokeStyle='rgba(255,235,255,.55)';c.lineWidth=1;c.stroke();c.fillStyle='rgba(255,255,255,.12)';c.fill();return true});
-    }else this.bubbles.length=0;
-    c.restore();
-    // sparkles above surface
-    this.sparks=this.sparks.filter(s=>{s.y+=s.vy;s.life-=.02;if(s.life<=0)return false;c.beginPath();c.arc(s.x,s.y,1.6*s.life+.4,0,7);c.fillStyle=`rgba(255,210,255,${s.life})`;c.fill();return true});
-    // glass outline & highlights
-    this.path(c,W,H);c.strokeStyle='rgba(255,255,255,.32)';c.lineWidth=2.5;c.stroke();
-    c.beginPath();c.moveTo(W*.16,H*.42);c.quadraticCurveTo(W*.13,H*.66,W*.17,H*.86);c.strokeStyle='rgba(255,255,255,.28)';c.lineWidth=5;c.lineCap='round';c.stroke();
-    c.beginPath();c.moveTo(W*.2,H*.37);c.lineTo(W*.21,H*.39);c.stroke();
-    // cork
-    const cw=g.nw*1.12,cx=(W-cw)/2,cy=g.ny-H*.06,ch=H*.075;
-    const cg=c.createLinearGradient(0,cy,0,cy+ch);cg.addColorStop(0,'#c59cff');cg.addColorStop(1,'#7a46d6');
-    c.beginPath();if(c.roundRect)c.roundRect(cx,cy,cw,ch,6);else c.rect(cx,cy,cw,ch);c.fillStyle=cg;c.fill();
-    c.fillStyle='rgba(255,255,255,.25)';c.fillRect(cx+6,cy+3,cw-12,2);
-  }};
-(function loop(){jar.frame();requestAnimationFrame(loop)})();
 
 /* ---------- timer ---------- */
 function T(){if(!S.timer)S.timer={mode:'pomo',skillId:S.skills[0]?.id||'',running:false,startedAt:0,acc:0,duration:S.settings.work*60000,phase:'work',cycles:0,cdMin:25};return S.timer}
@@ -252,7 +198,6 @@ function updateTimerUI(){const t=S.timer;const pill=$('#tpill');
 const IC={
   home:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
   tasks:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M13 18h7"/><path d="M3 5l1.5 1.5L7 4M3 11l1.5 1.5L7 10M7 17.5h2"/></svg>',
-  timer:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/></svg>',
   cal:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
   shop:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>',
   gear:'<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>'};
@@ -263,8 +208,8 @@ Object.assign(IC,{
   tree:sv('<circle cx="12" cy="4.5" r="2.5"/><circle cx="5" cy="19.5" r="2.5"/><circle cx="12" cy="19.5" r="2.5"/><circle cx="19" cy="19.5" r="2.5"/><path d="M12 7v10M12 12H5v5M12 12h7v5"/>'),
   decide:sv('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><circle cx="8.5" cy="8.5" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/><circle cx="15.5" cy="15.5" r="1.1" fill="currentColor"/>'),
   menu:sv('<path d="M4 6h16M4 12h16M4 18h16"/>')});
-const PAGES={home:'Home',tasks:'Quests',timer:'Focus',cal:'Calendar',tree:'Skill tree',stats:'Stats',radar:'Radar',decide:'Decide',shop:'Shop'};
-const BAR=['home','tasks','timer'],MENU=['tree','stats','radar','decide','shop','cal'];
+const PAGES={home:'Home',tasks:'Quests',cal:'Calendar',tree:'Skill tree',stats:'Stats',radar:'Radar',decide:'Decide',shop:'Shop'};
+const BAR=['home','tasks'],MENU=['tree','stats','radar','decide','shop','cal'];
 
 /* ---------- render ---------- */
 function render(){
@@ -273,22 +218,22 @@ function render(){
   const cf=cmpFocusSnap();
   const li=levelInfo(S.xp);
   $('#hdr').innerHTML=`<button class="icon-btn" id="menuBtn" data-act="menu" aria-label="Menu">${IC.menu}</button>
-    <div class="brand"><i>✦</i><span class="bt">Questly</span></div>
-    <span class="pill timer hidden" id="tpill" data-act="tab" data-v="timer"></span>
+    <div class="brand"><i>✦</i><span class="bt">XP Life</span></div>
+    <span class="pill timer hidden" id="tpill" data-act="tab" data-v="home"></span>
     <span class="pill">Lv ${li.level}</span><span class="pill gold">🪙 ${S.gold}</span>
     <button class="icon-btn ${UI.view==='cal'?'on':''}" data-act="tab" data-v="cal" aria-label="Calendar">${IC.cal}</button>
     <button class="icon-btn" data-act="settings" aria-label="Settings" ${SY.uid?`data-sync="${syncState}"`:''}>${IC.gear}</button>`;
   $('#tabs').innerHTML=Object.entries(PAGES).map(([k,l])=>`<button class="${UI.view===k?'on':''} ${BAR.includes(k)?'':'x'}" data-act="tab" data-v="${k}">${IC[k]}<span>${l}</span></button>`).join('');
   const v=$('#view'),tb=$('#tboard');if(tb&&UI.treeId)(UI.treeScroll||(UI.treeScroll={}))[UI.treeId]=tb.scrollLeft;
-  v.innerHTML=(({home:vHome,tasks:vTasks,timer:vTimer,cal:vCal,shop:vShop,stats:vStats,radar:vRadar,decide:vDecide,tree:vTree})[UI.view]||vHome)();
-  if(UI.view==='home'){jar.attach($('#jar'));jar.set(li.pct)}
+  if(UI.view==='timer')UI.view='home';
+  v.innerHTML=(({home:vHome,tasks:vTasks,cal:vCal,shop:vShop,stats:vStats,radar:vRadar,decide:vDecide,tree:vTree})[UI.view]||vHome)();
   if(UI.view==='tree')mountTree();
   updateTimerUI();
   renderFloat();
   cmpMount(cf);fabUpdate();
 }
 function openMenu(){const w=document.createElement('div');w.className='drawer-wrap';
-  w.innerHTML=`<div class="drawer-bd"></div><nav class="drawer"><div class="brand drawer-brand"><i>✦</i>Questly</div>${MENU.map(k=>`<button class="${UI.view===k?'on':''}" data-act="tab" data-v="${k}">${IC[k]}<span>${PAGES[k]}</span></button>`).join('')}</nav>`;
+  w.innerHTML=`<div class="drawer-bd"></div><nav class="drawer"><div class="brand drawer-brand"><i>✦</i>XP Life</div>${MENU.map(k=>`<button class="${UI.view===k?'on':''}" data-act="tab" data-v="${k}">${IC[k]}<span>${PAGES[k]}</span></button>`).join('')}</nav>`;
   document.body.appendChild(w);w.querySelector('.drawer-bd').onclick=()=>w.remove()}
 
 function vHome(){
@@ -298,24 +243,24 @@ function vHome(){
     const checked=(S.log[today]||[]).some(e=>e.type==='habit'&&e.skillId===s.id),part=!checked&&doneOn(s.id,today);
     return `<div class="card skill${r.gated?' ascend':''}${glow(s.id)}" data-act="skill" data-id="${s.id}">
       <div class="sk-emoji" style="background:${s.color}2e">${esc(s.emoji)}</div>
-      <div class="sk-main"><div class="sk-top"><b>${esc(s.name)}</b><span class="rank" style="--rc:${r.c}">${r.gated?'⚑ ':''}${r.name}</span></div>
+      <div class="sk-main"><div class="sk-top"><b>${esc(s.name)}</b><button type="button" class="sk-ed" data-act="skill-edit" data-id="${s.id}" aria-label="Rename or edit ${esc(s.name)}" title="Edit">✎</button><span class="rank" style="--rc:${r.c}">${r.gated?'⚑ ':''}${r.name}</span></div>
         <div class="bar${r.gated?' full':''}"><i style="width:${(r.pct*100).toFixed(1)}%;background:linear-gradient(90deg,${r.c},${r.next?r.next.c:r.c})"></i></div>
         <div class="sk-meta">${rankMeta(s,r)}</div>${chainStrip(s)}</div>
       <button class="check ${checked?'on':part?'part':''}" data-act="habit" data-id="${s.id}" aria-label="Check in today">✓</button></div>`}).join('');
   return `<section class="home">
-    <div class="card jar-card">
-      <div class="jar-wrap"><canvas id="jar" aria-label="XP jar ${Math.round(li.pct*100)}% full"></canvas></div>
-      <div class="lvl-big">Level <b>${li.level}</b></div>
-      <div class="muted fs-88 mt-2">${li.into} / ${li.need} XP</div>
+    <div class="home-side">${timerCard()}
+    <div class="card lvl-card">
+      <div class="lvl-row"><div class="lvl-big">Level <b>${li.level}</b></div><span class="muted fs-82">${li.into} / ${li.need} XP</span></div>
+      <div class="bar mt-8"><i style="width:${(li.pct*100).toFixed(1)}%"></i></div>
       <div class="stats"><div><b>${fmtH(totalMin)}</b><span>total time</span></div><div><b>${doneT}/${S.skills.length}</b><span>habits today</span></div><div><b class="c-gold">${S.gold}</b><span>gold</span></div></div>
-    </div>
+    </div></div>
     <div>
       <div class="sec-h mt-4"><h2>Skills & habits</h2><button class="btn sm" data-act="skill-new">+ New</button></div>
       ${cards||(isSlot('h:add')?'':'<div class="card empty">Add a skill or habit to start earning XP.</div>')}
       ${slotOr('h:add',addRow('h:add'))}
       <div class="card mt-6"><div class="muted fs-82">Rank tiers: total hours on a skill · +6% XP per rank</div>
         <div class="tiers">${TIERS.map((t,i)=>`<div class="tier" style="--rc:${t[1]}"><b>${t[0]}</b><span>${fmtNum(RANK_T[Math.min(33,i*3)])}h</span></div>`).join('')}</div>
-        <div class="faint fs-75 mt-12">Each tier has ranks 1, 2 and 3. To move up from a 3 rank you also finish that tier's ⚑ Ascension quest, a big goal you write yourself. Legend takes 10,000 hours. Check in daily, or log time, to keep a habit alive. Missing a day costs ${S.settings.penalty} 🪙 per habit.</div></div>
+        <div class="faint fs-75 mt-12">Each tier has ranks 1, 2 and 3. To move up from a 3 rank you also finish that tier's ⚑ Ascension quest, a big goal you write yourself. Rookie 1 is where every skill starts; Legend takes 10,000 hours. Check in daily, or log time, to keep a habit alive. Missing a day costs ${S.settings.penalty} 🪙 per habit.</div></div>
     </div></section>`;
 }
 
@@ -333,15 +278,14 @@ function vTasks(){
     ${slotOr('q:add',addRow('q:add'))}</div>`;
 }
 
-function vTimer(){
+function timerCard(){
   const t=T();if(UI.timerMode!==t.mode&&!(t.running||t.acc>0))t.mode=UI.timerMode;UI.timerMode=t.mode;
   if(!t.running&&t.acc===0)t.duration=t.mode==='pomo'?S.settings[t.phase==='work'?'work':t.phase]*60000:t.mode==='countdown'?t.cdMin*60000:0;
   const R=120,len=2*Math.PI*R,active=t.running||t.acc>0;
   const phaseLbl=t.mode==='pomo'?({work:'Focus',short:'Short break',long:'Long break'}[t.phase]):t.mode==='stopwatch'?'Stopwatch':'Countdown';
   const sk=getSkill(t.skillId);
   const rate=sk?`Earning ${Math.round(XP_PER_MIN*rankInfo(sk).mult*10)/10} XP/min on ${esc(sk.name)} (${rankInfo(sk).name})`:'Pick a skill to earn XP & gold';
-  return `<div class="sec-h"><h2>Focus</h2></div>
-  <div class="card timer-card">
+  return `<div class="card timer-card">
     <div class="seg">${[['pomo','Pomodoro'],['stopwatch','Stopwatch'],['countdown','Countdown']].map(([k,l])=>`<button class="${t.mode===k?'on':''}" data-act="t-mode" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="ring"><svg viewBox="0 0 260 260"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b4dff"/><stop offset=".6" stop-color="#c15bff"/><stop offset="1" stop-color="#ff6bd6"/></linearGradient></defs>
       <circle cx="130" cy="130" r="${R}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="12"/>
@@ -389,7 +333,7 @@ function vCal(){
   </div>
   <div class="card entries mt-12"><b>${selD.toLocaleDateString(undefined,{weekday:'long',month:'short',day:'numeric'})}</b>
     ${missSel.map(s=>`<div class="e"><span>💔</span><span>Skipped ${esc(s.name)}</span></div>`).join('')}
-    ${ents.map(e=>`<div class="e"><span>${icon(e)}</span><span>${desc(e)}</span><span class="v">${e.xp?`<span class="c-accent2">${e.xp>0?'+':''}${e.xp} XP</span><br>`:''}${e.gold?`<span style="color:${e.gold<0?'var(--danger)':'var(--gold)'}">${e.gold>0?'+':''}${e.gold} 🪙</span>`:''}</span></div>`).join('')}
+    ${ents.map(e=>`<div class="e"><span>${icon(e)}</span><span>${desc(e)}</span>${LOG_EDIT.includes(e.type)?`<button type="button" class="log-ed" data-act="log-edit" data-v="${UI.calSel}" data-id="${e.id}" aria-label="Edit this entry" title="Edit">✎</button>`:''}<span class="v">${e.xp?`<span class="c-accent2">${e.xp>0?'+':''}${e.xp} XP</span><br>`:''}${e.gold?`<span style="color:${e.gold<0?'var(--danger)':'var(--gold)'}">${e.gold>0?'+':''}${e.gold} 🪙</span>`:''}</span></div>`).join('')}
     ${!ents.length&&!missSel.length?'<div class="faint cal-empty">Nothing logged this day.</div>':''}</div>`;
 }
 
@@ -678,7 +622,7 @@ function goalSheet(tr){const st=treeStats(tr),c=goalChain(tr),cc=chainCalc(c),ac
     if(v==='log'){const m=Number(fd.get('min'));if(!(m>=1)||!sk)return false;logTime(sk.id,Math.min(m,1440),'Skill tree')}
     else if(v==='edit')openComposer('goal',{item:tr});
     else if(v==='tree'){UI.view='tree';UI.treeId=tr.id;resetTreeView(tr.id);render();window.scrollTo(0,0)}
-    else if(v==='focus'&&sk){const t=T();if(!(t.running||t.acc>0))t.skillId=sk.id;else toast('A timer is already running');UI.view='timer';save();render();window.scrollTo(0,0)}},
+    else if(v==='focus'&&sk){const t=T();if(!(t.running||t.acc>0))t.skillId=sk.id;else toast('A timer is already running');UI.view='home';save();render();window.scrollTo(0,0)}},
   f=>{const box=f.querySelector('#gpick');if(box)box.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;pick=act.find(n=>n.id===b.dataset.n);UI.goalPick=pick.id;
     box.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b))})})}
 function ringSVG(pct,r=28){const C=2*Math.PI*r,v=2*r+8;return`<svg viewBox="0 0 ${v} ${v}"><circle cx="${v/2}" cy="${v/2}" r="${r}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="5"/><circle cx="${v/2}" cy="${v/2}" r="${r}" fill="none" stroke="url(#tgr)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C*(1-pct)).toFixed(1)}"/></svg>`}
@@ -799,7 +743,7 @@ function tnSheet(tr,n){const s=nodeState(n),sk=getSkill(n.skillId),par=tr.nodes.
     if(v==='log'){const m=Number(fd.get('min'));if(!(m>=1))return false;logTime(sk.id,Math.min(m,1440),'Skill tree');return}
     if(v==='edit'){openComposer('node',{tree:tr,item:n});return}
     if(v==='sub'){openComposer('node',{tree:tr,parentId:n.id});return}
-    if(v==='focus'){const t=T();if(!(t.running||t.acc>0))t.skillId=sk.id;else toast('A timer is already running');UI.view='timer';save();render();window.scrollTo(0,0);return}
+    if(v==='focus'){const t=T();if(!(t.running||t.acc>0))t.skillId=sk.id;else toast('A timer is already running');UI.view='home';save();render();window.scrollTo(0,0);return}
     if(v==='del')return deleteBranch(tr,n)?undefined:false})}
 
 /* ---------- cloud sync ---------- */
@@ -858,7 +802,7 @@ function onCloudReady(){cloudOK=true;window.Cloud.onAuth(user=>{
   else{if(unwatch){unwatch();unwatch=null}if(SY.uid){SY.uid=null;saveSY();render()}else renderGate()}})}
 function renderGate(){$('#hdr').innerHTML='';$('#tabs').innerHTML='';const fl=$('#rfloat');if(fl)fl.remove();if(CX)closeComposer(true,true);const fb=$('#fab');if(fb)fb.classList.add('hidden');
   if($('#gate'))return updateGate();
-  $('#view').innerHTML=`<section class="gate" id="gate"><div class="card gate-card"><div class="brand"><i>✦</i>Questly</div>
+  $('#view').innerHTML=`<section class="gate" id="gate"><div class="card gate-card"><div class="brand"><i>✦</i>XP Life</div>
     <p class="muted m-0 mb-6">Sign in to sync your progress on all your devices.</p>
     <form data-form="signin" autocomplete="on"><label class="f">Email</label><input type="email" name="email" autocomplete="username" required inputmode="email" value="${esc(SY.email||'')}">
       <label class="f">Password</label><input type="password" name="password" autocomplete="current-password" required>
@@ -1273,6 +1217,25 @@ if(window.visualViewport){visualViewport.addEventListener('resize',cmpReflow);vi
 document.addEventListener('keydown',e=>{if(e.key!=='q'&&e.key!=='Q'||e.ctrlKey||e.metaKey||e.altKey||e.repeat||!SY.uid||CX)return;const t=e.target;
   if(t instanceof Element&&t.closest('input,textarea,select,[contenteditable]'))return;if(document.querySelector('.backdrop,.pop,.drawer-wrap'))return;e.preventDefault();quickAdd()});
 
+/* ---------- fixing a log entry (Calendar → a day → ✎) ---------- */
+// Time can be changed or removed; check-ins and completed quests can be removed. XP, gold and hours follow.
+const LOG_EDIT=['time','habit','task','goalcheck'];
+function editLog(anchor,day,id){const list=S.log[day]||[],e=list.find(x=>x.id===id);if(!e)return;const sk=getSkill(e.skillId);
+  const what=e.type==='time'?`${esc(sk?sk.name:'Skill')} · ${e.minutes} min`:e.type==='habit'?`${esc(sk?sk.name:'Habit')} check-in`:esc(e.title);
+  popover(anchor,`<div class="pt"><b>${what}</b><br>${fmtDay(day)}</div>
+    ${e.type==='time'?`<label class="f">Minutes</label><input type="number" class="le-min" min="1" max="1440" value="${e.minutes}" inputmode="numeric" aria-label="Minutes">`:''}
+    <div class="pa"><button type="button" class="btn sm danger" data-p="del">Delete</button>${e.type==='time'?'<button type="button" class="btn sm" data-p="ok">Save</button>':''}</div>`,
+  (el,close)=>{const inp=el.querySelector('.le-min');
+    const saveMin=()=>{const m=Math.round(Number(inp.value)*10)/10;if(!(m>=1&&m<=1440)){inp.focus();return}if(m!==e.minutes){const xp=Math.round(e.xp*m/e.minutes),gold=Math.round(m/MIN_PER_GOLD),dx=xp-e.xp,dg=gold-e.gold;
+        if(sk)sk.minutes=Math.max(0,sk.minutes+m-e.minutes);e.minutes=m;e.xp=xp;e.gold=gold;award(dx,dg,true);checkTrees();save();render();toast(`Updated to ${m} min (${dx>=0?'+':''}${dx} XP)`)}close()};
+    if(inp){inp.addEventListener('keydown',x=>{if(x.key==='Enter'){x.preventDefault();saveMin()}});el.querySelector('[data-p=ok]').onclick=saveMin;setTimeout(()=>inp.select(),30)}
+    el.querySelector('[data-p=del]').onclick=()=>{close();deleteLog(day,e)}},{label:'Edit log entry'})}
+function deleteLog(day,e){const list=S.log[day]||[],at=list.indexOf(e);if(at<0)return;const sk=getSkill(e.skillId),f=e.type==='task'&&findNode(e.taskId),undone=f&&f.node.done&&f.node.doneDay===day;
+  list.splice(at,1);if(e.type==='time'&&sk)sk.minutes=Math.max(0,sk.minutes-e.minutes);if(undone){f.node.done=false;delete f.node.doneDay}
+  award(-(e.xp||0),-(e.gold||0),true);checkTrees();save();render();
+  toastAction(`Removed: ${e.type==='time'?`${e.minutes} min`:e.type==='habit'?'check-in':e.title}`,'Undo',()=>{const l=S.log[day]||(S.log[day]=[]);if(l.includes(e))return;l.splice(Math.min(at,l.length),0,e);
+    if(e.type==='time'&&sk&&getSkill(sk.id))sk.minutes+=e.minutes;if(undone){const g=findNode(e.taskId);if(g){g.node.done=true;g.node.doneDay=day}}award(e.xp||0,e.gold||0,true);checkTrees();save();render()})}
+
 /* ---------- ascension quests ---------- */
 function questReady(s,r){if(r.quest)toastAction(`⚑ ${s.name}: Ascension quest ready (${r.quest.from} → ${r.quest.to})`,'Open',()=>{const x=getSkill(s.id);if(x)skillSheet(x)},9000)}
 function editQuest(anchor,s,t,after){const q=ascOf(s)[t]||{};
@@ -1384,7 +1347,7 @@ function skillSheet(s){ascOf(s);
   (fd,sub)=>{const v=sub&&sub.value;
     if(v==='log'){const m=Number(fd.get('min'));if(!(m>=1))return false;logTime(s.id,Math.min(m,1440),'Manual log')}
     else if(v==='edit')openComposer('habit',{item:s});
-    else if(v==='focus'){const t=T();if(!(t.running||t.acc>0))t.skillId=s.id;else toast('A timer is already running');UI.view='timer';save();render()}},
+    else if(v==='focus'){const t=T();if(!(t.running||t.acc>0))t.skillId=s.id;else toast('A timer is already running');UI.view='home';save();render();window.scrollTo(0,0)}},
   (f,close)=>{const wrap=f.querySelector('.qwrap'),draw=()=>{wrap.innerHTML=questHTML(s,rankInfo(s));render()};
     const setTitle=t=>{const inp=wrap.querySelector('[name=qtitle]'),v=inp?inp.value.trim():'';if(!v){toast('Write your big goal first',true);if(inp)inp.focus();return}
       s.asc[t]={...(s.asc[t]||{}),title:v};save();draw()};
@@ -1413,7 +1376,7 @@ function settingsSheet(){
     <label class="f">Account</label><div class="acct"><div><b>${esc(SY.email||'Signed in')}</b><span class="faint fs-80" id="sync-line">${syncLabel()}</span></div>
       <button type="button" class="btn sm ghost" data-x="syncnow">Sync now</button><button type="button" class="btn sm ghost" data-x="signout">Sign out</button></div>
     ${hasBackup()?`<button type="button" class="btn sm ghost mt-8" data-x="restore">Restore data from before the last cloud download</button>`:''}
-    <div class="faint fs-80 mt-6">Focus and break lengths are set on the Focus tab.</div>
+    <div class="faint fs-80 mt-6">Focus and break lengths are set on the timer on Home.</div>
     <label class="f">Gold lost per missed habit day</label><input type="number" name="penalty" value="${st.penalty}" min="0" max="1000">
     <label class="f">Sounds</label><div class="seg"><button type="button" data-s="1" class="${st.sound?'on':''}">On</button><button type="button" data-s="0" class="${st.sound?'':'on'}">Off</button></div><input type="hidden" name="sound" value="${st.sound?1:0}">
     <label class="f">Backup</label><div class="row-g"><button type="button" class="btn ghost grow" data-x="export">Export data</button><button type="button" class="btn ghost grow" data-x="import">Import data</button></div>
@@ -1464,6 +1427,8 @@ document.addEventListener('click',e=>{
     case 'settings':settingsSheet();break;
     case 'skill':skillSheet(getSkill(id));break;
     case 'skill-new':openComposer('habit');break;
+    case 'skill-edit':{const s=getSkill(id);if(s)openComposer('habit',{item:s});break}
+    case 'log-edit':editLog(el,v,id);break;
     case 'habit':e.stopPropagation();toggleHabit(id);break;
     case 'goal-check':toggleGoal(id);break;
     case 'heat':{const o=UI.openHeat||(UI.openHeat={});o[id]=!o[id];render();break}
@@ -1493,7 +1458,7 @@ document.addEventListener('click',e=>{
     case 'dec-mode':if(!UI.rolling){UI.decide=v;render()}break;
     case 'dice-roll':rollDice();break;
     case 'coin-flip':flipCoin();break;
-    case 'dec-focus':{const n=findNode(id);UI.view='timer';render();window.scrollTo(0,0);if(n)toast(`Focus on: ${n.node.title}`);break}
+    case 'dec-focus':{const n=findNode(id);UI.view='home';render();window.scrollTo(0,0);if(n)toast(`Focus on: ${n.node.title}`);break}
     case 'dec-done':{const n=findNode(id);if(UI.dice)UI.dice.result=null;UI.coin.result=null;if(n&&!n.node.done)toggleTask(id);else render();break}
     case 'pomo-set':{const t=T();if(t.running||t.acc>0)break;const k=el.dataset.k,L=POMO_LIM[k],x=el.dataset.v!=null?Number(el.dataset.v):S.settings[k]+Number(el.dataset.d);
       S.settings[k]=Math.min(L[1],Math.max(L[0],Math.round(x)));timerReset(true);break}
@@ -1531,7 +1496,6 @@ window.addEventListener('offline',()=>{if(SY.uid)setSync('offline')});
 /* ---------- boot ---------- */
 applyPenalties();
 checkTrees();
-jar.fill=levelInfo(S.xp).pct*.0; // start empty and pour in on load
 render();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if(window.Cloud)onCloudReady();else window.addEventListener('cloud-ready',onCloudReady,{once:true});

@@ -1,12 +1,12 @@
-# Habit-Tracker (Questly)
+# Habit-Tracker (XP Life)
 For leveling up your skills.
 
 A gamified habit tracker. It's a Progressive Web App (PWA), so one codebase runs in the browser and installs on iPhone, iPad and Android.
 
 ## Features
-- **XP and levels.** A liquid "magic jar" fills as you earn XP. It sloshes, bubbles and sparkles, then empties and refills each time you level up.
-- **Skill ranks and Ascension quests.** Every skill climbs 34 ranks by the total hours you log on it: Mud, Wood, Stone, Copper, Bronze, Silver, Gold, Platinum, Diamond, Champion and Grand Champion (each with ranks 1–3), then Legend at 10,000 hours. Each rank takes a little longer than the one before, and every rank earns +6% XP (×1.00 at Mud 1 up to ×2.98 at Legend). At every "3" rank you hit a gate: to move up to the next tier you must also complete that tier's **Ascension quest**, a big goal you write yourself (for example "Perform a song live"). You can plan all eleven quests ahead in the skill's details. Completing one pays bonus XP and gold (6 XP and 0.5 🪙 per hour of the gate). Your hours keep counting while you're at a gate, so you catch up straight away once the quest is done.
-- **Timers.** Pomodoro (focus, short break, and a long break every 4 rounds), Stopwatch and Countdown. Link a timer to a skill to log the time and earn XP and gold. Change the focus, break and long-break lengths right on the Focus screen with the − / + buttons or the quick chips. Tap a number to type an exact value.
+- **XP and levels.** Every check-in, focus session and quest earns XP and gold. Your level and XP bar sit under the timer on Home.
+- **Skill ranks and Ascension quests.** Every skill climbs 34 ranks by the total hours you log on it: Rookie, Amateur, Skilled, Veteran, Elite, Specialist, Pro, Expert, Master, Senior and Prodigy (each with ranks 1–3), then Legend at 10,000 hours. Each rank takes a little longer than the one before, and every rank earns +6% XP (×1.00 at Rookie 1 up to ×2.98 at Legend). At every "3" rank you hit a gate: to move up to the next tier you must also complete that tier's **Ascension quest**, a big goal you write yourself (for example "Perform a song live"). You can plan all eleven quests ahead in the skill's details. Completing one pays bonus XP and gold (6 XP and 0.5 🪙 per hour of the gate). Your hours keep counting while you're at a gate, so you catch up straight away once the quest is done.
+- **Timers, first on Home.** The app opens on Home with the focus timer at the top (there's no separate Focus tab). Pomodoro (focus, short break, and a long break every 4 rounds), Stopwatch and Countdown. Link a timer to a skill to log the time and earn XP and gold. Change the focus, break and long-break lengths right on the Focus screen with the − / + buttons or the quick chips. Tap a number to type an exact value.
 - **Skill tree.** Set a main goal and build a branching tree of skills under it. The goal list looks like Home's Skills & habits: each goal card has a progress bar, its chain count and a ✓ check-in (+15 XP). Tap a card to open its tree; the arrow at the bottom expands a 12-week activity heatmap. The tree's **Details** button opens stats, a 30-day chain grid, "Work on" skills, manual time logging and a focus timer. Each tree skill links to a habit you track and needs a number of hours; hours you log on that habit count toward it. Completing a skill pays 50 XP and 10 gold per hour and unlocks the skills below it, and finishing the whole tree achieves the goal for a bonus. On the tree board, every **+** opens the add box (see below); type `20h` in the name to set the hours, or tap the chips for the linked habit, hours or icon. **−** removes a skill (and its sub-skills) straight away, with an **Undo** button; Tidy up and Delete goal can be undone the same way. Drag a skill (on a phone or tablet, press and hold it first) and its sub-skills move with it. The arrangement syncs to your other devices.
 - **Quests.** A to-do list with subtasks nested to any depth, plus optional descriptions, due dates and repeats. Dates are coloured like Todoist: green today, orange tomorrow, purple this week, red overdue. A repeating quest pays out when you complete it, then moves to its next date (its subtasks reset), with an Undo. Difficulty sets the reward: Easy +10 XP / 5 gold, Medium +25 / 12, Hard +50 / 25, Epic +100 / 50.
 - **Adding and editing, like Todoist.** Quests, habits, goals and tree skills share one add box: a name, a description, detail chips and a footer. Press Enter to add; the box stays open for the next one. Typed shortcuts are highlighted and set the details:
@@ -16,15 +16,15 @@ A gamified habit tracker. It's a Progressive Web App (PWA), so one codebase runs
   - where it goes: `#` and the name of a quest (or tree skill)
   - hours for a tree skill: `20h`
 
-  The Date chip has quick picks, a calendar and Repeat. Esc keeps an unfinished item as a draft. Editing opens the same box with Save; Delete is in its ⋯ menu, with an Undo. On a phone, a floating **+** opens the box docked above the keyboard. On a tablet or computer it opens in place from the "+ Add …" row at the end of each list, and the **Q** key opens it from anywhere.
+  The Date chip has quick picks, a calendar and Repeat. Esc keeps an unfinished item as a draft. Editing opens the same box with Save (on Home, tap ✎ next to a habit's name to rename it); Delete is in its ⋯ menu, with an Undo. On a phone, a floating **+** opens the box docked above the keyboard. On a tablet or computer it opens in place from the "+ Add …" row at the end of each list, and the **Q** key opens it from anywhere.
 - **Gold and shop.** Create your own rewards with any name, icon and price, then redeem them with gold.
 - **Icon picker.** Habits, goals, tree skills, attributes and rewards get their icon from a picker with 1,800+ emoji: categories, a "Popular for habits" set, search (try "gym", "guitar", "study") with **Best matches** first and category tabs showing how many matches each has, and your recently used icons. Windows has no flag emoji (Chrome and Edge show letters like "US"), so there the app loads a small flag font and flags show as pictures.
-- **Calendar.** See what you did each day and which habit days you missed. Each missed day costs gold (5 by default; you can change this in Settings).
+- **Calendar.** See what you did each day and which habit days you missed. Made a mistake? Tap ✎ on an entry to change a focus session's minutes or delete a session, check-in or completed quest (hours, XP and gold are corrected, with Undo). Each missed day costs gold (5 by default; you can change this in Settings).
 - **Stats.** Quests completed today, yesterday, this week, last week, the last 7 and 30 days, this month and all time, with habits done, focus time and XP. A 30-day bar chart and focus hours per skill for the week.
 - **Don't break the chain.** Every habit shows a 14-day chain on Home and a 30-day grid in its details. Check-ins show your chain length, and 3, 7, 14, 30, 50, 100 and 365 days trigger a celebration. A missed day shows "Chain broken".
 - **Radar.** A radar chart of your skills, or of RPG attributes (Strength, Intelligence, Creativity, Discipline, Charisma, or your own) that grow with the hours of the skills tagged with them. On the Attributes view, tap **Pop out** for a floating, draggable mini attribute radar that stays on screen on every page.
 - **Decide.** Roll a die with one side per unfinished quest (3 to 20 sides), or flip a coin between two quests. Both are animated and finish in under 3 seconds.
-- **Navigation.** Phone: Home, Quests and Focus in the bottom bar, the calendar icon top right, and the ☰ menu top left for Stats, Radar, Decide and Shop. iPad and desktop: every page in the sidebar, with the content centred next to it.
+- **Navigation.** Phone: Home and Quests in the bottom bar, the calendar icon top right, and the ☰ menu top left for Skill tree, Stats, Radar, Decide, Shop and Calendar. iPad and desktop: every page in the sidebar, with the content centred next to it.
 - **Account and cloud sync.** Sign in with your email and password (Firebase). Progress syncs automatically to every device you sign in on. The app works offline and syncs when you reconnect. If two devices change things while offline, the app asks which progress to keep and saves the other as a backup you can restore from Settings. Accounts are created in the Firebase console (Authentication → Users); the app has no public sign-up. The code that talks to Firebase is in `cloud.js`.
 - **Backup.** Export and import your data in Settings. Data is stored on the device.
 
@@ -53,7 +53,7 @@ npm init -y && npm i @capacitor/core @capacitor/cli @capacitor/ios @capacitor/an
 mkdir www && cp -r index.html styles.css cloud.js emoji.json manifest.json sw.js icon* fonts www/
 ```
 ```bash
-npx cap init Questly com.yourname.questly --web-dir=www
+npx cap init "XP Life" com.yourname.xplife --web-dir=www
 ```
 ```bash
 npx cap add ios && npx cap add android
@@ -68,17 +68,17 @@ Total hours logged on a skill when it reaches each rank. Moving from a 3 rank to
 
 | Tier | 1 | 2 | 3 | Next tier at |
 |---|---|---|---|---|
-| Mud | 0h | 8h | 18h | 29h |
-| Wood | 29h | 41h | 55h | 71h |
-| Stone | 71h | 89h | 109h | 131h |
-| Copper | 131h | 157h | 186h | 219h |
-| Bronze | 219h | 256h | 298h | 346h |
-| Silver | 346h | 400h | 461h | 531h |
-| Gold | 531h | 613h | 710h | 827h |
-| Platinum | 827h | 975h | 1,169h | 1,419h |
-| Diamond | 1,419h | 1,740h | 2,148h | 2,658h |
-| Champion | 2,658h | 3,306h | 4,117h | 5,137h |
-| Grand Champion | 5,137h | 6,438h | 8,055h | Legend at 10,000h |
+| Rookie | 0h | 8h | 18h | 29h |
+| Amateur | 29h | 41h | 55h | 71h |
+| Skilled | 71h | 89h | 109h | 131h |
+| Veteran | 131h | 157h | 186h | 219h |
+| Elite | 219h | 256h | 298h | 346h |
+| Specialist | 346h | 400h | 461h | 531h |
+| Pro | 531h | 613h | 710h | 827h |
+| Expert | 827h | 975h | 1,169h | 1,419h |
+| Master | 1,419h | 1,740h | 2,148h | 2,658h |
+| Senior | 2,658h | 3,306h | 4,117h | 5,137h |
+| Prodigy | 5,137h | 6,438h | 8,055h | Legend at 10,000h |
 
 ## Files
 | File | What it is |

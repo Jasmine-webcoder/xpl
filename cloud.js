@@ -1,4 +1,4 @@
-// Questly cloud sync: Firebase sign-in + Firestore storage.
+// XP Life cloud sync: Firebase sign-in + Firestore storage.
 // The config below only identifies the Firebase project; it is not a secret.
 // Data is protected by the Firestore security rules (each user can only read/write users/<their uid>/...).
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
