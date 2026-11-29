@@ -354,8 +354,18 @@ label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
 /* =====================================================================
    16. Skill tree
    ===================================================================== */
-.tree-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 6px 8px;min-height:32px}
+.tree-tools{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 10px;margin:0 6px 8px;min-height:32px}
+.tree-tools>.row-g{margin-left:auto}
 .tree-tools .btn{white-space:nowrap;flex:none}
+.tree-tools .btn.on{background:var(--grad);color:#fff}
+.tsel{display:flex;align-items:center;gap:8px;font-size:.85rem;white-space:nowrap}
+/* selecting several skills: the drag box and the selected skills */
+.tmarq{position:absolute;z-index:6;border:1.5px solid var(--accent2);background:rgba(228,107,255,.14);border-radius:6px;pointer-events:none}
+.tboard.marquee{cursor:crosshair}
+.tboard.marquee .tnode{pointer-events:none}
+.tboard.selmode,.tboard.selmode .tnode{touch-action:none}
+.tnode.sel .te{box-shadow:0 0 0 3px var(--accent2),0 0 18px rgba(228,107,255,.7)}
+.tnode.sel b{color:#fff;background:rgba(228,107,255,.3);border-radius:6px;padding:0 4px}
 .tboard{position:relative;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
 .tboard.dragging{cursor:grabbing}
 .tcanvas{position:relative;min-height:220px}
@@ -516,6 +526,7 @@ label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
 .cmp{background:#22104a;border:1px solid rgba(255,255,255,.15);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.35);color:var(--text);text-align:left}
 .cmp:focus-within{border-color:rgba(166,107,255,.55)}
 .cmp.inline{margin:6px 0 10px;animation:popin .16s ease-out}
+.cmp.settled{animation:none}
 .cmp-li{padding:2px 0}
 .cmp-main{padding:11px 12px 10px}
 .cmp-nw{position:relative}

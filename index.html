@@ -226,6 +226,7 @@ function render(){
   $('#tabs').innerHTML=Object.entries(PAGES).map(([k,l])=>`<button class="${UI.view===k?'on':''} ${BAR.includes(k)?'':'x'}" data-act="tab" data-v="${k}">${IC[k]}<span>${l}</span></button>`).join('');
   const v=$('#view'),tb=$('#tboard');if(tb&&UI.treeId)(UI.treeScroll||(UI.treeScroll={}))[UI.treeId]=tb.scrollLeft;
   if(UI.view==='timer')UI.view='home';
+  if(UI.view!=='tree'||!UI.treeId){UI.treeSel=null;UI.selMode=false}
   v.innerHTML=(({home:vHome,tasks:vTasks,cal:vCal,shop:vShop,stats:vStats,radar:vRadar,decide:vDecide,tree:vTree})[UI.view]||vHome)();
   if(UI.view==='tree')mountTree();
   updateTimerUI();
@@ -626,10 +627,10 @@ function goalSheet(tr){const st=treeStats(tr),c=goalChain(tr),cc=chainCalc(c),ac
   f=>{const box=f.querySelector('#gpick');if(box)box.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;pick=act.find(n=>n.id===b.dataset.n);UI.goalPick=pick.id;
     box.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b))})})}
 function ringSVG(pct,r=28){const C=2*Math.PI*r,v=2*r+8;return`<svg viewBox="0 0 ${v} ${v}"><circle cx="${v/2}" cy="${v/2}" r="${r}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="5"/><circle cx="${v/2}" cy="${v/2}" r="${r}" fill="none" stroke="url(#tgr)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C*(1-pct)).toFixed(1)}"/></svg>`}
-function treeView(tr){const st=treeStats(tr),roots=tr.nodes.filter(n=>!n.parentId);
+function treeView(tr){const st=treeStats(tr),roots=tr.nodes.filter(n=>!n.parentId),sel=selIds(tr);
   const left=tr.nodes.filter(n=>!n.doneAt).reduce((a,n)=>a+Math.round(TREE_XP*n.hours),0);
   const node=n=>{const s=nodeState(n),nm=esc(n.name);
-    return`<div class="tnode ${s}" data-node="${n.id}"><button type="button" class="tn-body" data-act="tn-open" data-id="${n.id}"><div class="tring">${ringSVG(nodePct(n))}<span class="te">${esc(n.emoji)}</span>${s==='locked'?'<i class="tbadge">🔒</i>':s==='done'?'<i class="tbadge ok">✓</i>':s==='orphan'?'<i class="tbadge">⚠️</i>':''}</div>
+    return`<div class="tnode ${s}${sel.includes(n.id)?' sel':''}" data-node="${n.id}"><button type="button" class="tn-body" data-act="tn-open" data-id="${n.id}"><div class="tring">${ringSVG(nodePct(n))}<span class="te">${esc(n.emoji)}</span>${s==='locked'?'<i class="tbadge">🔒</i>':s==='done'?'<i class="tbadge ok">✓</i>':s==='orphan'?'<i class="tbadge">⚠️</i>':''}</div>
       <b>${nm}</b><small>${s==='orphan'?'<span class="broke">skill deleted</span>':s==='done'?fmtH(n.hours*60)+' · done':`${fmtH(Math.min(nodeMin(n),n.hours*60))} / ${fmtH(n.hours*60)}`}</small></button>
       <button type="button" class="tn-del" data-act="tn-del" data-id="${n.id}" title="Remove skill" aria-label="Remove ${nm}">−</button>
       <button type="button" class="tn-add" data-act="tn-add" data-id="${n.id}" title="Add a sub-skill" aria-label="Add a sub-skill under ${nm}">+</button></div>`};
@@ -640,8 +641,10 @@ function treeView(tr){const st=treeStats(tr),roots=tr.nodes.filter(n=>!n.parentI
     <div class="bar mt-12"><i style="width:${(st.pct*100).toFixed(1)}%"></i></div>
     ${tr.desc?`<div class="desc-t">${esc(tr.desc)}</div>`:''}${left?`<div class="faint fs-76 mt-8">${left} XP still to earn from skills, plus a bonus for completing the goal</div>`:''}</div>`}
   <div class="card tree-card">
-    <div class="tree-tools"><span class="faint fs-76">${tr.nodes.length?'Drag to move · <b>+</b> add · <b>−</b> remove':'Tap <b>+</b> under your goal to add a skill'}</span>${tr.nodes.length>1?`<button type="button" class="btn sm ghost" data-act="tg-tidy" data-id="${tr.id}">⤧ Tidy up</button>`:''}</div>
-    <div class="tboard" id="tboard"><div class="tcanvas"><svg class="tlinks" aria-hidden="true"></svg>
+    <div class="tree-tools">${sel.length?`<span class="tsel"><b>${sel.length} selected</b><button type="button" class="btn sm danger" data-act="ts-del">Delete</button><button type="button" class="btn sm ghost" data-act="ts-clear">Clear</button></span>`
+      :`<span class="faint fs-76">${!tr.nodes.length?'Tap <b>+</b> under your goal to add a skill':UI.selMode?'Drag a box or tap skills to select them':'Drag to move · drag empty space to select · <b>+</b> add · <b>−</b> remove'}</span>`}
+      <span class="row-g">${tr.nodes.length?`<button type="button" class="btn sm ghost${UI.selMode?' on':''}" data-act="ts-mode" aria-pressed="${!!UI.selMode}">${UI.selMode?'Done':'☐ Select'}</button>`:''}${tr.nodes.length>1?`<button type="button" class="btn sm ghost" data-act="tg-tidy" data-id="${tr.id}">⤧ Tidy up</button>`:''}</span></div>
+    <div class="tboard${UI.selMode?' selmode':''}" id="tboard"><div class="tcanvas"><svg class="tlinks" aria-hidden="true"></svg>
       <div class="tnode tgoal ${tr.doneAt?'done':''}" data-node="goal"><button type="button" class="tn-body" data-act="tg-edit" data-id="${tr.id}"><div class="tring">${ringSVG(st.pct,38)}<span class="te">${esc(tr.emoji)}</span></div><b>${esc(tr.goal)}</b><small>Main goal</small></button>
         <button type="button" class="tn-add" data-act="tn-new" data-id="${tr.id}" title="Add a skill" aria-label="Add a skill to this goal">+</button></div>
       ${tr.nodes.map(node).join('')}</div></div>
@@ -685,17 +688,23 @@ function mountTree(){const board=$('#tboard'),tr=S.trees.find(x=>x.id===UI.treeI
   if(UI.freshNode){const el=board.querySelector(`.tnode[data-node="${UI.freshNode}"]`);UI.freshNode=null;if(el){el.classList.add('fresh');setTimeout(()=>{try{el.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}},30)}}
   board.scrollLeft=!fresh&&sl!=null?sl:Math.max(0,(board.querySelector('.tcanvas').offsetWidth-board.clientWidth)/2);UI.treeW=board.clientWidth;bindTreeDrag(board,tr)}
 function resetTreeView(id){if(UI.treeOff)delete UI.treeOff[id];if(UI.treeScroll)delete UI.treeScroll[id]}
+// Selected skills on the board (several can be moved or deleted together).
+const selIds=tr=>UI.treeSel&&UI.treeSel.tree===tr.id?UI.treeSel.ids.filter(id=>tr.nodes.some(n=>n.id===id)):[];
+function setSel(tr,ids){UI.treeSel=ids.length?{tree:tr.id,ids:[...new Set(ids)]}:null}
 // Drag a skill (and its whole branch) anywhere. Mouse/pen: drag right away. Touch: press and hold, then drag.
-function bindTreeDrag(board,tr){if(board._drag)return;board._drag=true;let d=null,raf=0;
+function bindTreeDrag(board,tr){if(board._drag)return;board._drag=true;let d=null,m=null,raf=0;
   const posOf=id=>id==='goal'?{x:tr.gx,y:tr.gy}:(n=>({x:n.x,y:n.y}))(tr.nodes.find(n=>n.id===id));
   const setPos=(id,x,y)=>{if(id==='goal'){tr.gx=x;tr.gy=y}else{const n=tr.nodes.find(n=>n.id===id);if(n){n.x=x;n.y=y}}};
+  const cv=()=>board.querySelector('.tcanvas');
   const apply=()=>{if(!d)return;const dx=d.lx-d.sx+(board.scrollLeft-d.sl),dy=d.ly-d.sy+(window.scrollY-d.wy);
     for(const i of d.ids)setPos(i,Math.round(d.start[i].x+dx),Math.round(d.start[i].y+dy));
     if(!raf)raf=requestAnimationFrame(()=>{raf=0;placeBoard(board,tr,true)})};
-  const edgeScroll=()=>{if(!d||!d.lifted)return;const r=board.getBoundingClientRect();let sx=0,sy=0;
-    if(d.moved){if(d.lx<r.left+36)sx=-12;else if(d.lx>r.right-36)sx=12;if(d.ly<64)sy=-12;else if(d.ly>innerHeight-84)sy=12}
-    if(sx)board.scrollLeft+=sx;if(sy)window.scrollBy(0,sy);if(sx||sy)apply();requestAnimationFrame(edgeScroll)};
+  // near an edge while dragging a skill or drawing a selection box: scroll the board / page
+  const edgeScroll=()=>{const g=d&&d.lifted?d:m&&m.moved?m:null;if(!g)return;const r=board.getBoundingClientRect();let sx=0,sy=0;
+    if(g.moved){if(g.lx<r.left+36)sx=-12;else if(g.lx>r.right-36)sx=12;if(g.ly<64)sy=-12;else if(g.ly>innerHeight-84)sy=12}
+    if(sx)board.scrollLeft+=sx;if(sy)window.scrollBy(0,sy);if(sx||sy){if(g===d)apply();else marq()}requestAnimationFrame(edgeScroll)};
   const lift=()=>{d.lifted=true;UI.treeDragging=true;board.classList.add('dragging');
+    if(d.clearSel){UI.treeSel=null;board.querySelectorAll('.tnode.sel').forEach(x=>x.classList.remove('sel'));UI.renderPending=true}   // dragging an unselected skill drops the selection
     for(const i of d.ids){const x=board.querySelector(`.tnode[data-node="${i}"]`);if(x)x.classList.add('lifted')}
     if(d.touch)vibrate(12);try{board.setPointerCapture(d.pid)}catch(e){}requestAnimationFrame(edgeScroll)};
   const finish=cancelled=>{const was=d;d=null;clearTimeout(was.timer);if(!was.lifted)return;
@@ -706,26 +715,53 @@ function bindTreeDrag(board,tr){if(board._drag)return;board._drag=true;let d=nul
         if(l<4)board.scrollLeft+=l-8;else if(r>board.clientWidth-4)board.scrollLeft+=r-board.clientWidth+8}
       save()}
     if(UI.renderPending){UI.renderPending=false;render()}};
-  board.addEventListener('pointerdown',e=>{if(d||e.button>0)return;const el=e.target.closest('.tnode');if(!el||e.target.closest('.tn-add,.tn-del'))return;
-    const id=el.dataset.node,ids=id==='goal'?['goal']:descIds(tr,id),start={};for(const i of ids)start[i]=posOf(i);
-    d={id,ids,start,pid:e.pointerId,touch:e.pointerType==='touch',sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,sl:board.scrollLeft,wy:window.scrollY,lifted:false,moved:false};
+  // Selection box: drag on empty board space (mouse/pen, or touch in Select mode); every skill it touches is selected.
+  const marq=()=>{if(!m)return;const c=cv(),cr=c.getBoundingClientRect(),x=m.lx-cr.left,y=m.ly-cr.top,
+      L=Math.min(m.cx,x),T=Math.min(m.cy,y),R=Math.max(m.cx,x),B=Math.max(m.cy,y);
+    Object.assign(m.box.style,{left:L+'px',top:T+'px',width:(R-L)+'px',height:(B-T)+'px'});const ids=new Set(m.base);
+    for(const el of c.querySelectorAll('.tnode:not(.tgoal)')){const b=el.querySelector('.tn-body'),l=el.offsetLeft,t=el.offsetTop,r=l+el.offsetWidth,bt=t+(b?b.offsetHeight:el.offsetHeight);
+      const hit=l<R&&r>L&&t<B&&bt>T;if(hit)ids.add(el.dataset.node);el.classList.toggle('sel',ids.has(el.dataset.node))}
+    m.ids=[...ids]};
+  const marqEnd=cancelled=>{const was=m;m=null;if(!was.moved){if(!cancelled&&!was.add&&selIds(tr).length){setSel(tr,[]);render()}return}
+    was.box.remove();board.classList.remove('marquee');UI.treeDragging=false;board._suppress=Date.now();
+    if(!cancelled)setSel(tr,was.ids);UI.renderPending=false;render()};
+  board.addEventListener('pointerdown',e=>{if(d||m||e.button>0)return;const el=e.target.closest('.tnode');
+    if(!el){if(e.pointerType==='touch'&&!UI.selMode)return;const br=board.getBoundingClientRect();
+      if(e.clientY>br.top+board.clientHeight||e.clientX>br.left+board.clientWidth)return;   // the scrollbar
+      const cr=cv().getBoundingClientRect(),add=e.shiftKey||e.ctrlKey||e.metaKey;
+      m={pid:e.pointerId,sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,cx:e.clientX-cr.left,cy:e.clientY-cr.top,add,base:add?selIds(tr):[],ids:[],moved:false};
+      if(e.pointerType!=='touch')e.preventDefault();return}
+    if(e.target.closest('.tn-add,.tn-del'))return;
+    const id=el.dataset.node,sel=selIds(tr),many=id!=='goal'&&sel.includes(id),ids=id==='goal'?['goal']:many?[...new Set(sel.flatMap(x=>descIds(tr,x)))]:descIds(tr,id),start={};for(const i of ids)start[i]=posOf(i);
+    d={id,ids,start,clearSel:!many&&sel.length>0,pid:e.pointerId,touch:e.pointerType==='touch',sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,sl:board.scrollLeft,wy:window.scrollY,lifted:false,moved:false};
     if(d.touch)d.timer=setTimeout(()=>{if(d&&!d.lifted)lift()},260)});
-  board.addEventListener('pointermove',e=>{if(!d||e.pointerId!==d.pid)return;d.lx=e.clientX;d.ly=e.clientY;const dist=Math.abs(d.lx-d.sx)+Math.abs(d.ly-d.sy);
+  board.addEventListener('pointermove',e=>{
+    if(m&&e.pointerId===m.pid){m.lx=e.clientX;m.ly=e.clientY;if(!m.moved){if(Math.abs(m.lx-m.sx)+Math.abs(m.ly-m.sy)<5)return;m.moved=true;UI.treeDragging=true;
+        m.box=document.createElement('div');m.box.className='tmarq';cv().appendChild(m.box);board.classList.add('marquee');try{board.setPointerCapture(m.pid)}catch(x){}requestAnimationFrame(edgeScroll)}
+      marq();return}
+    if(!d||e.pointerId!==d.pid)return;d.lx=e.clientX;d.ly=e.clientY;const dist=Math.abs(d.lx-d.sx)+Math.abs(d.ly-d.sy);
     if(!d.lifted){if(d.touch){if(dist>8){clearTimeout(d.timer);d=null}return}if(dist<4)return;lift()}
     if(dist>2)d.moved=true;apply()});
-  board.addEventListener('pointerup',e=>{if(d&&e.pointerId===d.pid)finish(false)});
-  board.addEventListener('pointercancel',e=>{if(d&&e.pointerId===d.pid)finish(true)});
-  board.addEventListener('touchmove',e=>{if(d&&d.lifted)e.preventDefault()},{passive:false});
+  board.addEventListener('pointerup',e=>{if(m&&e.pointerId===m.pid)return marqEnd(false);if(d&&e.pointerId===d.pid)finish(false)});
+  board.addEventListener('pointercancel',e=>{if(m&&e.pointerId===m.pid)return marqEnd(true);if(d&&e.pointerId===d.pid)finish(true)});
+  board.addEventListener('touchmove',e=>{if((d&&d.lifted)||(m&&m.moved))e.preventDefault()},{passive:false});
   board.addEventListener('contextmenu',e=>{if(e.target.closest('.tnode'))e.preventDefault()});
-  board.addEventListener('click',e=>{if(board._suppress&&Date.now()-board._suppress<450){e.stopPropagation();e.preventDefault()}},true)}
+  board.addEventListener('click',e=>{if(board._suppress&&Date.now()-board._suppress<450){e.stopPropagation();e.preventDefault();return}
+    // Select mode, or Shift / Ctrl / ⌘ + click: tapping a skill adds it to (or takes it out of) the selection instead of opening it
+    const el=e.target.closest('.tnode:not(.tgoal)');if(!el||e.target.closest('.tn-add,.tn-del'))return;
+    if(UI.selMode||e.shiftKey||e.ctrlKey||e.metaKey){e.stopPropagation();e.preventDefault();const id=el.dataset.node,s=selIds(tr);setSel(tr,s.includes(id)?s.filter(x=>x!==id):[...s,id]);render()}},true)}
 // Removes a skill and its sub-skills straight away; the toast offers Undo.
-function deleteBranch(tr,n){const ids=descIds(tr,n.id),snap=JSON.parse(JSON.stringify(tr.nodes)),wasDone=tr.doneAt;
-  tr.nodes=tr.nodes.filter(x=>!ids.includes(x.id));checkTrees();
+function deleteBranch(tr,n){return deleteNodes(tr,[n.id])}
+// Removes skills (and everything under them) straight away; one Undo puts them all back.
+function deleteNodes(tr,picked){const set=new Set(picked),top=picked.filter(id=>{let p=(tr.nodes.find(x=>x.id===id)||{}).parentId;while(p){if(set.has(p))return false;p=(tr.nodes.find(x=>x.id===p)||{}).parentId}return true});
+  if(!top.length)return false;const n=tr.nodes.find(x=>x.id===top[0]),ids=[...new Set(top.flatMap(id=>descIds(tr,id)))],snap=JSON.parse(JSON.stringify(tr.nodes)),wasDone=tr.doneAt;
+  tr.nodes=tr.nodes.filter(x=>!ids.includes(x.id));if(UI.treeSel)UI.treeSel=null;checkTrees();
   const bonus=!wasDone&&tr.doneAt?(S.log[dkey()]||[]).filter(e=>e.type==='tree'&&e.title===`Achieved goal: ${tr.goal}`).pop():null;   // removal finished the goal
   save();render();
-  toastAction(ids.length>1?`Removed ${n.name} and ${ids.length-1} sub-skill${ids.length>2?'s':''}`:`Removed ${n.name}`,'Undo',()=>{const t=S.trees.find(x=>x.id===tr.id);if(!t)return;
+  const name=top.length>1?`${top.length} skills`:n.name,extra=ids.length-top.length;
+  toastAction(extra?`Removed ${name} and ${extra} sub-skill${extra>1?'s':''}`:`Removed ${name}`,'Undo',()=>{const t=S.trees.find(x=>x.id===tr.id);if(!t)return;
     t.nodes=snap;if(bonus){t.doneAt=null;const l=S.log[dkey()]||[],i=l.indexOf(bonus);if(i>=0){l.splice(i,1);award(-bonus.xp,-bonus.gold,true)}}
-    save();render();toast(`Restored ${n.name}`)});
+    save();render();toast(`Restored ${name}`)});
   return true}
 function undoTidy(tr){const snap={gx:tr.gx,gy:tr.gy,pos:tr.nodes.map(n=>[n.id,n.x,n.y])};
   return()=>{const t=S.trees.find(x=>x.id===tr.id);if(!t)return;t.gx=snap.gx;t.gy=snap.gy;for(const[id,x,y]of snap.pos){const n=t.nodes.find(m=>m.id===id);if(n){n.x=x;n.y=y}}resetTreeView(t.id);save();render()}}
@@ -986,6 +1022,8 @@ function cmpVals(c){const t=c.toks,b=c.base;return{due:t.date?t.date.v.due:b.due
 // o: {item} to edit; {parentId} for a subtask or sub-skill; {tree} for tree skills; {anchor} for the "add a habit first" note.
 function openComposer(kind,o={}){
   if(kind==='node'&&!S.skills.length){needHabit(o.anchor);return}
+  if(CX&&kind==='node'&&CX.kind==='node'&&!CX.item&&!o.item&&CX.tree===o.tree){const c=CX;c.stay=true;c.base.parent=o.parentId||null;c.key=['node',o.parentId||'',c.tree.id].join('|');
+    cmpUpdate(c);c.nameTa.focus({preventScroll:true});return}   // another + on the board: the open box now adds under that skill
   if(CX)closeComposer(true,true);
   const K=CMP[kind],c={kind,item:o.item||null,ign:new Set(),attrs:[],emoji:'',color:'',base:{},toks:{list:[]}};K.init(c,o);
   c.key=[kind,o.parentId||'',c.tree?c.tree.id:''].join('|');
@@ -1014,6 +1052,7 @@ function buildComposer(c){const K=CMP[c.kind],el=c.el=document.createElement('di
   ta.value=c.name;de.value=c.desc;
   el.addEventListener('click',e=>{e.stopPropagation();cmpClick(c,e)});
   el.addEventListener('keydown',e=>cmpKey(c,e));
+  el.addEventListener('animationend',()=>el.classList.add('settled'),{once:true});   // redraws re-insert an inline box: don't replay its pop-in
   ta.addEventListener('input',()=>{if(/[\r\n]/.test(ta.value)){const p=ta.selectionStart;ta.value=ta.value.replace(/[\r\n]+/g,' ');ta.setSelectionRange(p,p)}c.name=ta.value;cmpUpdate(c);acCheck(c)});
   ta.addEventListener('beforeinput',e=>{if(e.inputType==='insertLineBreak'||e.inputType==='insertParagraph'){e.preventDefault();if(c.ac)acPick(c);else cmpSubmit(c)}});
   ta.addEventListener('click',()=>acCheck(c));
@@ -1075,7 +1114,7 @@ function closeComposer(keep,soft){const c=CX;if(!c)return;CX=null;
 // Tapping elsewhere closes an empty box (after that tap has done its own job); a box with text stays open.
 document.addEventListener('pointerdown',e=>{const c=CX,t=e.target;if(!c||c.host==='dock'||c.item||!(t instanceof Element)||c.el.contains(t)||t.closest('.pop,.backdrop,.utoast'))return;
   if(c.name.trim()||c.desc.trim())return;
-  let fired=false;const go=()=>{if(fired)return;fired=true;document.removeEventListener('click',go,true);setTimeout(()=>{if(CX===c&&!c.name.trim()&&!c.desc.trim())closeComposer(true,true)},0)};
+  let fired=false;const go=()=>{if(fired)return;fired=true;document.removeEventListener('click',go,true);setTimeout(()=>{if(CX===c&&!c.stay&&!c.name.trim()&&!c.desc.trim())closeComposer(true,true);c.stay=false},0)};
   document.addEventListener('click',go,true);setTimeout(go,700)},true);
 
 /* chip menus: a small menu under the chip, or a panel inside the docked box on a phone */
@@ -1214,6 +1253,9 @@ function cmpMount(f){const c=CX;if(!c||c.host!=='inline')return;const s=document
 const cmpReflow=()=>{if(CX&&CX.host!=='inline')cmpPlace(CX)};
 window.addEventListener('resize',cmpReflow);document.addEventListener('scroll',cmpReflow,true);
 if(window.visualViewport){visualViewport.addEventListener('resize',cmpReflow);visualViewport.addEventListener('scroll',cmpReflow)}
+document.addEventListener('keydown',e=>{if(UI.view!=='tree'||!UI.treeId||CX||e.defaultPrevented)return;const tr=S.trees.find(x=>x.id===UI.treeId),s=tr?selIds(tr):[];if(!s.length)return;
+  const t=e.target;if(t instanceof Element&&t.closest('input,textarea,select,[contenteditable]'))return;if(document.querySelector('.backdrop,.pop'))return;
+  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();deleteNodes(tr,s)}else if(e.key==='Escape'){setSel(tr,[]);render()}});
 document.addEventListener('keydown',e=>{if(e.key!=='q'&&e.key!=='Q'||e.ctrlKey||e.metaKey||e.altKey||e.repeat||!SY.uid||CX)return;const t=e.target;
   if(t instanceof Element&&t.closest('input,textarea,select,[contenteditable]'))return;if(document.querySelector('.backdrop,.pop,.drawer-wrap'))return;e.preventDefault();quickAdd()});
 
@@ -1473,6 +1515,9 @@ document.addEventListener('click',e=>{
     case 'tg-edit':{const tr=S.trees.find(x=>x.id===id);if(tr)openComposer('goal',{item:tr});break}
     case 'tn-add':{const tr=S.trees.find(x=>x.id===UI.treeId);if(tr)openComposer('node',{tree:tr,parentId:id,anchor:el});break}
     case 'tn-del':{const tr=S.trees.find(x=>x.id===UI.treeId),n=tr&&tr.nodes.find(x=>x.id===id);if(n)deleteBranch(tr,n);break}
+    case 'ts-del':{const tr=S.trees.find(x=>x.id===UI.treeId);if(tr)deleteNodes(tr,selIds(tr));break}
+    case 'ts-clear':UI.treeSel=null;render();break;
+    case 'ts-mode':UI.selMode=!UI.selMode;render();break;
     case 'tg-tidy':{const tr=S.trees.find(x=>x.id===id);if(!tr)break;const undo=undoTidy(tr);layoutTree(tr,false);resetTreeView(tr.id);save();render();toastAction('Tree tidied up','Undo',undo);break}
     case 'tn-new':{const tr=S.trees.find(x=>x.id===id);if(tr)openComposer('node',{tree:tr,anchor:el});break}
     case 'tn-open':{const tr=S.trees.find(x=>x.id===UI.treeId),n=tr&&tr.nodes.find(x=>x.id===id);if(n)tnSheet(tr,n);break}
