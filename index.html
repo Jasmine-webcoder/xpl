@@ -629,16 +629,28 @@ const fmtDay=k=>parseKey(k).toLocaleDateString(undefined,{month:'short',day:'num
 const nextNode=tr=>tr.nodes.find(n=>nodeState(n)==='active')||null;
 function vTree(){const tr=S.trees.find(x=>x.id===UI.treeId);if(tr)return treeView(tr);UI.treeId=null;const today=dkey();
   const cards=S.trees.map(t=>{const st=treeStats(t),c=goalChain(t),checked=goalChecked(t,today),part=!checked&&c.done(today),nx=nextNode(t);
-    return`<div class="card skill" data-act="tg-sheet" data-id="${t.id}">
+    const open=!!(UI.openHeat&&UI.openHeat[t.id]),cn=chainCalc(c).current;
+    return`<div class="card skill goal" data-act="tg-open" data-id="${t.id}">
       <div class="sk-emoji" style="background:${t.color}2e">${esc(t.emoji)}</div>
       <div class="sk-main"><div class="sk-top"><b>${esc(t.goal)}</b></div>
         <div class="bar"><i style="width:${(st.pct*100).toFixed(1)}%;background:linear-gradient(90deg,${t.color},${t.color}bb)"></i></div>
-        <div class="sk-meta">${t.doneAt?`🏆 Achieved ${fmtDay(t.doneAt)} · ${fmtH(st.H*60)}`:`${st.done}/${t.nodes.length} skills · ${fmtH(st.got*60)} of ${fmtH(st.H*60)}${nx?` · next: ${esc(nx.name)}`:''}`}</div>${cStrip(c)}</div>
-      <button class="check ${checked?'on':part?'part':''}" data-act="goal-check" data-id="${t.id}" aria-label="Check in today for ${esc(t.goal)}">✓</button></div>`}).join('');
+        <div class="sk-meta">${t.doneAt?`🏆 Achieved ${fmtDay(t.doneAt)} · ${fmtH(st.H*60)}`:`${st.done}/${t.nodes.length} skills · ${fmtH(st.got*60)} of ${fmtH(st.H*60)}${nx?` · next: ${esc(nx.name)}`:''}`}${cn?` · 🔗 ${cn}`:''}</div></div>
+      <button class="check ${checked?'on':part?'part':''}" data-act="goal-check" data-id="${t.id}" aria-label="Check in today for ${esc(t.goal)}">✓</button>
+      <button type="button" class="hm-toggle${open?' open':''}" data-act="heat" data-id="${t.id}" aria-expanded="${open}"><span>Activity</span><i aria-hidden="true">⌄</i></button>
+      ${open?goalHeatmap(t):''}</div>`}).join('');
   return`<div class="sec-h mt-4"><h2>Skill tree</h2><button class="btn sm" data-act="tg-new">+ New</button></div>
     ${cards||'<div class="card empty">Add a goal to start building your skill tree.</div>'}
     <div class="card mt-6"><div class="muted fs-82">How skill trees work</div>
       <div class="faint fs-75 mt-12">Each goal is a tree of skills linked to your habits. Hours you log on a habit count toward its skills. Completing a skill pays ${TREE_XP} XP and ${TREE_GOLD} 🪙 per hour and unlocks the skills below it, and finishing every skill achieves the goal for a bonus. Tap ✓ on days you work on a goal to keep its chain going (+${HABIT_XP} XP). Logging time on a linked habit counts too.</div></div>`}
+// GitHub-style heatmap: last 12 weeks, darker = more time on the goal's habits that day.
+function goalHeatmap(tr){const t=dkey(),ids=goalSkillIds(tr),start=addDays(weekStart(t),-77);let cols='',months='',prev='',total=0,active=0;
+  for(let w=0;w<12;w++){const ws=addDays(start,w*7),m=parseKey(ws).toLocaleDateString(undefined,{month:'short'});months+=`<span>${m!==prev?m:''}</span>`;prev=m;let cells='';
+    for(let d=0;d<7;d++){const k=addDays(ws,d);if(k>t||k<tr.createdAt){cells+='<i class="out"></i>';continue}
+      const min=(S.log[k]||[]).filter(e=>e.type==='time'&&ids.includes(e.skillId)).reduce((a,e)=>a+e.minutes,0),done=goalDoneOn(tr,k),lv=min>=120?4:min>=60?3:min>=30?2:min>0||done?1:0;
+      total+=min;if(lv)active++;cells+=`<i class="h${lv}" title="${fmtDay(k)} · ${min?fmtH(min):done?'checked in':'no activity'}"></i>`}
+    cols+=`<div class="hm-col">${cells}</div>`}
+  return`<div class="hm"><div class="hm-months">${months}</div><div class="hm-body"><div class="hm-days"><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span></span></div><div class="hm-grid">${cols}</div></div>
+    <div class="hm-foot"><span>${fmtH(total)} in 12 weeks · ${active} active day${active===1?'':'s'}</span><span class="hm-legend">Less<i class="h0"></i><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i>More</span></div></div>`}
 function goalSheet(tr){const st=treeStats(tr),c=goalChain(tr),cc=chainCalc(c),act=tr.nodes.filter(n=>nodeState(n)==='active');let pick=act.find(n=>n.id===UI.goalPick)||act[0]||null;
   sheet(`<div class="row-g"><div class="sk-emoji" style="background:${tr.color}2e">${esc(tr.emoji)}</div><div class="minw-0"><h3 class="break-word">${esc(tr.goal)}</h3><span class="muted fs-82">${tr.doneAt?`🏆 Achieved ${fmtDay(tr.doneAt)}`:`${Math.round(st.pct*100)}% complete`}</span></div></div>
     <div class="stats mt-16"><div><b>${st.done}/${tr.nodes.length}</b><span>skills done</span></div><div><b>${fmtH(st.got*60)}</b><span>of ${fmtH(st.H*60)}</span></div><div><b>🔗 ${cc.current}</b><span>chain · best ${cc.best}</span></div></div>
@@ -664,7 +676,7 @@ function treeView(tr){const st=treeStats(tr),roots=tr.nodes.filter(n=>!n.parentI
       <button type="button" class="tn-del" data-act="tn-del" data-id="${n.id}" title="Remove skill" aria-label="Remove ${nm}">−</button>
       <button type="button" class="tn-add" data-act="tn-add" data-id="${n.id}" title="Add a sub-skill" aria-label="Add a sub-skill under ${nm}">+</button></div>`};
   return`<svg width="0" height="0" class="svg-defs"><defs><linearGradient id="tgr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b4dff"/><stop offset=".6" stop-color="#c15bff"/><stop offset="1" stop-color="#ff6bd6"/></linearGradient></defs></svg>
-  <div class="sec-h"><button class="btn sm ghost" data-act="tg-back">‹ Goals</button><div class="row-g"><button class="btn sm ghost" data-act="tg-edit" data-id="${tr.id}">Edit goal</button><button class="btn sm" data-act="tn-new" data-id="${tr.id}">+ Skill</button></div></div>
+  <div class="sec-h"><button class="btn sm ghost" data-act="tg-back">‹ Goals</button><div class="row-g"><button class="btn sm ghost" data-act="tg-details" data-id="${tr.id}">Details</button><button class="btn sm ghost" data-act="tg-edit" data-id="${tr.id}">Edit</button><button class="btn sm" data-act="tn-new" data-id="${tr.id}">+ Skill</button></div></div>
   <div class="card"><div class="row-g"><div class="sk-emoji" style="background:${tr.color}2e">${esc(tr.emoji)}</div><div class="grow minw-0"><h2 class="break-word">${esc(tr.goal)}</h2>
     <div class="muted fs-82 mt-2">${tr.doneAt?`🏆 Achieved ${tr.doneAt}`:`${st.done}/${tr.nodes.length} skills · ${fmtH(st.got*60)} of ${fmtH(st.H*60)}`}</div></div><b class="fs-130">${Math.round(st.pct*100)}%</b></div>
     <div class="bar mt-12"><i style="width:${(st.pct*100).toFixed(1)}%"></i></div>
@@ -999,7 +1011,7 @@ function rememberEmoji(e){try{localStorage.setItem(RECENT_EMOJI,JSON.stringify([
 function openEmojiPicker(current,onPick,onClosed){let pickFirst=null;
   sheet(`<div class="ep-head"><h3>Choose an icon</h3><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <input type="search" class="ep-search" placeholder="Search icons: guitar, run, book…" autocomplete="off" enterkeyhint="search" aria-label="Search icons">
-    <div class="ep-tabs" role="tablist" aria-label="Icon categories"></div>
+    <div class="ep-tabwrap at-start"><button type="button" class="ep-arr l" aria-label="Scroll categories left">‹</button><div class="ep-tabs" role="tablist" aria-label="Icon categories"></div><button type="button" class="ep-arr r" aria-label="Scroll categories right">›</button></div>
     <div class="ep-grid"><div class="ep-msg">Loading icons…</div></div>`,
   ()=>{if(pickFirst)pickFirst();return false},
   (f,close)=>{f.classList.add('picker');if(onClosed){const bd=f.parentElement,mo=new MutationObserver(()=>{if(!bd.isConnected){mo.disconnect();onClosed()}});mo.observe(document.body,{childList:true})}
@@ -1010,7 +1022,7 @@ function openEmojiPicker(current,onPick,onClosed){let pickFirst=null;
     const groups=()=>{const r=recentEmoji();return[...(r.length?[{id:'recent',name:'Recently used',icon:'🕘',items:r.map(e=>[e,emojiData.words.get(noVS(e))||''])}]:[]),...emojiData.groups]};
     const cell=([e,w])=>{const name=esc((w||'').split('|')[0]);return`<button type="button" class="ep-e${noVS(e)===cur?' on':''}" data-e="${e}" title="${name}" aria-label="${name||'icon'}">${e}</button>`};
     let stab='all';   // category filter while searching
-    const draw=()=>{const term=q.value.trim().toLowerCase(),gs=groups();
+    let draw=()=>{const term=q.value.trim().toLowerCase(),gs=groups();
       if(term){const parts=term.split(/\s+/),
           score=it=>{const lab=it[1].split('|')[0];return lab===term?3:lab.startsWith(term)||lab.split(/[\s:,-]+/).includes(term)?2:lab.includes(term)?1:0},  // name matches rank above tag matches
           res=emojiData.groups.map(g=>({g,items:g.items.filter(it=>parts.every(p=>it[1].includes(p))).map((it,i)=>[it,score(it),i]).sort((x,y)=>y[1]-x[1]||x[2]-y[2]).map(x=>x[0])})),
@@ -1026,6 +1038,12 @@ function openEmojiPicker(current,onPick,onClosed){let pickFirst=null;
         tabs.innerHTML=gs.map(x=>`<button type="button" class="ep-tab${x.id===tab?' on':''}" data-tab="${x.id}" role="tab" aria-selected="${x.id===tab}" title="${esc(x.name)}" aria-label="${esc(x.name)}">${x.icon}</button>`).join('');
         grid.innerHTML=`<div class="ep-label">${esc(g.name)}</div>`+g.items.map(cell).join('')}
       grid.scrollTop=0};
+    const tw=f.querySelector('.ep-tabwrap'),edges=()=>{const max=tabs.scrollWidth-tabs.clientWidth;tw.classList.toggle('at-start',tabs.scrollLeft<=2);tw.classList.toggle('at-end',tabs.scrollLeft>=max-2)};
+    tabs.addEventListener('scroll',edges,{passive:true});window.addEventListener('resize',edges);
+    tabs.addEventListener('wheel',e=>{if(Math.abs(e.deltaY)>Math.abs(e.deltaX)&&tabs.scrollWidth>tabs.clientWidth){tabs.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
+    tw.querySelector('.l').onclick=()=>tabs.scrollBy({left:-tabs.clientWidth*.66,behavior:'smooth'});tw.querySelector('.r').onclick=()=>tabs.scrollBy({left:tabs.clientWidth*.66,behavior:'smooth'});
+    const afterDraw=()=>{const on=tabs.querySelector('.ep-tab.on');if(on){const l=on.offsetLeft,r=l+on.offsetWidth;if(l<tabs.scrollLeft)tabs.scrollLeft=l-30;else if(r>tabs.scrollLeft+tabs.clientWidth)tabs.scrollLeft=r-tabs.clientWidth+30}edges()};
+    const draw0=draw;draw=()=>{draw0();afterDraw()};
     tabs.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data-stab]');if(!b||b.disabled)return;if(b.dataset.stab){stab=b.dataset.stab;draw();return}tab=b.dataset.tab;q.value='';draw()});
     grid.addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(b)pick(b.dataset.e)});
     q.addEventListener('input',()=>{if(emojiData){stab='all';draw()}});
@@ -1168,6 +1186,8 @@ document.addEventListener('click',e=>{
     case 'skill-new':skillForm();break;
     case 'habit':e.stopPropagation();toggleHabit(id);break;
     case 'goal-check':toggleGoal(id);break;
+    case 'heat':{const o=UI.openHeat||(UI.openHeat={});o[id]=!o[id];render();break}
+    case 'tg-details':{const tr=S.trees.find(x=>x.id===id);if(tr)goalSheet(tr);break}
     case 'tg-sheet':{const tr=S.trees.find(x=>x.id===id);if(tr)goalSheet(tr);break}
     case 't-open':{const n=findNode(id).node;if(n.children?.length){n.open=n.open===false;save();render()}break}
     case 't-done':toggleTask(id);break;
