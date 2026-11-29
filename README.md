@@ -50,7 +50,7 @@ XP Life installs like a normal app (its own icon and window, works offline) stra
 - **Android:** open the site in Chrome, open the ⋮ menu, then tap **Install app**.
 
 ## Inviting testers
-The app has no public sign-up, so only people you add can use it. In the [Firebase console](https://console.firebase.google.com), open your project → **Authentication** → **Users** → **Add user**, and enter the tester's email and a temporary password. Send them the site address and the install steps above; they can change the password with **Forgot password?** on the sign-in screen. Each account has its own separate progress. To remove someone, disable or delete their user there.
+The app has no public sign-up, so only people you add can use it. In the [Firebase console](https://console.firebase.google.com), open your project → **Authentication** → **Users** → **Add user**, and enter the tester's email and a temporary password. Send them the site address (or a short [Bitly](https://bitly.com) link such as `bit.ly/xplife`, which just forwards to it) and the install steps above; they can change the password with **Forgot password?** on the sign-in screen. Each account has its own separate progress. To remove someone, disable or delete their user there.
 
 ## Updates
 Every change pushed to `main` is live about a minute later on every installed copy. An app that's already open shows **XP Life was updated · Reload**; it never reloads on its own, so nothing you're typing or timing is cut off. When you change app files, bump `VERSION` in `sw.js` so the offline copy refreshes.
