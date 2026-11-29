@@ -205,6 +205,62 @@ function timerStop(){const t=T(),ms=elapsed();const isWork=t.mode!=='pomo'||t.ph
   const ok=isWork&&t.skillId&&ms>=60000&&logTime(t.skillId,ms/60000,label(t.mode));
   if(isWork&&ms>0&&!ok)toast(t.skillId?'Sessions under 1 minute are not logged':'Pick a skill to earn XP from timers');
   timerReset()}
+function timerStopOrSkip(){const t=T();if(t.mode==='pomo'&&t.phase!=='work'){t.phase='work';timerReset(true)}else timerStop()}
+/* ---------- pop-out timer: floats over other apps ---------- */
+// Computer (Chrome/Edge): a Document Picture-in-Picture mini window with the dial and Pause/Stop.
+// Phones and tablets: the dial drawn on a canvas and shown in the system's floating video player.
+let POP=null;
+const canDocPip=()=>'documentPictureInPicture' in window;
+const canVidPip=()=>{const v=document.createElement('video');return!!((document.pictureInPictureEnabled&&v.requestPictureInPicture)||typeof v.webkitSetPresentationMode==='function')&&!!HTMLCanvasElement.prototype.captureStream};
+const canPop=()=>canDocPip()||canVidPip();
+function timerState(){const t=T(),e=elapsed(),active=t.running||t.acc>0;let shown,pct;
+  if(t.mode==='stopwatch'){shown=e;pct=(e%3600000)/3600000}else{shown=t.duration-e;pct=t.duration?Math.min(1,e/t.duration):0}
+  const label=t.mode==='pomo'?({work:'Focus',short:'Short break',long:'Long break'}[t.phase]):t.mode==='stopwatch'?'Stopwatch':'Countdown';
+  return{t,active,shown,pct,label:label+(active&&!t.running?' · paused':''),sk:getSkill(t.skillId)}}
+const popFont=f=>new URL('fonts/'+f,location.href).href;
+const POP_CSS=()=>`@font-face{font-family:"ArcadeClassic";src:url(${popFont('ArcadeClassic.ttf')})}@font-face{font-family:"DotGothic16";src:url(${popFont('DotGothic16.woff2')})}@font-face{font-family:"Pixelify Sans";src:url(${popFont('PixelifySans-600.woff2')})}
+  html,body{margin:0;height:100%;background:#140a2b;color:#efe9ff;font-family:"DotGothic16",system-ui,sans-serif;overflow:hidden;user-select:none}
+  body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;box-sizing:border-box}
+  .pp{position:relative;width:min(78vw,calc(100vh - 64px));aspect-ratio:1}.pp svg{width:100%;height:100%}
+  .tk{fill:rgba(255,255,255,.1)}.tk.on{fill:#a97dff}
+  .pt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+  .pt span,.pt small{font-size:12px;color:#a99cd0}.pt small{margin-top:2px;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pt b{font-family:"ArcadeClassic","Pixelify Sans",monospace;font-weight:400;font-size:clamp(26px,15vw,64px);line-height:1;margin:4px 0}
+  .pb{display:flex;gap:6px}button{font:inherit;font-size:13px;border:0;cursor:pointer;padding:6px 12px;color:#160d2a;background:linear-gradient(to top,#6a45c0 3px,#a97dff 3px)}
+  button.g{color:#efe9ff;background:linear-gradient(to top,rgba(0,0,0,.35) 3px,rgba(255,255,255,.1) 3px)}button[hidden]{display:none}`;
+async function popTimer(){
+  if(POP&&POP.kind==='doc'&&POP.win&&!POP.win.closed){POP.win.focus();return}
+  if(POP&&POP.kind==='vid'&&document.pictureInPictureElement)return;
+  if(canDocPip()){try{popDoc(await documentPictureInPicture.requestWindow({width:240,height:290}));return}catch(e){console.warn('doc pip',e)}}
+  if(canVidPip()){try{await popVideo();return}catch(e){console.warn('video pip',e);popClear()}}
+  toast('This browser can’t pop the timer out. Try Chrome, Edge or Safari.',true)}
+function popDoc(win){const d=win.document;d.head.innerHTML=`<meta charset="utf-8"><title>XP Life timer</title><style>${POP_CSS()}</style>`;
+  d.body.innerHTML=`<div class="pp"><svg viewBox="0 0 260 260" shape-rendering="crispEdges" aria-hidden="true"><g id="pr">${TICKS}</g></svg><div class="pt"><span id="pl"></span><b id="pv"></b><small id="ps"></small></div></div>
+    <div class="pb"><button id="pa"></button><button id="po" class="g"></button></div>`;
+  d.getElementById('pa').onclick=()=>{T().running?timerPause():timerStart();popUpdate()};
+  d.getElementById('po').onclick=()=>{timerStopOrSkip();popUpdate()};
+  win.addEventListener('pagehide',()=>{if(POP&&POP.win===win)POP=null});
+  POP={kind:'doc',win};win.setInterval(popUpdate,500);popUpdate()}   // the mini window's own clock keeps ticking while this tab is in the background
+async function popVideo(){const c=document.createElement('canvas');c.width=c.height=260;const v=document.createElement('video');
+  v.muted=true;v.playsInline=true;v.setAttribute('playsinline','');v.className='pop-vid';
+  POP={kind:'vid',c,v,x:c.getContext('2d')};popUpdate();v.srcObject=c.captureStream(4);document.body.appendChild(v);
+  await v.play();
+  if(v.requestPictureInPicture)await v.requestPictureInPicture();else v.webkitSetPresentationMode('picture-in-picture');
+  const off=()=>{if(POP&&POP.v===v)popClear()};v.addEventListener('leavepictureinpicture',off);v.addEventListener('webkitpresentationmodechanged',()=>{if(v.webkitPresentationMode==='inline')off()});
+  v.addEventListener('pause',()=>{if(POP&&POP.v===v)v.play().catch(()=>{})});   // the player's pause button pauses the timer, not the picture
+  if('mediaSession' in navigator)try{navigator.mediaSession.setActionHandler('play',()=>{timerStart();popUpdate()});navigator.mediaSession.setActionHandler('pause',()=>{timerPause();popUpdate()})}catch(e){}
+  clearInterval(POP.tick);POP.tick=setInterval(popUpdate,1000)}
+function popClear(){if(!POP)return;if(POP.v){clearInterval(POP.tick);POP.v.srcObject=null;POP.v.remove()}POP=null}
+function popUpdate(){if(!POP||!S||!SY.uid)return;const s=timerState(),txt=fmtClock(s.shown);
+  if(POP.kind==='doc'){const w=POP.win;if(!w||w.closed){POP=null;return}const d=w.document,g=d.getElementById('pr');if(!g)return;
+    d.getElementById('pv').textContent=txt;d.getElementById('pl').textContent=s.label;d.getElementById('ps').textContent=s.sk?s.sk.emoji+' '+s.sk.name:'';
+    const n=Math.round(s.pct*g.children.length);if(g._n!==n){g._n=n;[...g.children].forEach((r,i)=>r.classList.toggle('on',i<n))}
+    d.getElementById('pa').textContent=s.t.running?'Pause':s.t.acc>0?'Resume':'Start';const o=d.getElementById('po');o.hidden=!s.active;o.textContent=s.t.mode==='pomo'&&s.t.phase!=='work'?'Skip break':'Stop & log';
+    d.title=txt+' · '+s.label;return}
+  const x=POP.x,n=Math.round(s.pct*RING_CELLS.length);x.fillStyle='#140a2b';x.fillRect(0,0,260,260);
+  RING_CELLS.forEach(([cx,cy],q)=>{x.fillStyle=q<n?'#a97dff':'#2b2244';x.fillRect(cx,cy,8,8)});
+  x.textAlign='center';x.textBaseline='middle';x.fillStyle='#ffffff';x.font=`${s.shown>=3600000?40:56}px ArcadeClassic, "Pixelify Sans", monospace`;x.fillText(txt,130,134);
+  x.fillStyle='#b9a8e6';x.font='15px DotGothic16, sans-serif';x.fillText(s.label,130,88);if(s.sk)x.fillText(s.sk.name.slice(0,22),130,180)}
 const label=m=>({pomo:'Pomodoro',stopwatch:'Stopwatch',countdown:'Countdown'}[m]);
 function timerFinish(){const t=T();beep();vibrate([200,100,200]);
   if(t.mode==='countdown'){notify('Countdown finished','Nice work!');const min=t.duration/60000;t.running=false;t.acc=0;
@@ -217,7 +273,7 @@ function timerFinish(){const t=T();beep();vibrate([200,100,200]);
     save();render()}}
 setInterval(()=>{const t=S.timer;if(t&&t.running&&t.mode!=='stopwatch'&&elapsed()>=t.duration)timerFinish();updateTimerUI();
   if(dkey()!==UI.today){UI.today=dkey();applyPenalties();render()}},250);
-function updateTimerUI(){const t=S.timer;const pill=$('#tpill');
+function updateTimerUI(){const t=S.timer;const pill=$('#tpill');popUpdate();
   if(t&&(t.running||t.acc>0)){const v=t.mode==='stopwatch'?elapsed():t.duration-elapsed();if(pill){pill.classList.remove('hidden');pill.textContent=(t.running?'⏱ ':'⏸ ')+fmtClock(v)}}
   else if(pill)pill.classList.add('hidden');
   const el=$('#tm-time');if(!el||!t)return;
@@ -320,8 +376,9 @@ function vTasks(){
 }
 
 // The focus dial: a pixel-art circle of blocks on a 10-unit grid (cells 10.5–11.5 cells from the centre), lit clockwise from 12 o'clock.
-const TICKS=(()=>{const c=[];for(let i=-12;i<=12;i++)for(let j=-12;j<=12;j++){const d=Math.hypot(i,j);if(d>=10.5&&d<=11.5)c.push([i,j,(Math.atan2(i,-j)+2*Math.PI)%(2*Math.PI)])}
-  return c.sort((a,b)=>a[2]-b[2]).map(([i,j])=>`<rect class="tk" x="${126+10*i}" y="${126+10*j}" width="8" height="8"/>`).join('')})();
+const RING_CELLS=(()=>{const c=[];for(let i=-12;i<=12;i++)for(let j=-12;j<=12;j++){const d=Math.hypot(i,j);if(d>=10.5&&d<=11.5)c.push([i,j,(Math.atan2(i,-j)+2*Math.PI)%(2*Math.PI)])}
+  return c.sort((a,b)=>a[2]-b[2]).map(([i,j])=>[126+10*i,126+10*j])})();
+const TICKS=RING_CELLS.map(([x,y])=>`<rect class="tk" x="${x}" y="${y}" width="8" height="8"/>`).join('');
 function timerCard(){
   const t=T();if(UI.timerMode!==t.mode&&!(t.running||t.acc>0))t.mode=UI.timerMode;UI.timerMode=t.mode;
   if(!t.running&&t.acc===0)t.duration=t.mode==='pomo'?S.settings[t.phase==='work'?'work':t.phase]*60000:t.mode==='countdown'?t.cdMin*60000:0;
@@ -340,6 +397,7 @@ function timerCard(){
       ${t.running?`<button class="btn" data-act="t-pause">Pause</button>`:`<button class="btn" data-act="t-start">${t.acc>0?'Resume':'Start'}</button>`}
       ${active?`<button class="btn ghost" data-act="t-stop">${t.mode==='pomo'&&t.phase!=='work'?'Skip break':'Stop & log'}</button><button class="btn ghost" data-act="t-reset">Discard</button>`:''}
     </div>
+    ${canPop()?'<button type="button" class="btn sm ghost t-pop" data-act="t-pop" title="Keep the timer on screen while you use other apps">⧉ Pop out</button>':''}
     <label class="f t-left">Skill for this session</label>
     <select data-change="t-skill">${'<option value="">— None —</option>'+S.skills.map(s=>`<option value="${s.id}" ${s.id===t.skillId?'selected':''}>${esc(s.emoji)} ${esc(s.name)}</option>`).join('')}</select>
     <div class="faint fs-78 mt-10">${rate} · 1 🪙 per ${MIN_PER_GOLD} min</div>
@@ -1759,7 +1817,8 @@ document.addEventListener('click',e=>{
     case 't-mode':{const t=T();if((t.running||t.acc>0)&&t.mode!==v){toast('Stop or discard the current timer first');break}UI.timerMode=v;t.mode=v;t.phase='work';timerReset();break}
     case 't-start':timerStart();break;
     case 't-pause':timerPause();break;
-    case 't-stop':{const t=T();if(t.mode==='pomo'&&t.phase!=='work'){t.phase='work';timerReset(true)}else timerStop();break}
+    case 't-stop':timerStopOrSkip();break;
+    case 't-pop':popTimer();break;
     case 't-reset':if(elapsed()<60000||confirm('Discard this session without logging it?'))timerReset();break;
     case 'cd-set':T().cdMin=Number(v);timerReset();break;
     case 'cd-custom':sheet(`<h3>Custom countdown</h3><div class="row-g"><div class="grow"><label class="f">Hours</label><input type="number" name="h" min="0" max="12" value="0" inputmode="numeric"></div><div class="grow"><label class="f">Minutes</label><input type="number" name="m" min="0" max="59" value="20" inputmode="numeric"></div></div><div class="acts"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn">Set</button></div>`,
