@@ -224,11 +224,11 @@ function render(){
     <button class="icon-btn ${UI.view==='cal'?'on':''}" data-act="tab" data-v="cal" aria-label="Calendar">${IC.cal}</button>
     <button class="icon-btn" data-act="settings" aria-label="Settings" ${SY.uid?`data-sync="${syncState}"`:''}>${IC.gear}</button>`;
   $('#tabs').innerHTML=Object.entries(PAGES).map(([k,l])=>`<button class="${UI.view===k?'on':''} ${BAR.includes(k)?'':'x'}" data-act="tab" data-v="${k}">${IC[k]}<span>${l}</span></button>`).join('');
-  const v=$('#view'),tb=$('#tboard');if(tb&&UI.treeId)(UI.treeScroll||(UI.treeScroll={}))[UI.treeId]=tb.scrollLeft;
+  const v=$('#view'),wy=window.scrollY;
   if(UI.view==='timer')UI.view='home';
   if(UI.view!=='tree'||!UI.treeId){UI.treeSel=null;UI.selMode=false}
   v.innerHTML=(({home:vHome,tasks:vTasks,cal:vCal,shop:vShop,stats:vStats,radar:vRadar,decide:vDecide,tree:vTree})[UI.view]||vHome)();
-  if(UI.view==='tree')mountTree();
+  if(UI.view==='tree'){mountTree();if(UI.treeId&&window.scrollY!==wy)window.scrollTo(0,wy)}   // redraws never move the page on the tree
   updateTimerUI();
   renderFloat();
   cmpMount(cf);fabUpdate();
@@ -641,14 +641,12 @@ function treeView(tr){const st=treeStats(tr),roots=tr.nodes.filter(n=>!n.parentI
     <div class="bar mt-12"><i style="width:${(st.pct*100).toFixed(1)}%"></i></div>
     ${tr.desc?`<div class="desc-t">${esc(tr.desc)}</div>`:''}${left?`<div class="faint fs-76 mt-8">${left} XP still to earn from skills, plus a bonus for completing the goal</div>`:''}</div>`}
   <div class="card tree-card">
-    <div class="tree-tools">${sel.length?`<span class="tsel"><b>${sel.length} selected</b><button type="button" class="btn sm danger" data-act="ts-del">Delete</button><button type="button" class="btn sm ghost" data-act="ts-clear">Clear</button></span>`
-      :`<span class="faint fs-76">${!tr.nodes.length?'Tap <b>+</b> under your goal to add a skill':UI.selMode?'Drag a box or tap skills to select them':'Drag to move · drag empty space to select · <b>+</b> add · <b>−</b> remove'}</span>`}
-      <span class="row-g">${tr.nodes.length?`<button type="button" class="btn sm ghost${UI.selMode?' on':''}" data-act="ts-mode" aria-pressed="${!!UI.selMode}">${UI.selMode?'Done':'☐ Select'}</button>`:''}${tr.nodes.length>1?`<button type="button" class="btn sm ghost" data-act="tg-tidy" data-id="${tr.id}">⤧ Tidy up</button>`:''}</span></div>
-    <div class="tboard${UI.selMode?' selmode':''}" id="tboard"><div class="tcanvas"><svg class="tlinks" aria-hidden="true"></svg>
+    <div class="tree-tools">${treeTools(tr)}</div>
+    <div class="tboard${UI.selMode?' selmode':''}" id="tboard"><div class="tzoom" aria-label="Zoom"><button type="button" data-z="out" aria-label="Zoom out">−</button><button type="button" data-z="100" class="tz-pct" aria-label="Zoom to 100%">100%</button><button type="button" data-z="in" aria-label="Zoom in">+</button><button type="button" data-z="fit" aria-label="Fit the whole tree">Fit</button></div><div class="tcanvas"><svg class="tlinks" aria-hidden="true"></svg>
       <div class="tnode tgoal ${tr.doneAt?'done':''}" data-node="goal"><button type="button" class="tn-body" data-act="tg-edit" data-id="${tr.id}"><div class="tring">${ringSVG(st.pct,38)}<span class="te">${esc(tr.emoji)}</span></div><b>${esc(tr.goal)}</b><small>Main goal</small></button>
         <button type="button" class="tn-add" data-act="tn-new" data-id="${tr.id}" title="Add a skill" aria-label="Add a skill to this goal">+</button></div>
       ${tr.nodes.map(node).join('')}</div></div>
-    ${roots.length?'<div class="faint fs-76 t-center mt-8">Tap a skill to focus, log time or see details. Locked skills open when the one above is done. On a phone or tablet, press and hold a skill to pick it up.</div>':`<div class="empty p-10">Add the first skill on the path to your goal.<br><br><button class="btn sm" data-act="tn-new" data-id="${tr.id}">+ Add skill</button></div>`}</div>`}
+    ${roots.length?'<div class="faint fs-76 t-center mt-8">Tap a skill to focus, log time or see details. Locked skills open when the one above is done. On a phone or tablet, press and hold a skill to pick it up, drag empty space to move around and pinch to zoom.</div>':`<div class="empty p-10">Add the first skill on the path to your goal.<br><br><button class="btn sm" data-act="tn-new" data-id="${tr.id}">+ Add skill</button></div>`}</div>`}
 /* ---------- skill tree board: layout, lines, dragging ---------- */
 const TB={W:112,H:184};
 // Places skills that have no position yet (or all of them when full=true) in a tidy top-down tree.
@@ -664,17 +662,35 @@ function layoutTree(tr,onlyMissing){const kids=pid=>tr.nodes.filter(n=>(n.parent
       let x=sib.length?Math.max(...sib.map(c=>c.x))+TB.W:px,y=sib.length?Math.round(sib.reduce((a,c)=>a+c.y,0)/sib.length):py+TB.H,guard=0;
       while(busy(x,y)&&guard++<300)x+=TB.W;n.x=x;n.y=y}}
   for(const n of tr.nodes)if(n.x==null){n.x=tr.gx;n.y=tr.gy+TB.H}}
-// Puts every node at its stored position. freeze=true keeps the current centring (used while dragging).
+// Puts every node at its stored position on the canvas. Canvas coordinates stay positive: when a skill is dropped
+// above or left of everything, the offset grows and the view shifts the other way, so nothing jumps on screen.
 function placeBoard(board,tr,freeze){const cv=board.querySelector('.tcanvas');if(!cv||tr.gx==null)return;
   const P=[[tr.gx,tr.gy],...tr.nodes.map(n=>[n.x,n.y])],xs=P.map(p=>p[0]),ys=P.map(p=>p[1]);
   const minX=Math.min(...xs)-56,maxX=Math.max(...xs)+56,minY=Math.min(...ys)-56,maxY=Math.max(...ys)+130,V=UI.treeOff||(UI.treeOff={});
-  let o=V[tr.id],sx=0,sy=0;
-  if(!o){const cw=Math.max(board.clientWidth,maxX-minX);o=V[tr.id]={ox:Math.round((cw-(maxX-minX))/2-minX),oy:Math.round(-minY)}}
+  let o=V[tr.id],sx=0,sy=0;if(!o)o=V[tr.id]={ox:-minX,oy:-minY};
   if(!freeze){if(minX+o.ox<0){sx=-(minX+o.ox);o.ox+=sx}if(minY+o.oy<0){sy=-(minY+o.oy);o.oy+=sy}}
-  board._off=o;cv.style.width=Math.max(board.clientWidth,Math.round(maxX+o.ox))+'px';cv.style.height=Math.round(maxY+o.oy)+'px';
+  board._off=o;cv.style.width=Math.round(maxX+o.ox)+'px';cv.style.height=Math.round(maxY+o.oy)+'px';
   for(const el of cv.querySelectorAll('.tnode')){const id=el.dataset.node,g=id==='goal',n=g?null:tr.nodes.find(x=>x.id===id);if(!g&&!n)continue;
     el.style.left=Math.round((g?tr.gx:n.x)+o.ox-(g?65:48))+'px';el.style.top=Math.round((g?tr.gy:n.y)+o.oy-(g?42:32))+'px'}
+  const v=UI.tv&&UI.tv[tr.id];if(v&&(sx||sy)){v.x-=sx*v.z;v.y-=sy*v.z;applyView(board,tr)}
   drawLinks(board,tr);return[sx,sy]}
+/* the board is a window onto the canvas: pan (x, y) and zoom (z), remembered per tree */
+const ZMIN=.3,ZMAX=2;
+const view=tr=>(UI.tv||(UI.tv={}))[tr.id];
+function applyView(board,tr){const v=view(tr),cv=board.querySelector('.tcanvas');if(!v||!cv)return;
+  const W=board.clientWidth,H=board.clientHeight,w=cv.offsetWidth*v.z,hh=cv.offsetHeight*v.z,keep=80;   // always keep a bit of the tree on screen
+  v.x=Math.min(W-keep,Math.max(keep-w,v.x));v.y=Math.min(H-keep,Math.max(keep-hh,v.y));
+  cv.style.transform=`translate(${Math.round(v.x)}px,${Math.round(v.y)}px) scale(${v.z})`;const p=board.querySelector('.tz-pct');if(p)p.textContent=Math.round(v.z*100)+'%'}
+// Show the whole tree (never bigger than maxZ, never smaller than minZ), goal at the top. If it's still too big,
+// keep the goal centred at the top so the tree reads from there.
+function fitView(board,tr,maxZ,minZ=ZMIN){const cv=board.querySelector('.tcanvas'),zc=board.querySelector('.tzoom'),W=board.clientWidth,H=board.clientHeight,w=cv.offsetWidth,hh=cv.offsetHeight,o=board._off||{ox:0};
+  const top=zc&&zc.offsetTop<40?zc.offsetTop+zc.offsetHeight+6:12;   // phone: the zoom control sits at the top, start below it
+  const z=Math.max(minZ,Math.min(maxZ,(W-24)/w,(H-top-12)/hh));UI.tv[tr.id]={z,x:w*z<=W-24?(W-w*z)/2:W/2-(tr.gx+o.ox)*z,y:top};applyView(board,tr)}
+// Zoom so the canvas point under (cx, cy) (board coordinates) stays where it is.
+function zoomAt(board,tr,z,cx,cy){const v=view(tr);z=Math.max(ZMIN,Math.min(ZMAX,z));const px=(cx-v.x)/v.z,py=(cy-v.y)/v.z;v.z=z;v.x=cx-px*z;v.y=cy-py*z;applyView(board,tr)}
+// Pan just enough to show a skill (a new one, say).
+function showNode(board,tr,el){const v=view(tr),W=board.clientWidth,H=board.clientHeight,l=el.offsetLeft*v.z+v.x,t=el.offsetTop*v.z+v.y,w=el.offsetWidth*v.z,hh=el.offsetHeight*v.z;
+  if(l<8||l+w>W-8)v.x+=W/2-(l+w/2);if(t<8||t+hh>H-8)v.y+=H/2-(t+hh/2);applyView(board,tr)}
 function drawLinks(board,tr){const svg=board.querySelector('.tlinks'),cv=board.querySelector('.tcanvas');if(!svg)return;
   svg.setAttribute('width',cv.offsetWidth);svg.setAttribute('height',cv.offsetHeight);
   const el=id=>cv.querySelector(`.tnode[data-node="${id}"]`);let h='';
@@ -684,72 +700,107 @@ function drawLinks(board,tr){const svg=board.querySelector('.tlinks'),cv=board.q
   svg.innerHTML=h}
 function mountTree(){const board=$('#tboard'),tr=S.trees.find(x=>x.id===UI.treeId);if(!board||!tr)return;
   if(tr.gx==null||tr.nodes.some(n=>n.x==null)){layoutTree(tr,tr.gx!=null);save()}
-  const fresh=!(UI.treeOff&&UI.treeOff[tr.id]);placeBoard(board,tr);const sl=UI.treeScroll&&UI.treeScroll[tr.id];
-  if(UI.freshNode){const el=board.querySelector(`.tnode[data-node="${UI.freshNode}"]`);UI.freshNode=null;if(el){el.classList.add('fresh');setTimeout(()=>{try{el.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}},30)}}
-  board.scrollLeft=!fresh&&sl!=null?sl:Math.max(0,(board.querySelector('.tcanvas').offsetWidth-board.clientWidth)/2);UI.treeW=board.clientWidth;bindTreeDrag(board,tr)}
-function resetTreeView(id){if(UI.treeOff)delete UI.treeOff[id];if(UI.treeScroll)delete UI.treeScroll[id]}
+  placeBoard(board,tr);if(view(tr))applyView(board,tr);else fitView(board,tr,1,.6);   // opening a tree: fit it, but stay readable
+  if(UI.freshNode){const el=board.querySelector(`.tnode[data-node="${UI.freshNode}"]`);UI.freshNode=null;if(el){el.classList.add('fresh');showNode(board,tr,el)}}
+  bindTreeDrag(board,tr)}
+function resetTreeView(id){if(UI.treeOff)delete UI.treeOff[id];if(UI.tv)delete UI.tv[id]}
+// The bar above the board: hints, or "N selected · Delete · Clear", plus Select and Tidy up.
+function treeTools(tr){const sel=selIds(tr);
+  return`${sel.length?`<span class="tsel"><b>${sel.length} selected</b><button type="button" class="btn sm danger" data-act="ts-del">Delete</button><button type="button" class="btn sm ghost" data-act="ts-clear">Clear</button></span>`
+      :`<span class="faint fs-76">${!tr.nodes.length?'Tap <b>+</b> under your goal to add a skill':UI.selMode?'Drag a box or tap skills to select them':matchMedia('(pointer:fine)').matches?'Scroll to move · Ctrl + scroll to zoom · hold Space to pan · drag empty space to select':'Drag to move around · pinch to zoom · press and hold a skill to move it'}</span>`}
+      <span class="row-g">${tr.nodes.length?`<button type="button" class="btn sm ghost${UI.selMode?' on':''}" data-act="ts-mode" aria-pressed="${!!UI.selMode}">${UI.selMode?'Done':'☐ Select'}</button>`:''}${tr.nodes.length>1?`<button type="button" class="btn sm ghost" data-act="tg-tidy" data-id="${tr.id}">⤧ Tidy up</button>`:''}</span>`}
+// Selection changes don't redraw the page: only the highlights and the bar update.
+function updateSel(tr){const b=$('#tboard'),s=selIds(tr);if(!b)return;b.querySelectorAll('.tnode[data-node]').forEach(el=>el.classList.toggle('sel',s.includes(el.dataset.node)));const t=$('.tree-tools');if(t)t.innerHTML=treeTools(tr)}
 // Selected skills on the board (several can be moved or deleted together).
 const selIds=tr=>UI.treeSel&&UI.treeSel.tree===tr.id?UI.treeSel.ids.filter(id=>tr.nodes.some(n=>n.id===id)):[];
 function setSel(tr,ids){UI.treeSel=ids.length?{tree:tr.id,ids:[...new Set(ids)]}:null}
 // Drag a skill (and its whole branch) anywhere. Mouse/pen: drag right away. Touch: press and hold, then drag.
-function bindTreeDrag(board,tr){if(board._drag)return;board._drag=true;let d=null,m=null,raf=0;
+function bindTreeDrag(board,tr){if(board._drag)return;board._drag=true;let d=null,m=null,pan=null,pinch=null,raf=0;const touches=new Map();
   const posOf=id=>id==='goal'?{x:tr.gx,y:tr.gy}:(n=>({x:n.x,y:n.y}))(tr.nodes.find(n=>n.id===id));
   const setPos=(id,x,y)=>{if(id==='goal'){tr.gx=x;tr.gy=y}else{const n=tr.nodes.find(n=>n.id===id);if(n){n.x=x;n.y=y}}};
   const cv=()=>board.querySelector('.tcanvas');
-  const apply=()=>{if(!d)return;const dx=d.lx-d.sx+(board.scrollLeft-d.sl),dy=d.ly-d.sy+(window.scrollY-d.wy);
+  // the click a drag/pan/pinch ends with is ignored (only that one: a real click right after still works)
+  const swallow=()=>{board._swallow=true;clearTimeout(board._swT);board._swT=setTimeout(()=>board._swallow=false,350)};
+  // screen point → canvas point (canvas units, before the zoom)
+  const toC=(x,y)=>{const r=board.getBoundingClientRect(),v=view(tr);return{x:(x-r.left-v.x)/v.z,y:(y-r.top-v.y)/v.z}};
+  const apply=()=>{if(!d)return;const p=toC(d.lx,d.ly),dx=p.x-d.p0.x,dy=p.y-d.p0.y;
     for(const i of d.ids)setPos(i,Math.round(d.start[i].x+dx),Math.round(d.start[i].y+dy));
     if(!raf)raf=requestAnimationFrame(()=>{raf=0;placeBoard(board,tr,true)})};
-  // near an edge while dragging a skill or drawing a selection box: scroll the board / page
-  const edgeScroll=()=>{const g=d&&d.lifted?d:m&&m.moved?m:null;if(!g)return;const r=board.getBoundingClientRect();let sx=0,sy=0;
-    if(g.moved){if(g.lx<r.left+36)sx=-12;else if(g.lx>r.right-36)sx=12;if(g.ly<64)sy=-12;else if(g.ly>innerHeight-84)sy=12}
-    if(sx)board.scrollLeft+=sx;if(sy)window.scrollBy(0,sy);if(sx||sy){if(g===d)apply();else marq()}requestAnimationFrame(edgeScroll)};
+  // near the board's edge while dragging a skill or drawing a selection box: move the view
+  const edgeScroll=()=>{const g=d&&d.lifted?d:m&&m.moved?m:null;if(!g)return;const r=board.getBoundingClientRect(),v=view(tr);let sx=0,sy=0;
+    if(g.moved){if(g.lx<r.left+36)sx=12;else if(g.lx>r.right-36)sx=-12;if(g.ly<r.top+36)sy=12;else if(g.ly>r.bottom-36)sy=-12}
+    if(sx||sy){v.x+=sx;v.y+=sy;applyView(board,tr);if(g===d)apply();else marq()}requestAnimationFrame(edgeScroll)};
   const lift=()=>{d.lifted=true;UI.treeDragging=true;board.classList.add('dragging');
-    if(d.clearSel){UI.treeSel=null;board.querySelectorAll('.tnode.sel').forEach(x=>x.classList.remove('sel'));UI.renderPending=true}   // dragging an unselected skill drops the selection
+    if(d.clearSel){UI.treeSel=null;updateSel(tr)}   // dragging an unselected skill drops the selection
     for(const i of d.ids){const x=board.querySelector(`.tnode[data-node="${i}"]`);if(x)x.classList.add('lifted')}
     if(d.touch)vibrate(12);try{board.setPointerCapture(d.pid)}catch(e){}requestAnimationFrame(edgeScroll)};
   const finish=cancelled=>{const was=d;d=null;clearTimeout(was.timer);if(!was.lifted)return;
     board.classList.remove('dragging');board.querySelectorAll('.lifted').forEach(x=>x.classList.remove('lifted'));
-    UI.treeDragging=false;board._suppress=Date.now();
-    if(was.moved){const[sx,sy]=placeBoard(board,tr);if(sx)board.scrollLeft+=sx;if(sy)window.scrollBy(0,sy);
-      const el=board.querySelector(`.tnode[data-node="${was.id}"]`);if(el){const l=el.offsetLeft-board.scrollLeft,r=l+el.offsetWidth;   // keep the dropped skill in view
-        if(l<4)board.scrollLeft+=l-8;else if(r>board.clientWidth-4)board.scrollLeft+=r-board.clientWidth+8}
-      save()}
+    UI.treeDragging=false;swallow();if(was.moved){placeBoard(board,tr);save();const el=board.querySelector(`.tnode[data-node="${was.id}"]`);if(el)showNode(board,tr,el)}   // dropped past the edge: bring it back into view
     if(UI.renderPending){UI.renderPending=false;render()}};
   // Selection box: drag on empty board space (mouse/pen, or touch in Select mode); every skill it touches is selected.
-  const marq=()=>{if(!m)return;const c=cv(),cr=c.getBoundingClientRect(),x=m.lx-cr.left,y=m.ly-cr.top,
-      L=Math.min(m.cx,x),T=Math.min(m.cy,y),R=Math.max(m.cx,x),B=Math.max(m.cy,y);
+  const marq=()=>{if(!m)return;const c=cv(),p=toC(m.lx,m.ly),L=Math.min(m.c0.x,p.x),T=Math.min(m.c0.y,p.y),R=Math.max(m.c0.x,p.x),B=Math.max(m.c0.y,p.y);
     Object.assign(m.box.style,{left:L+'px',top:T+'px',width:(R-L)+'px',height:(B-T)+'px'});const ids=new Set(m.base);
     for(const el of c.querySelectorAll('.tnode:not(.tgoal)')){const b=el.querySelector('.tn-body'),l=el.offsetLeft,t=el.offsetTop,r=l+el.offsetWidth,bt=t+(b?b.offsetHeight:el.offsetHeight);
-      const hit=l<R&&r>L&&t<B&&bt>T;if(hit)ids.add(el.dataset.node);el.classList.toggle('sel',ids.has(el.dataset.node))}
+      if(l<R&&r>L&&t<B&&bt>T)ids.add(el.dataset.node);el.classList.toggle('sel',ids.has(el.dataset.node))}
     m.ids=[...ids]};
-  const marqEnd=cancelled=>{const was=m;m=null;if(!was.moved){if(!cancelled&&!was.add&&selIds(tr).length){setSel(tr,[]);render()}return}
-    was.box.remove();board.classList.remove('marquee');UI.treeDragging=false;board._suppress=Date.now();
-    if(!cancelled)setSel(tr,was.ids);UI.renderPending=false;render()};
-  board.addEventListener('pointerdown',e=>{if(d||m||e.button>0)return;const el=e.target.closest('.tnode');
-    if(!el){if(e.pointerType==='touch'&&!UI.selMode)return;const br=board.getBoundingClientRect();
-      if(e.clientY>br.top+board.clientHeight||e.clientX>br.left+board.clientWidth)return;   // the scrollbar
-      const cr=cv().getBoundingClientRect(),add=e.shiftKey||e.ctrlKey||e.metaKey;
-      m={pid:e.pointerId,sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,cx:e.clientX-cr.left,cy:e.clientY-cr.top,add,base:add?selIds(tr):[],ids:[],moved:false};
+  const marqEnd=cancelled=>{const was=m;m=null;if(!was.moved){if(!cancelled&&!was.add&&selIds(tr).length){setSel(tr,[]);updateSel(tr)}return}
+    was.box.remove();board.classList.remove('marquee');UI.treeDragging=false;swallow();
+    setSel(tr,cancelled?was.base:was.ids);updateSel(tr);if(UI.renderPending){UI.renderPending=false;render()}};
+  const stopAll=()=>{if(d){clearTimeout(d.timer);if(d.lifted)finish(true);else d=null}if(m){if(m.box)m.box.remove();board.classList.remove('marquee');m=null;UI.treeDragging=false}pan=null;board.classList.remove('panning')};
+  const startPan=(e)=>{const v=view(tr);pan={pid:e.pointerId,sx:e.clientX,sy:e.clientY,x0:v.x,y0:v.y,moved:false};board.classList.add('panning');try{board.setPointerCapture(e.pointerId)}catch(x){}};
+  board.addEventListener('pointerdown',e=>{
+    if(e.target.closest('.tzoom'))return;
+    if(e.pointerType==='touch'){touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      if(touches.size===2){stopAll();const[a,b]=[...touches.values()],v=view(tr),r=board.getBoundingClientRect();   // two fingers: pinch to zoom
+        pinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1,z0:v.z,c:{x:((a.x+b.x)/2-r.left-v.x)/v.z,y:((a.y+b.y)/2-r.top-v.y)/v.z}};return}
+      if(touches.size>2)return}
+    if(d||m||pan)return;
+    if(e.button===1||(UI.hand&&e.button===0)){e.preventDefault();startPan(e);return}   // middle button, or Space held: hand tool
+    if(e.button>0)return;const el=e.target.closest('.tnode');
+    if(!el){const add=e.shiftKey||e.ctrlKey||e.metaKey;
+      if(e.pointerType==='touch'&&!UI.selMode){startPan(e);return}   // a finger on empty space moves around
+      m={pid:e.pointerId,sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,c0:toC(e.clientX,e.clientY),add,base:add?selIds(tr):[],ids:[],moved:false};
       if(e.pointerType!=='touch')e.preventDefault();return}
     if(e.target.closest('.tn-add,.tn-del'))return;
     const id=el.dataset.node,sel=selIds(tr),many=id!=='goal'&&sel.includes(id),ids=id==='goal'?['goal']:many?[...new Set(sel.flatMap(x=>descIds(tr,x)))]:descIds(tr,id),start={};for(const i of ids)start[i]=posOf(i);
-    d={id,ids,start,clearSel:!many&&sel.length>0,pid:e.pointerId,touch:e.pointerType==='touch',sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,sl:board.scrollLeft,wy:window.scrollY,lifted:false,moved:false};
+    d={id,ids,start,p0:toC(e.clientX,e.clientY),clearSel:!many&&sel.length>0,pid:e.pointerId,touch:e.pointerType==='touch',sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,lifted:false,moved:false};
     if(d.touch)d.timer=setTimeout(()=>{if(d&&!d.lifted)lift()},260)});
   board.addEventListener('pointermove',e=>{
+    if(e.pointerType==='touch'&&touches.has(e.pointerId))touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(pinch){if(touches.size<2)return;const[a,b]=[...touches.values()],r=board.getBoundingClientRect(),v=view(tr),z=Math.max(ZMIN,Math.min(ZMAX,pinch.z0*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d0));
+      v.z=z;v.x=(a.x+b.x)/2-r.left-pinch.c.x*z;v.y=(a.y+b.y)/2-r.top-pinch.c.y*z;applyView(board,tr);return}
+    if(pan&&e.pointerId===pan.pid){const v=view(tr);v.x=pan.x0+e.clientX-pan.sx;v.y=pan.y0+e.clientY-pan.sy;if(Math.abs(e.clientX-pan.sx)+Math.abs(e.clientY-pan.sy)>4)pan.moved=true;applyView(board,tr);return}
     if(m&&e.pointerId===m.pid){m.lx=e.clientX;m.ly=e.clientY;if(!m.moved){if(Math.abs(m.lx-m.sx)+Math.abs(m.ly-m.sy)<5)return;m.moved=true;UI.treeDragging=true;
         m.box=document.createElement('div');m.box.className='tmarq';cv().appendChild(m.box);board.classList.add('marquee');try{board.setPointerCapture(m.pid)}catch(x){}requestAnimationFrame(edgeScroll)}
       marq();return}
     if(!d||e.pointerId!==d.pid)return;d.lx=e.clientX;d.ly=e.clientY;const dist=Math.abs(d.lx-d.sx)+Math.abs(d.ly-d.sy);
-    if(!d.lifted){if(d.touch){if(dist>8){clearTimeout(d.timer);d=null}return}if(dist<4)return;lift()}
+    if(!d.lifted){if(d.touch){if(dist>8){clearTimeout(d.timer);const v=view(tr);pan={pid:d.pid,sx:d.sx,sy:d.sy,x0:v.x,y0:v.y,moved:true};d=null;board.classList.add('panning')}return}   // finger moved before the hold: it's a pan
+      if(dist<4)return;lift()}
     if(dist>2)d.moved=true;apply()});
-  board.addEventListener('pointerup',e=>{if(m&&e.pointerId===m.pid)return marqEnd(false);if(d&&e.pointerId===d.pid)finish(false)});
-  board.addEventListener('pointercancel',e=>{if(m&&e.pointerId===m.pid)return marqEnd(true);if(d&&e.pointerId===d.pid)finish(true)});
-  board.addEventListener('touchmove',e=>{if((d&&d.lifted)||(m&&m.moved))e.preventDefault()},{passive:false});
+  const up=(e,cancelled)=>{touches.delete(e.pointerId);if(pinch){if(touches.size<2){pinch=null;swallow()}return}
+    if(pan&&e.pointerId===pan.pid){if(pan.moved)swallow();else if(!cancelled&&!UI.hand&&selIds(tr).length&&!e.target.closest('.tnode')){setSel(tr,[]);updateSel(tr)}pan=null;board.classList.remove('panning');return}
+    if(m&&e.pointerId===m.pid)return marqEnd(cancelled);if(d&&e.pointerId===d.pid)finish(cancelled)};
+  board.addEventListener('pointerup',e=>up(e,false));board.addEventListener('pointercancel',e=>up(e,true));
   board.addEventListener('contextmenu',e=>{if(e.target.closest('.tnode'))e.preventDefault()});
-  board.addEventListener('click',e=>{if(board._suppress&&Date.now()-board._suppress<450){e.stopPropagation();e.preventDefault();return}
+  board.addEventListener('scroll',()=>{board.scrollLeft=0;board.scrollTop=0});   // focus can scroll even a clipped box; only the view moves the canvas
+  // Wheel: scroll around inside the tree (Shift = sideways). Ctrl / ⌘ + wheel, or a trackpad pinch: zoom at the pointer.
+  board.addEventListener('wheel',e=>{e.preventDefault();const v=view(tr);if(!v)return;const k=e.deltaMode===1?16:e.deltaMode===2?board.clientHeight:1,r=board.getBoundingClientRect();
+    if(e.ctrlKey||e.metaKey)zoomAt(board,tr,v.z*Math.exp(-e.deltaY*k*.0022),e.clientX-r.left,e.clientY-r.top);
+    else{let dx=e.deltaX*k,dy=e.deltaY*k;if(e.shiftKey&&!dx){dx=dy;dy=0}v.x-=dx;v.y-=dy;applyView(board,tr)}
+    if(d&&d.lifted)apply();else if(m&&m.moved)marq()},{passive:false});
+  board.querySelector('.tzoom').addEventListener('click',e=>{const b=e.target.closest('[data-z]');if(!b)return;e.stopPropagation();const v=view(tr),z=b.dataset.z;
+    if(z==='fit')fitView(board,tr,1.25);else zoomAt(board,tr,z==='100'?1:z==='in'?v.z*1.25:v.z/1.25,board.clientWidth/2,board.clientHeight/2)});
+  board.addEventListener('click',e=>{if(e.target.closest('.tzoom'))return;if(board._swallow||UI.hand){board._swallow=false;e.stopPropagation();e.preventDefault();return}
     // Select mode, or Shift / Ctrl / ⌘ + click: tapping a skill adds it to (or takes it out of) the selection instead of opening it
     const el=e.target.closest('.tnode:not(.tgoal)');if(!el||e.target.closest('.tn-add,.tn-del'))return;
-    if(UI.selMode||e.shiftKey||e.ctrlKey||e.metaKey){e.stopPropagation();e.preventDefault();const id=el.dataset.node,s=selIds(tr);setSel(tr,s.includes(id)?s.filter(x=>x!==id):[...s,id]);render()}},true)}
+    if(UI.selMode||e.shiftKey||e.ctrlKey||e.metaKey){e.stopPropagation();e.preventDefault();const id=el.dataset.node,s=selIds(tr);setSel(tr,s.includes(id)?s.filter(x=>x!==id):[...s,id]);updateSel(tr)}},true)}
+// Hold Space on the tree for the hand tool (like Photoshop): drag anywhere to move around.
+const typing=t=>t instanceof Element&&!!t.closest('input,textarea,select,[contenteditable]');
+document.addEventListener('keydown',e=>{if(e.code!=='Space'||UI.view!=='tree'||!UI.treeId||CX||typing(e.target)||document.querySelector('.backdrop,.pop'))return;
+  e.preventDefault();if(!UI.hand){UI.hand=true;const b=$('#tboard');if(b)b.classList.add('hand')}});
+document.addEventListener('keyup',e=>{if(e.code!=='Space'||!UI.hand)return;e.preventDefault();UI.hand=false;const b=$('#tboard');if(b)b.classList.remove('hand','panning')});
+window.addEventListener('blur',()=>{if(UI.hand){UI.hand=false;const b=$('#tboard');if(b)b.classList.remove('hand','panning')}});
 // Removes a skill and its sub-skills straight away; the toast offers Undo.
 function deleteBranch(tr,n){return deleteNodes(tr,[n.id])}
 // Removes skills (and everything under them) straight away; one Undo puts them all back.
@@ -1255,7 +1306,7 @@ window.addEventListener('resize',cmpReflow);document.addEventListener('scroll',c
 if(window.visualViewport){visualViewport.addEventListener('resize',cmpReflow);visualViewport.addEventListener('scroll',cmpReflow)}
 document.addEventListener('keydown',e=>{if(UI.view!=='tree'||!UI.treeId||CX||e.defaultPrevented)return;const tr=S.trees.find(x=>x.id===UI.treeId),s=tr?selIds(tr):[];if(!s.length)return;
   const t=e.target;if(t instanceof Element&&t.closest('input,textarea,select,[contenteditable]'))return;if(document.querySelector('.backdrop,.pop'))return;
-  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();deleteNodes(tr,s)}else if(e.key==='Escape'){setSel(tr,[]);render()}});
+  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();deleteNodes(tr,s)}else if(e.key==='Escape'){setSel(tr,[]);updateSel(tr)}});
 document.addEventListener('keydown',e=>{if(e.key!=='q'&&e.key!=='Q'||e.ctrlKey||e.metaKey||e.altKey||e.repeat||!SY.uid||CX)return;const t=e.target;
   if(t instanceof Element&&t.closest('input,textarea,select,[contenteditable]'))return;if(document.querySelector('.backdrop,.pop,.drawer-wrap'))return;e.preventDefault();quickAdd()});
 
@@ -1516,7 +1567,7 @@ document.addEventListener('click',e=>{
     case 'tn-add':{const tr=S.trees.find(x=>x.id===UI.treeId);if(tr)openComposer('node',{tree:tr,parentId:id,anchor:el});break}
     case 'tn-del':{const tr=S.trees.find(x=>x.id===UI.treeId),n=tr&&tr.nodes.find(x=>x.id===id);if(n)deleteBranch(tr,n);break}
     case 'ts-del':{const tr=S.trees.find(x=>x.id===UI.treeId);if(tr)deleteNodes(tr,selIds(tr));break}
-    case 'ts-clear':UI.treeSel=null;render();break;
+    case 'ts-clear':{UI.treeSel=null;const tr=S.trees.find(x=>x.id===UI.treeId);if(tr)updateSel(tr);break}
     case 'ts-mode':UI.selMode=!UI.selMode;render();break;
     case 'tg-tidy':{const tr=S.trees.find(x=>x.id===id);if(!tr)break;const undo=undoTidy(tr);layoutTree(tr,false);resetTreeView(tr.id);save();render();toastAction('Tree tidied up','Undo',undo);break}
     case 'tn-new':{const tr=S.trees.find(x=>x.id===id);if(tr)openComposer('node',{tree:tr,anchor:el});break}
@@ -1531,7 +1582,7 @@ document.addEventListener('submit',e=>{const f=e.target;if(f.dataset.form==='sig
 document.addEventListener('change',e=>{const ch=e.target.dataset.change;if(ch==='t-skill'){T().skillId=e.target.value;save();render()}
   else if(ch==='coin-a'||ch==='coin-b'){const c=UI.coin,v=e.target.value,pool=leafOpenTasks();if(ch==='coin-a'){if(c.b===v)c.b=c.a;c.a=v}else{if(c.a===v)c.a=c.b;c.b=v}
     if(c.a===c.b)c.b=(pool.find(n=>n.id!==c.a)||{}).id||'';c.result=null;render()}});
-window.addEventListener('resize',()=>{const el=$('#rfloat');if(el)placeFloat(el);const tb=$('#tboard'),tr=S.trees.find(x=>x.id===UI.treeId);if(tb&&tr&&!UI.treeDragging&&tb.clientWidth!==UI.treeW){resetTreeView(tr.id);mountTree()}});
+window.addEventListener('resize',()=>{const el=$('#rfloat');if(el)placeFloat(el);const tb=$('#tboard'),tr=S.trees.find(x=>x.id===UI.treeId);if(tb&&tr)applyView(tb,tr)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateTimerUI();if(dkey()!==UI.today){UI.today=dkey();applyPenalties();render()}}});
 window.addEventListener('pagehide',()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}flushPush()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushPush()});
