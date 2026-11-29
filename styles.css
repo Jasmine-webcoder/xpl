@@ -49,7 +49,7 @@
   --cut-s:polygon(0px 4px,2px 4px,2px 2px,4px 2px,4px 0px,calc(100% - 4px) 0px,calc(100% - 4px) 2px,calc(100% - 2px) 2px,calc(100% - 2px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 2px) calc(100% - 4px),calc(100% - 2px) calc(100% - 2px),calc(100% - 4px) calc(100% - 2px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 2px),2px calc(100% - 2px),2px calc(100% - 4px),0px calc(100% - 4px));
   --round:polygon(0px 12px,4px 12px,4px 8px,8px 8px,8px 4px,12px 4px,12px 0px,calc(100% - 12px) 0px,calc(100% - 12px) 4px,calc(100% - 8px) 4px,calc(100% - 8px) 8px,calc(100% - 4px) 8px,calc(100% - 4px) 12px,100% 12px,100% calc(100% - 12px),calc(100% - 4px) calc(100% - 12px),calc(100% - 4px) calc(100% - 8px),calc(100% - 8px) calc(100% - 8px),calc(100% - 8px) calc(100% - 4px),calc(100% - 12px) calc(100% - 4px),calc(100% - 12px) 100%,12px 100%,12px calc(100% - 4px),8px calc(100% - 4px),8px calc(100% - 8px),4px calc(100% - 8px),4px calc(100% - 12px),0px calc(100% - 12px));
   --round-l:polygon(0px 16px,4px 16px,4px 12px,8px 12px,8px 8px,12px 8px,12px 4px,16px 4px,16px 0px,calc(100% - 16px) 0px,calc(100% - 16px) 4px,calc(100% - 12px) 4px,calc(100% - 12px) 8px,calc(100% - 8px) 8px,calc(100% - 8px) 12px,calc(100% - 4px) 12px,calc(100% - 4px) 16px,100% 16px,100% calc(100% - 16px),calc(100% - 4px) calc(100% - 16px),calc(100% - 4px) calc(100% - 12px),calc(100% - 8px) calc(100% - 12px),calc(100% - 8px) calc(100% - 8px),calc(100% - 12px) calc(100% - 8px),calc(100% - 12px) calc(100% - 4px),calc(100% - 16px) calc(100% - 4px),calc(100% - 16px) 100%,16px 100%,16px calc(100% - 4px),12px calc(100% - 4px),12px calc(100% - 8px),8px calc(100% - 8px),8px calc(100% - 12px),4px calc(100% - 12px),4px calc(100% - 16px),0px calc(100% - 16px));
-  --pxf:"Pixelify Sans","DotGothic16",system-ui,sans-serif;
+  --pxf:"ArcadeClassic","Pixelify Sans","DotGothic16",system-ui,sans-serif;
   --amber:#ffb35c;--ink:#160d2a;--lav:#a97dff;--lav-d:#6a45c0;
   --side:210px;--col:1120px;--gut:max(36px,calc((100% - var(--side) - var(--col)) / 2));
 }
@@ -645,14 +645,18 @@ body.cmp-open .utoast{bottom:auto;top:calc(var(--dock-top,60vh) - 58px)}
    18d. Pixel style (purple night sky): pixel fonts, stepped corners,
         block progress bars, hard edges instead of glows and gradients
    ===================================================================== */
+@font-face{font-family:"ArcadeClassic";src:url(fonts/ArcadeClassic.ttf) format("truetype");font-display:swap}
 @font-face{font-family:"DotGothic16";src:url(fonts/DotGothic16.woff2) format("woff2");font-display:swap}
 @font-face{font-family:"Pixelify Sans";src:url(fonts/PixelifySans-400.woff2) format("woff2");font-weight:400;font-display:swap}
 @font-face{font-family:"Pixelify Sans";src:url(fonts/PixelifySans-600.woff2) format("woff2");font-weight:500 900;font-display:swap}
-body{background-image:none;font-synthesis:none}
-#sky{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;image-rendering:pixelated;pointer-events:none}
+/* purple gradient sky; the star canvas on top of it twinkles */
+body{font-synthesis:none;background-color:#140a2b;background-image:radial-gradient(120% 70% at 50% 110%,rgba(214,92,214,.38),transparent 60%),linear-gradient(180deg,#0e0720 0%,#24104a 45%,#3d1a72 78%,#5a2490 100%);background-attachment:fixed}
+#sky{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;pointer-events:none}
 ::selection{background:var(--lav);color:var(--ink)}
 h1,h2,h3,.brand,.btn,.lvl-big,.stats b,.ring .tt b,.celebrate .big,.fs-130,.shop-h h2,.gold-pill,.reward .buy,.tz-pct{font-family:var(--pxf);font-weight:600;letter-spacing:.01em}
-h2{color:var(--amber);font-size:1.3rem}
+h2{color:var(--amber);font-size:1.45rem;font-weight:400;letter-spacing:.04em}
+.btn,.pill,.gold-pill,.reward .buy{font-weight:400;letter-spacing:.04em}
+h1,h2,h3,.brand,.btn,.pill,.gold-pill,.reward .buy,.lvl-big,.celebrate .big{word-spacing:.4em}   /* ArcadeClassic's own space is very narrow */
 .sheet h3{color:var(--accent2)}
 b,strong{color:#fff}
 /* chrome */

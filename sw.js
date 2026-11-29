@@ -1,6 +1,6 @@
 // Offline cache for XP Life. Bump VERSION when you change files.
-const VERSION = 'questly-v13';
-const FILES = ['./', 'index.html', 'styles.css', 'cloud.js', 'emoji.json', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'fonts/TwemojiCountryFlags.woff2', 'fonts/DotGothic16.woff2', 'fonts/PixelifySans-400.woff2', 'fonts/PixelifySans-600.woff2'];
+const VERSION = 'questly-v14';
+const FILES = ['./', 'index.html', 'styles.css', 'cloud.js', 'emoji.json', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'fonts/TwemojiCountryFlags.woff2', 'fonts/ArcadeClassic.ttf', 'fonts/DotGothic16.woff2', 'fonts/PixelifySans-400.woff2', 'fonts/PixelifySans-600.woff2'];
 const SDK = ['app', 'auth', 'firestore'].map(n => `https://www.gstatic.com/firebasejs/11.0.2/firebase-${n}.js`);
 
 self.addEventListener('install', e => {

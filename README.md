@@ -28,7 +28,7 @@ A gamified habit tracker. It's a Progressive Web App (PWA), so one codebase runs
 - **Account and cloud sync.** Sign in with your email and password (Firebase). Progress syncs automatically to every device you sign in on. The app works offline and syncs when you reconnect. If two devices change things while offline, the app asks which progress to keep and saves the other as a backup you can restore from Settings. Accounts are created in the Firebase console (Authentication → Users); the app has no public sign-up. The code that talks to Firebase is in `cloud.js`.
 - **Backup.** Export and import your data in Settings. Data is stored on the device.
 
-- **Pixel-art look.** A purple night sky with pixel nebula clouds and stars, pixel fonts, icons redrawn as little pixel sprites, a focus dial made of pixel blocks, block progress bars and stepped-corner buttons.
+- **Pixel-art look.** A purple gradient sky with tiny twinkling stars, an arcade font for titles and numbers, a pixel font for text, icons redrawn as little pixel sprites, a focus dial made of pixel blocks, block progress bars and stepped-corner buttons.
 
 ## Run it locally
 ```bash
@@ -89,7 +89,7 @@ Total hours logged on a skill when it reaches each rank. Moving from a 3 rank to
 | `styles.css` | All the styling, in numbered sections (contents list at the top) |
 | `cloud.js` | Sign-in and cloud sync (Firebase) |
 | `emoji.json` | Data for the icon picker, built by `tools/build-emoji.mjs` |
-| `fonts/` | The pixel fonts, and the flag emoji font loaded only on devices without flag emoji (Windows), with their licences |
+| `fonts/` | The arcade and pixel fonts, and the flag emoji font loaded only on devices without flag emoji (Windows), with their licences |
 | `sw.js` | Offline cache. Bump `VERSION` whenever you change any file |
 | `manifest.json`, `icon*` | App name, colours and home-screen icons |
 
@@ -106,6 +106,6 @@ The colours are in section 1 of `styles.css` (`--bg1`, `--bg2`, `--bg3`, `--acce
 ## Credits
 Emoji names and search keywords come from [emojibase-data](https://emojibase.dev) (MIT licence).
 
-The pixel fonts are [DotGothic16](https://github.com/fontworks-fonts/DotGothic16) and [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans), both under the SIL Open Font License (copies in `fonts/`).
+Titles and numbers use ArcadeClassic by Jakob Fischer ([pizzadude.dk](https://www.pizzadude.dk)), supplied by the app's owner for personal use under its licence. The pixel fonts are [DotGothic16](https://github.com/fontworks-fonts/DotGothic16) and [Pixelify Sans](https://github.com/eifetx/Pixelify-Sans), both under the SIL Open Font License (copies in `fonts/`).
 
 Flags on Windows use the Twemoji Country Flags font from [country-flag-emoji-polyfill](https://github.com/talkjs/country-flag-emoji-polyfill) (MIT licence). The flag artwork is [Twemoji](https://github.com/twitter/twemoji) by Twitter, used under [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/).
