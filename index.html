@@ -37,28 +37,40 @@ const fmtH=min=>{if(min<60)return Math.round(min)+'m';const h=min/60;return h<10
 const fmtClock=ms=>{ms=Math.max(0,ms);const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+pad(m):pad(m))+':'+pad(x)};
 
 /* ---------- game rules ---------- */
-const RANKS=[
-  {name:'Bronze',h:0,c:'#e09a6a',mult:1},
-  {name:'Silver',h:10,c:'#d5dcea',mult:1.25},
-  {name:'Gold',h:30,c:'#ffcf5a',mult:1.5},
-  {name:'Platinum',h:75,c:'#7fe8d6',mult:1.75},
-  {name:'Diamond',h:150,c:'#80c8ff',mult:2},
-  {name:'Titanium',h:300,c:'#ece6ff',mult:2.5}];
+// Skill ranks. Every skill starts at Mud 1; RANK_T[i] = total hours on the skill when it reaches rank i.
+// Each rank takes a little longer than the one before, and Legend is reached at 10,000 hours.
+// Every "3" rank is a gate: moving up to the next tier also needs that tier's Ascension quest (a big goal you write).
+const TIERS=[['Mud','#b9946f'],['Wood','#d6a96f'],['Stone','#a9b3be'],['Copper','#f08b5e'],['Bronze','#dba05a'],['Silver','#d5dcea'],
+  ['Gold','#ffcf5a'],['Platinum','#7fe8d6'],['Diamond','#80c8ff'],['Champion','#ff7aa8'],['Grand Champion','#e46bff'],['Legend','#fff1b8']];
+const RANK_T=[0,8,18,29,41,55,71,89,109,131,157,186,219,256,298,346,400,461,531,613,710,827,975,1169,1419,1740,2148,2658,3306,4117,5137,6438,8055,10000];
+const RANKS=RANK_T.map((h,i)=>{const t=Math.min(11,Math.floor(i/3)),legend=i===33;
+  return{i,tier:t,tierName:TIERS[t][0],name:legend?'Legend':`${TIERS[t][0]} ${i%3+1}`,h,c:TIERS[t][1],mult:Math.round((1+i*.06)*100)/100,gate:!legend&&i%3===2}});
+const ASC_XP_PER_H=6,ASC_GOLD_PER_H=.5;   // Ascension quest reward per hour of the gate
 const DIFF={easy:{label:'Easy',xp:10,gold:5},medium:{label:'Medium',xp:25,gold:12},hard:{label:'Hard',xp:50,gold:25},epic:{label:'Epic',xp:100,gold:50}};
 const COLORS=['#a66bff','#e46bff','#ff6b9a','#ffa96b','#ffd86b','#6fe3b4','#6bc8ff','#7d7bff'];
 const XP_PER_MIN=2, HABIT_XP=15, HABIT_GOLD=3, MIN_PER_GOLD=5;
 const xpForLevel=l=>Math.round(80*Math.pow(l,1.5));
 function levelInfo(total){let l=1,rem=total;while(rem>=xpForLevel(l)){rem-=xpForLevel(l);l++}const need=xpForLevel(l);return{level:l,into:Math.floor(rem),need,pct:rem/need}}
-function rankOf(min){const h=min/60;let r=RANKS[0];for(const x of RANKS)if(h>=x.h)r=x;return r}
-function rankProgress(min){const r=rankOf(min),i=RANKS.indexOf(r),n=RANKS[i+1];if(!n)return{pct:1,next:null,left:0};const h=min/60;return{pct:(h-r.h)/(n.h-r.h),next:n,left:n.h-h}}
+const fmtNum=n=>Number(n).toLocaleString('en-US');
+const fmtLeft=h=>h<1?Math.max(1,Math.ceil(h*60))+'m':h<10?Math.ceil(h*10)/10+'h':fmtNum(Math.ceil(h))+'h';
+const ascDone=(s,t)=>!!(s.asc&&s.asc[t]&&s.asc[t].doneAt);
+const ascOf=s=>s.asc||(s.asc={});   // a skill's ascension quests (created if missing)
+// A skill's current rank: climbs with hours, but waits at a "3" rank until that tier's Ascension quest is done.
+function rankInfo(s){const h=(s.minutes||0)/60;let i=0,gated=false;
+  while(i<33&&h>=RANK_T[i+1]){if(RANKS[i].gate&&!ascDone(s,RANKS[i].tier)){gated=true;break}i++}
+  const r=RANKS[i],n=RANKS[i+1]||null,pct=!n||gated?1:Math.min(1,Math.max(0,(h-r.h)/(n.h-r.h)));
+  const quest=r.gate?{tier:r.tier,from:r.tierName,to:TIERS[r.tier+1][0],toRank:n.name,at:n.h,title:(s.asc&&s.asc[r.tier]&&s.asc[r.tier].title)||'',ready:gated}:null;
+  return{...r,next:n,pct,left:n?Math.max(0,n.h-h):0,gated,quest}}
+function rankMeta(s,r){if(r.gated)return`<span class="qmeta">⚑ Ascension quest: ${r.quest.title?esc(r.quest.title):'write your big goal'}</span>`;
+  return`${fmtH(s.minutes)} logged · ×${r.mult} XP${r.next?` · ${fmtLeft(r.left)} to ${r.next.name}`:' · Max rank'}`}
 
 /* ---------- state ---------- */
 const KEY='questly.v1';
 const defAttrs=()=>[['Strength','💪','#ff6b9a'],['Intelligence','🧠','#6bc8ff'],['Creativity','🎨','#e46bff'],['Discipline','🛡️','#ffd86b'],['Charisma','💬','#6fe3b4']].map(([name,emoji,color])=>({id:uid(),name,emoji,color}));
 function defaultState(){const t=dkey(),attributes=defAttrs();return{
   xp:0,gold:25,attributes,
-  radarFloat:{on:false,min:false,x:null,y:null,mode:'skills'},trees:[],
-  skills:[{id:uid(),name:'Reading',emoji:'📚',color:'#a66bff',minutes:0,createdAt:t,penalizedThrough:t,attrs:[attributes[1].id]}],
+  radarFloat:{on:false,min:false,x:null,y:null,mode:'attrs'},trees:[],
+  skills:[{id:uid(),name:'Reading',emoji:'📚',color:'#a66bff',minutes:0,createdAt:t,penalizedThrough:t,attrs:[attributes[1].id],asc:{}}],
   tasks:[],
   rewards:[{id:uid(),name:'Watch an episode',emoji:'📺',cost:40},{id:uid(),name:'Fancy coffee',emoji:'☕',cost:60},{id:uid(),name:'Gaming hour',emoji:'🎮',cost:100}],
   purchases:[],log:{},
@@ -68,7 +80,7 @@ let S=null;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||typeof S!=='object'||!Array.isArray(S.skills))S=defaultState();
 else{const d=defaultState();S={...d,...S,settings:{...d.settings,...(S.settings||{})}}}
-function migrate(){if(!Array.isArray(S.attributes))S.attributes=defAttrs();if(!S.radarFloat||typeof S.radarFloat!=='object')S.radarFloat={on:false,min:false,x:null,y:null,mode:'skills'};if(!S.log||typeof S.log!=='object')S.log={};for(const s of S.skills)if(!Array.isArray(s.attrs))s.attrs=[];if(!Array.isArray(S.trees))S.trees=[]}
+function migrate(){if(!Array.isArray(S.attributes))S.attributes=defAttrs();if(!S.radarFloat||typeof S.radarFloat!=='object')S.radarFloat={on:false,min:false,x:null,y:null,mode:'attrs'};S.radarFloat.mode='attrs';if(!S.log||typeof S.log!=='object')S.log={};for(const s of S.skills){if(!Array.isArray(s.attrs))s.attrs=[];if(!s.asc||typeof s.asc!=='object')s.asc={}}if(!Array.isArray(S.trees))S.trees=[]}
 migrate();
 let saveT=0;
 function persistLocal(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},120)}
@@ -92,7 +104,7 @@ function award(xp,gold,silent){
 }
 function logTime(sid,minutes,source){
   const sk=getSkill(sid);minutes=Math.round(minutes*10)/10;if(!sk||minutes<1)return false;
-  const r0=rankOf(sk.minutes);
+  const r0=rankInfo(sk);
   const xp=Math.round(minutes*XP_PER_MIN*r0.mult),gold=Math.round(minutes/MIN_PER_GOLD);
   const was=doneOn(sid,dkey()),pb=chainInfo(sid).best;
   sk.minutes+=minutes;
@@ -100,15 +112,16 @@ function logTime(sid,minutes,source){
   award(xp,gold,true);
   toast(`${sk.emoji} ${minutes} min · +${xp} XP · +${gold} 🪙`);
   afterChain(sid,was,pb);
-  const r1=rankOf(sk.minutes);
-  if(r1!==r0)setTimeout(()=>celebrate('RANK UP',`${sk.name} is now ${r1.name}`),900);
+  const r1=rankInfo(sk);
+  if(r1.i>r0.i)setTimeout(()=>celebrate('RANK UP',`${sk.name} is now ${r1.name}`),900);
+  if(r1.gated&&!r0.gated)setTimeout(()=>questReady(sk,r1),1200);
   checkTrees();
   render();return true;
 }
 function toggleHabit(sid){
   const day=dkey(),list=S.log[day]||[],i=list.findIndex(e=>e.type==='habit'&&e.skillId===sid);
   if(i>=0){const e=list.splice(i,1)[0];award(-e.xp,-e.gold)}
-  else{const sk=getSkill(sid),was=doneOn(sid,day),pb=chainInfo(sid).best;const m=rankOf(sk.minutes).mult;const xp=Math.round(HABIT_XP*m);
+  else{const sk=getSkill(sid),was=doneOn(sid,day),pb=chainInfo(sid).best;const m=rankInfo(sk).mult;const xp=Math.round(HABIT_XP*m);
     addLog({type:'habit',skillId:sid,xp,gold:HABIT_GOLD,title:'Checked in'});award(xp,HABIT_GOLD);vibrate(15);afterChain(sid,was,pb)}
   render();
 }
@@ -266,13 +279,13 @@ function openMenu(){const w=document.createElement('div');w.className='drawer-wr
 function vHome(){
   const li=levelInfo(S.xp),today=dkey();
   const totalMin=S.skills.reduce((a,s)=>a+s.minutes,0),doneT=S.skills.filter(s=>doneOn(s.id,today)).length;
-  const cards=S.skills.map(s=>{const r=rankOf(s.minutes),p=rankProgress(s.minutes),st=streak(s.id);
+  const cards=S.skills.map(s=>{const r=rankInfo(s);
     const checked=(S.log[today]||[]).some(e=>e.type==='habit'&&e.skillId===s.id),part=!checked&&doneOn(s.id,today);
-    return `<div class="card skill" data-act="skill" data-id="${s.id}">
+    return `<div class="card skill${r.gated?' ascend':''}" data-act="skill" data-id="${s.id}">
       <div class="sk-emoji" style="background:${s.color}2e">${esc(s.emoji)}</div>
-      <div class="sk-main"><div class="sk-top"><b>${esc(s.name)}</b><span class="rank" style="--rc:${r.c}">${r.name}</span></div>
-        <div class="bar"><i style="width:${(p.pct*100).toFixed(1)}%;background:linear-gradient(90deg,${r.c},${p.next?p.next.c:r.c})"></i></div>
-        <div class="sk-meta">${fmtH(s.minutes)} logged · ×${r.mult} XP${p.next?` · ${p.left<1?Math.ceil(p.left*60)+'m':Math.ceil(p.left*10)/10+'h'} to ${p.next.name}`:' · Max rank'}</div>${chainStrip(s)}</div>
+      <div class="sk-main"><div class="sk-top"><b>${esc(s.name)}</b><span class="rank" style="--rc:${r.c}">${r.gated?'⚑ ':''}${r.name}</span></div>
+        <div class="bar${r.gated?' full':''}"><i style="width:${(r.pct*100).toFixed(1)}%;background:linear-gradient(90deg,${r.c},${r.next?r.next.c:r.c})"></i></div>
+        <div class="sk-meta">${rankMeta(s,r)}</div>${chainStrip(s)}</div>
       <button class="check ${checked?'on':part?'part':''}" data-act="habit" data-id="${s.id}" aria-label="Check in today">✓</button></div>`}).join('');
   return `<section class="home">
     <div class="card jar-card">
@@ -284,9 +297,9 @@ function vHome(){
     <div>
       <div class="sec-h mt-4"><h2>Skills & habits</h2><button class="btn sm" data-act="skill-new">+ New</button></div>
       ${cards||'<div class="card empty">Add a skill or habit to start earning XP.</div>'}
-      <div class="card mt-6"><div class="muted fs-82">Rank ladder — hours on a skill · XP multiplier</div>
-        <div class="ladder">${RANKS.map(r=>`<div style="--rc:${r.c}"><i></i><b style="color:${r.c}">${r.name}</b><br>${r.h}h · ×${r.mult}</div>`).join('')}</div>
-        <div class="faint fs-75 mt-12">Check in daily, or log time, to keep a habit alive. Missing a day costs ${S.settings.penalty} 🪙 per habit.</div></div>
+      <div class="card mt-6"><div class="muted fs-82">Rank tiers: total hours on a skill · +6% XP per rank</div>
+        <div class="tiers">${TIERS.map((t,i)=>`<div class="tier" style="--rc:${t[1]}"><b>${t[0]}</b><span>${fmtNum(RANK_T[Math.min(33,i*3)])}h</span></div>`).join('')}</div>
+        <div class="faint fs-75 mt-12">Each tier has ranks 1, 2 and 3. To move up from a 3 rank you also finish that tier's ⚑ Ascension quest, a big goal you write yourself. Legend takes 10,000 hours. Check in daily, or log time, to keep a habit alive. Missing a day costs ${S.settings.penalty} 🪙 per habit.</div></div>
     </div></section>`;
 }
 
@@ -313,7 +326,7 @@ function vTimer(){
   const R=120,len=2*Math.PI*R,active=t.running||t.acc>0;
   const phaseLbl=t.mode==='pomo'?({work:'Focus',short:'Short break',long:'Long break'}[t.phase]):t.mode==='stopwatch'?'Stopwatch':'Countdown';
   const sk=getSkill(t.skillId);
-  const rate=sk?`Earning ${Math.round(XP_PER_MIN*rankOf(sk.minutes).mult*10)/10} XP/min on ${esc(sk.name)} (${rankOf(sk.minutes).name})`:'Pick a skill to earn XP & gold';
+  const rate=sk?`Earning ${Math.round(XP_PER_MIN*rankInfo(sk).mult*10)/10} XP/min on ${esc(sk.name)} (${rankInfo(sk).name})`:'Pick a skill to earn XP & gold';
   return `<div class="sec-h"><h2>Focus</h2></div>
   <div class="card timer-card">
     <div class="seg">${[['pomo','Pomodoro'],['stopwatch','Stopwatch'],['countdown','Countdown']].map(([k,l])=>`<button class="${t.mode===k?'on':''}" data-act="t-mode" data-v="${k}">${l}</button>`).join('')}</div>
@@ -351,7 +364,7 @@ function vCal(){
   }
   const ents=(S.log[UI.calSel]||[]).slice().sort((a,b)=>a.t-b.t);
   const missSel=skills.filter(s=>UI.calSel>s.createdAt&&UI.calSel<today&&!doneOn(s.id,UI.calSel));
-  const icon=e=>e.type==='tree'?'🌳':e.type==='task'?'⚔️':e.type==='purchase'?'🛍️':e.type==='penalty'?'💔':(getSkill(e.skillId)?.emoji||'✦');
+  const icon=e=>e.type==='goalcheck'?((S.trees.find(t=>t.id===e.treeId)||{}).emoji||'🎯'):e.type==='ascend'?'🏅':e.type==='tree'?'🌳':e.type==='task'?'⚔️':e.type==='purchase'?'🛍️':e.type==='penalty'?'💔':(getSkill(e.skillId)?.emoji||'✦');
   const desc=e=>{const sk=getSkill(e.skillId);if(e.type==='time')return`${esc(sk?.name||'Skill')} · ${e.minutes} min <span class="faint">(${esc(e.title)})</span>`;if(e.type==='habit')return`${esc(sk?.name||'Habit')} · checked in`;return esc(e.title)};
   const selD=parseKey(UI.calSel);
   return `<div class="sec-h"><h2>Calendar</h2></div>
@@ -380,21 +393,38 @@ function vShop(){
 /* ---------- chains (don't break the chain) ---------- */
 const MILESTONES=[3,7,14,30,50,100,365];
 function chainStart(sk){let st=sk.createdAt;for(const k in S.log)if(k<st&&S.log[k].some(e=>e.skillId===sk.id&&(e.type==='habit'||e.type==='time')))st=k;return st}
-function chainInfo(sid){const sk=getSkill(sid);if(!sk)return{current:0,best:0};const t=dkey();let best=0,run=0;
-  for(let d=chainStart(sk);d<=t;d=addDays(d,1)){if(doneOn(sid,d)){run++;if(run>best)best=run}else if(d!==t)run=0}
-  return{current:streak(sid),best}}
-function dayState(sk,k,t){if(doneOn(sk.id,k))return'done';if(k===t)return'today';if(k<=sk.createdAt)return'pre';return'miss'}
-function chainLinks(sk,n=14){const t=dkey(),st=[];for(let i=n-1;i>=0;i--)st.push(dayState(sk,addDays(t,-i),t));
+// A chain "subject" is anything with done(day), created (date) and start() (first day to scan): habits and goals.
+const habitChain=sk=>({done:k=>doneOn(sk.id,k),created:sk.createdAt,start:()=>chainStart(sk)});
+function chainCalc(c){const t=dkey();let best=0,run=0;for(let d=c.start();d<=t;d=addDays(d,1)){if(c.done(d)){run++;if(run>best)best=run}else if(d!==t)run=0}
+  let d=t,cur=0;if(!c.done(d))d=addDays(d,-1);while(c.done(d)){cur++;d=addDays(d,-1)}return{current:cur,best:Math.max(best,cur)}}
+function cDayState(c,k,t){if(c.done(k))return'done';if(k===t)return'today';if(k<=c.created)return'pre';return'miss'}
+function cLinks(c,n=14){const t=dkey(),st=[];for(let i=n-1;i>=0;i--)st.push(cDayState(c,addDays(t,-i),t));
   return`<div class="chain">${st.map((x,i)=>`<i class="lk ${x}${x==='done'&&st[i-1]==='done'?' jl':''}${x==='done'&&st[i+1]==='done'?' jr':''}"></i>`).join('')}</div>`}
-function chainStrip(sk){const t=dkey(),c=chainInfo(sk.id),broke=!c.current&&dayState(sk,addDays(t,-1),t)==='miss';
-  const msg=c.current?`🔗 ${c.current}-day chain${c.best>c.current?` · best ${c.best}`:c.current>2?' · personal best':''}${doneOn(sk.id,t)?'':' · keep it going today'}`
+function cStrip(c){const t=dkey(),r=chainCalc(c),broke=!r.current&&cDayState(c,addDays(t,-1),t)==='miss';
+  const msg=r.current?`🔗 ${r.current}-day chain${r.best>r.current?` · best ${r.best}`:r.current>2?' · personal best':''}${c.done(t)?'':' · keep it going today'}`
     :broke?'<span class="broke">Chain broken. Start a new one today</span>':'🔗 Start your chain today';
-  return chainLinks(sk)+`<div class="sk-meta">${msg}</div>`}
-function chainGrid(sk){const t=dkey();let h='';for(let i=29;i>=0;i--){const k=addDays(t,-i);h+=`<i class="lk ${dayState(sk,k,t)}" title="${k}"></i>`}return`<div class="cgrid">${h}</div>`}
-function afterChain(sid,wasDone,prevBest){if(wasDone||!doneOn(sid,dkey()))return;const c=chainInfo(sid),sk=getSkill(sid);
-  const best=c.current>prevBest&&c.current>1;
-  setTimeout(()=>toast(`🔗 ${sk.name} chain: ${c.current} day${c.current>1?'s':''}${best?'. New best!':". Don't break it!"}`),350);
-  if(MILESTONES.includes(c.current))setTimeout(()=>celebrate(`CHAIN ×${c.current}`,`${sk.emoji} ${sk.name}: ${c.current} days unbroken`),900)}
+  return cLinks(c)+`<div class="sk-meta">${msg}</div>`}
+function cGrid(c){const t=dkey();let h='';for(let i=29;i>=0;i--){const k=addDays(t,-i);h+=`<i class="lk ${cDayState(c,k,t)}" title="${k}"></i>`}return`<div class="cgrid">${h}</div>`}
+function chainCheer(name,emoji,c,wasDone,prevBest){if(wasDone||!c.done(dkey()))return;const r=chainCalc(c),best=r.current>prevBest&&r.current>1;
+  setTimeout(()=>toast(`🔗 ${name} chain: ${r.current} day${r.current>1?'s':''}${best?'. New best!':". Don't break it!"}`),350);
+  if(MILESTONES.includes(r.current))setTimeout(()=>celebrate(`CHAIN ×${r.current}`,`${emoji} ${name}: ${r.current} days unbroken`),900)}
+// Habit versions (used across the app)
+function chainInfo(sid){const sk=getSkill(sid);return sk?chainCalc(habitChain(sk)):{current:0,best:0}}
+function dayState(sk,k,t){return cDayState(habitChain(sk),k,t)}
+function chainLinks(sk,n=14){return cLinks(habitChain(sk),n)}
+function chainStrip(sk){return cStrip(habitChain(sk))}
+function chainGrid(sk){return cGrid(habitChain(sk))}
+function afterChain(sid,wasDone,prevBest){const sk=getSkill(sid);if(sk)chainCheer(sk.name,sk.emoji,habitChain(sk),wasDone,prevBest)}
+/* goals: a day counts if you check the goal in, or do any of its linked habits */
+const goalSkillIds=tr=>[...new Set(tr.nodes.map(n=>n.skillId))];
+const goalChecked=(tr,k)=>(S.log[k]||[]).some(e=>e.type==='goalcheck'&&e.treeId===tr.id);
+function goalDoneOn(tr,k){const ids=goalSkillIds(tr);return(S.log[k]||[]).some(e=>(e.type==='goalcheck'&&e.treeId===tr.id)||((e.type==='habit'||e.type==='time')&&ids.includes(e.skillId)))}
+const goalChain=tr=>({done:k=>goalDoneOn(tr,k),created:tr.createdAt,start:()=>tr.createdAt});
+function toggleGoal(id){const tr=S.trees.find(x=>x.id===id);if(!tr)return;const day=dkey(),list=S.log[day]||[],i=list.findIndex(e=>e.type==='goalcheck'&&e.treeId===id);
+  if(i>=0){const e=list.splice(i,1)[0];award(-e.xp,-e.gold)}
+  else{const c=goalChain(tr),was=c.done(day),pb=chainCalc(c).best;addLog({type:'goalcheck',treeId:id,title:`Worked on ${tr.goal}`,xp:HABIT_XP,gold:HABIT_GOLD});
+    award(HABIT_XP,HABIT_GOLD);vibrate(15);chainCheer(tr.goal,tr.emoji,c,was,pb)}
+  render()}
 
 /* ---------- stats ---------- */
 function weekStart(k){return addDays(k,-((parseKey(k).getDay()+6)%7))}
@@ -458,7 +488,7 @@ function radarSVG(items,o={}){
     <filter id="${id}g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>${g}</svg>`}
 function radarBars(items){const mx=Math.max(1,...items.map(i=>i.v));return items.map(it=>`<div class="hb w-full"><span>${esc(it.emoji)} ${esc(it.label)}</span><div class="bar"><i style="width:${it.v/mx*100}%;background:${it.color}"></i></div><b>${fmtH(it.v*60)}</b></div>`).join('')}
 function vRadar(){const m=UI.radarMode,items=radarItems(m),what=m==='attrs'?'attributes':'skills';
-  return`<div class="sec-h"><h2>Radar</h2><button class="btn sm ghost" data-act="radar-pop">⧉ Pop out</button></div>
+  return`<div class="sec-h"><h2>Radar</h2>${m==='attrs'?'<button class="btn sm ghost" data-act="radar-pop">⧉ Pop out</button>':''}</div>
   <div class="seg mb-12"><button class="${m==='skills'?'on':''}" data-act="radar-mode" data-v="skills">Skills</button><button class="${m==='attrs'?'on':''}" data-act="radar-mode" data-v="attrs">Attributes</button></div>
   <div class="card radar-card">${items.length>=3?radarSVG(items,{id:'rm'}):`<div class="faint fs-88 mb-10 t-center">Add at least 3 ${what} to draw the radar.</div>${radarBars(items)}`}
     <div class="faint fs-74 mt-14 t-center">${m==='attrs'?'Attributes grow with the hours of every skill tagged with them.':'Each point is the hours logged on that skill.'}</div></div>
@@ -493,9 +523,9 @@ function renderFloat(){const f=S.radarFloat;let el=$('#rfloat');
   if(!el){el=document.createElement('div');el.id='rfloat';document.body.appendChild(el);bindDrag(el)}
   el.className='rfloat'+(f.min?' min':'');
   if(f.min)el.innerHTML=`<div class="rf-bubble" role="button" aria-label="Expand radar">${IC.radar}</div>`;
-  else{const items=radarItems(f.mode);
-    el.innerHTML=`<div class="rf-head" data-drag><span>⠿ ${f.mode==='attrs'?'Attributes':'Skills'}</span><button data-fact="mode" aria-label="Switch skills/attributes">⇄</button><button data-fact="min" aria-label="Minimise">–</button><button data-fact="close" aria-label="Close">✕</button></div>
-      ${items.length>=3?radarSVG(items,{id:'rf',size:220,small:true}):`<div class="faint rf-hint">Add 3+ ${f.mode==='attrs'?'attributes':'skills'} to draw the radar.</div>`}`}
+  else{const items=radarItems('attrs');
+    el.innerHTML=`<div class="rf-head" data-drag><span>⠿ Attributes</span><button data-fact="min" aria-label="Minimise">–</button><button data-fact="close" aria-label="Close">✕</button></div>
+      ${items.length>=3?radarSVG(items,{id:'rf',size:220,small:true}):`<div class="faint rf-hint">Add 3+ attributes to draw the radar.</div>`}`}
   placeFloat(el)}
 function bindDrag(el){let st=null;
   el.addEventListener('pointerdown',e=>{if(e.target.closest('[data-fact]')||!e.target.closest('[data-drag],.rf-bubble'))return;
@@ -506,7 +536,7 @@ function bindDrag(el){let st=null;
   const end=()=>{if(!st)return;const s0=st;st=null;if(s0.moved)save();else if(s0.bubble){S.radarFloat.min=false;save();renderFloat()}};
   el.addEventListener('pointerup',end);el.addEventListener('pointercancel',()=>{st=null});
   el.addEventListener('click',e=>{const b=e.target.closest('[data-fact]');if(!b)return;const f=S.radarFloat;
-    ({close:()=>f.on=false,min:()=>f.min=true,mode:()=>f.mode=f.mode==='attrs'?'skills':'attrs'})[b.dataset.fact]();save();renderFloat()})}
+    ({close:()=>f.on=false,min:()=>f.min=true})[b.dataset.fact]();save();renderFloat()})}
 
 /* ---------- decide: dice + coin ---------- */
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -595,11 +625,36 @@ function checkTrees(){let changed=false,loop=true;
       if(!tr.doneAt&&tr.nodes.length&&tr.nodes.every(x=>x.doneAt)){tr.doneAt=dkey();const H=tr.nodes.reduce((a,x)=>a+x.hours,0),xp=Math.max(100,Math.round(25*H)),g=Math.max(20,Math.round(5*H));
         addLog({type:'tree',title:`Achieved goal: ${tr.goal}`,xp,gold:g});award(xp,g,true);toast(`🏆 Goal achieved · +${xp} XP · +${g} 🪙`);queueCelebrate('GOAL ACHIEVED',`${tr.emoji} ${tr.goal}`);changed=true}}}
   if(changed)save();return changed}
-function vTree(){const tr=S.trees.find(x=>x.id===UI.treeId);if(tr)return treeView(tr);UI.treeId=null;
-  return`<div class="sec-h"><h2>Skill tree</h2><button class="btn sm" data-act="tg-new">+ Goal</button></div>`+(S.trees.length?S.trees.map(t=>{const st=treeStats(t);
-    return`<div class="card skill" data-act="tg-open" data-id="${t.id}"><div class="sk-emoji" style="background:${t.color}2e">${esc(t.emoji)}</div><div class="sk-main"><div class="sk-top"><b>${esc(t.goal)}</b>${t.doneAt?'<span class="rank rank-ok">✓ Achieved</span>':''}</div>
-      <div class="bar"><i style="width:${(st.pct*100).toFixed(1)}%"></i></div><div class="sk-meta">${st.done}/${t.nodes.length} skills · ${fmtH(st.got*60)} / ${fmtH(st.H*60)} · ${Math.round(st.pct*100)}%</div></div></div>`}).join('')
-    :`<div class="card empty"><div class="fs-240">🌳</div><p>Set a main goal, then build a tree of skills under it.</p><p class="faint fs-85">Each skill links to a habit you track and needs a number of hours. Log those hours to complete it, earn XP and gold, and unlock the next branch.</p><button class="btn sm" data-act="tg-new">+ Create your first goal</button></div>`)}
+const fmtDay=k=>parseKey(k).toLocaleDateString(undefined,{month:'short',day:'numeric'});
+const nextNode=tr=>tr.nodes.find(n=>nodeState(n)==='active')||null;
+function vTree(){const tr=S.trees.find(x=>x.id===UI.treeId);if(tr)return treeView(tr);UI.treeId=null;const today=dkey();
+  const cards=S.trees.map(t=>{const st=treeStats(t),c=goalChain(t),checked=goalChecked(t,today),part=!checked&&c.done(today),nx=nextNode(t);
+    return`<div class="card skill" data-act="tg-sheet" data-id="${t.id}">
+      <div class="sk-emoji" style="background:${t.color}2e">${esc(t.emoji)}</div>
+      <div class="sk-main"><div class="sk-top"><b>${esc(t.goal)}</b></div>
+        <div class="bar"><i style="width:${(st.pct*100).toFixed(1)}%;background:linear-gradient(90deg,${t.color},${t.color}bb)"></i></div>
+        <div class="sk-meta">${t.doneAt?`🏆 Achieved ${fmtDay(t.doneAt)} · ${fmtH(st.H*60)}`:`${st.done}/${t.nodes.length} skills · ${fmtH(st.got*60)} of ${fmtH(st.H*60)}${nx?` · next: ${esc(nx.name)}`:''}`}</div>${cStrip(c)}</div>
+      <button class="check ${checked?'on':part?'part':''}" data-act="goal-check" data-id="${t.id}" aria-label="Check in today for ${esc(t.goal)}">✓</button></div>`}).join('');
+  return`<div class="sec-h mt-4"><h2>Skill tree</h2><button class="btn sm" data-act="tg-new">+ New</button></div>
+    ${cards||'<div class="card empty">Add a goal to start building your skill tree.</div>'}
+    <div class="card mt-6"><div class="muted fs-82">How skill trees work</div>
+      <div class="faint fs-75 mt-12">Each goal is a tree of skills linked to your habits. Hours you log on a habit count toward its skills. Completing a skill pays ${TREE_XP} XP and ${TREE_GOLD} 🪙 per hour and unlocks the skills below it, and finishing every skill achieves the goal for a bonus. Tap ✓ on days you work on a goal to keep its chain going (+${HABIT_XP} XP). Logging time on a linked habit counts too.</div></div>`}
+function goalSheet(tr){const st=treeStats(tr),c=goalChain(tr),cc=chainCalc(c),act=tr.nodes.filter(n=>nodeState(n)==='active');let pick=act.find(n=>n.id===UI.goalPick)||act[0]||null;
+  sheet(`<div class="row-g"><div class="sk-emoji" style="background:${tr.color}2e">${esc(tr.emoji)}</div><div class="minw-0"><h3 class="break-word">${esc(tr.goal)}</h3><span class="muted fs-82">${tr.doneAt?`🏆 Achieved ${fmtDay(tr.doneAt)}`:`${Math.round(st.pct*100)}% complete`}</span></div></div>
+    <div class="stats mt-16"><div><b>${st.done}/${tr.nodes.length}</b><span>skills done</span></div><div><b>${fmtH(st.got*60)}</b><span>of ${fmtH(st.H*60)}</span></div><div><b>🔗 ${cc.current}</b><span>chain · best ${cc.best}</span></div></div>
+    <div class="bar mt-14"><i style="width:${st.pct*100}%;background:linear-gradient(90deg,${tr.color},${tr.color}bb)"></i></div>
+    <label class="f">Last 30 days: don't break the chain</label>${cGrid(c)}
+    ${act.length?`<label class="f">Work on</label><div class="chips" id="gpick">${act.map(n=>`<button type="button" class="chip ${pick&&n.id===pick.id?'on':''}" data-n="${n.id}">${esc(n.emoji)} ${esc(n.name)}</button>`).join('')}</div>
+    <label class="f">Log time manually (minutes)</label><div class="row-g"><input type="number" name="min" min="1" max="1440" placeholder="30" inputmode="numeric"><button class="btn" value="log">Log</button></div>`
+    :`<div class="faint fs-82 mt-12">${tr.doneAt?'Every skill in this goal is complete.':tr.nodes.length?'No skills are unlocked right now.':'No skills yet. Open the tree and tap + to add one.'}</div>`}
+    <div class="acts wrap-row"><button type="submit" class="btn ghost" value="edit">Edit</button><button type="submit" class="btn ghost" value="tree">🌳 Open tree</button>${act.length?'<button type="submit" class="btn basis-full" value="focus">Start focus timer</button>':''}</div>`,
+  (fd,sub)=>{const v=sub&&sub.value,sk=pick&&getSkill(pick.skillId);
+    if(v==='log'){const m=Number(fd.get('min'));if(!(m>=1)||!sk)return false;logTime(sk.id,Math.min(m,1440),'Skill tree')}
+    else if(v==='edit')setTimeout(()=>tgForm(tr),10);
+    else if(v==='tree'){UI.view='tree';UI.treeId=tr.id;resetTreeView(tr.id);render();window.scrollTo(0,0)}
+    else if(v==='focus'&&sk){const t=T();if(!(t.running||t.acc>0))t.skillId=sk.id;else toast('A timer is already running');UI.view='timer';save();render();window.scrollTo(0,0)}},
+  f=>{const box=f.querySelector('#gpick');if(box)box.addEventListener('click',e=>{const b=e.target.closest('[data-n]');if(!b)return;pick=act.find(n=>n.id===b.dataset.n);UI.goalPick=pick.id;
+    box.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b))})})}
 function ringSVG(pct,r=28){const C=2*Math.PI*r,v=2*r+8;return`<svg viewBox="0 0 ${v} ${v}"><circle cx="${v/2}" cy="${v/2}" r="${r}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="5"/><circle cx="${v/2}" cy="${v/2}" r="${r}" fill="none" stroke="url(#tgr)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C*(1-pct)).toFixed(1)}"/></svg>`}
 function treeView(tr){const st=treeStats(tr),roots=tr.nodes.filter(n=>!n.parentId);
   const left=tr.nodes.filter(n=>!n.doneAt).reduce((a,n)=>a+Math.round(TREE_XP*n.hours),0);
@@ -657,6 +712,7 @@ function drawLinks(board,tr){const svg=board.querySelector('.tlinks'),cv=board.q
 function mountTree(){const board=$('#tboard'),tr=S.trees.find(x=>x.id===UI.treeId);if(!board||!tr)return;
   if(tr.gx==null||tr.nodes.some(n=>n.x==null)){layoutTree(tr,tr.gx!=null);save()}
   const fresh=!(UI.treeOff&&UI.treeOff[tr.id]);placeBoard(board,tr);const sl=UI.treeScroll&&UI.treeScroll[tr.id];
+  if(UI.freshNode){const el=board.querySelector(`.tnode[data-node="${UI.freshNode}"]`);UI.freshNode=null;if(el){el.classList.add('fresh');setTimeout(()=>{try{el.scrollIntoView({block:'nearest',inline:'nearest'})}catch(e){}},30)}}
   board.scrollLeft=!fresh&&sl!=null?sl:Math.max(0,(board.querySelector('.tcanvas').offsetWidth-board.clientWidth)/2);UI.treeW=board.clientWidth;bindTreeDrag(board,tr)}
 function resetTreeView(id){if(UI.treeOff)delete UI.treeOff[id];if(UI.treeScroll)delete UI.treeScroll[id]}
 // Drag a skill (and its whole branch) anywhere. Mouse/pen: drag right away. Touch: press and hold, then drag.
@@ -692,9 +748,50 @@ function bindTreeDrag(board,tr){if(board._drag)return;board._drag=true;let d=nul
   board.addEventListener('touchmove',e=>{if(d&&d.lifted)e.preventDefault()},{passive:false});
   board.addEventListener('contextmenu',e=>{if(e.target.closest('.tnode'))e.preventDefault()});
   board.addEventListener('click',e=>{if(board._suppress&&Date.now()-board._suppress<450){e.stopPropagation();e.preventDefault()}},true)}
-function deleteBranch(tr,n){const ids=descIds(tr,n.id);
-  if(!confirm(ids.length>1?`Remove "${n.name}" and its ${ids.length-1} sub-skill${ids.length>2?'s':''}?`:`Remove "${n.name}" from this tree?`))return false;
-  tr.nodes=tr.nodes.filter(x=>!ids.includes(x.id));checkTrees();save();render();toast(`Removed ${n.name}`);return true}
+// Removes a skill and its sub-skills straight away; the toast offers Undo.
+// Tiny "add a skill" popup: type a name and press Enter. Tap the chips for linked habit, hours or icon.
+function openQuickAdd(anchor,tr,parentId){if(!tr)return;
+  if(!S.skills.length){popover(anchor,`<div class="pt">Skills in a tree are linked to a habit you track. Add a habit on Home first.</div><div class="pa"><button type="button" class="btn sm" data-p="home">Go to Home</button></div>`,
+    (el,close)=>{el.querySelector('[data-p=home]').onclick=()=>{close();UI.view='home';render();window.scrollTo(0,0)}});return}
+  const par=tr.nodes.find(x=>x.id===parentId)||null;
+  let skillId=(par&&getSkill(par.skillId)?par.skillId:null)||(getSkill(UI.lastNodeSkill)?UI.lastNodeSkill:null)||S.skills[0].id,hours=UI.lastNodeHours||5,emoji='',open='';
+  popover(anchor,`<div class="qa-top"><button type="button" class="qa-ic" data-x="icon" aria-label="Choose icon"></button>
+      <input type="text" class="qa-name" maxlength="40" placeholder="${par?'Sub-skill of '+esc(par.name):'New skill'}…" aria-label="Skill name" enterkeyhint="done" autocomplete="off">
+      <button type="button" class="btn sm" data-x="add">Add</button></div>
+    <div class="qa-sum"><button type="button" class="qa-chip" data-x="link"></button><button type="button" class="qa-chip" data-x="hours"></button></div><div class="qa-more"></div>`,
+  (el,close,place)=>{const name=el.querySelector('.qa-name'),ic=el.querySelector('.qa-ic'),more=el.querySelector('.qa-more'),cl=el.querySelector('[data-x=link]'),ch=el.querySelector('[data-x=hours]');
+    const sk=()=>getSkill(skillId)||S.skills[0],pays=()=>`Hours needed · completing pays +${Math.round(TREE_XP*hours)} XP · +${Math.round(TREE_GOLD*hours)} 🪙`;
+    const sum=()=>{ic.textContent=emoji||sk().emoji;cl.innerHTML=`🔗 ${esc(sk().emoji)} ${esc(sk().name)} <span>▾</span>`;ch.innerHTML=`⏱ ${hours}h <span>▾</span>`;
+      cl.classList.toggle('on',open==='link');ch.classList.toggle('on',open==='hours')};
+    const draw=()=>{sum();
+      more.innerHTML=open==='link'?`<div class="qa-label">Linked habit: its hours count toward this skill</div><div class="chips">${S.skills.map(x=>`<button type="button" class="chip ${x.id===skillId?'on':''}" data-s="${x.id}">${esc(x.emoji)} ${esc(x.name)}</button>`).join('')}</div>`
+        :open==='hours'?`<div class="qa-label">${pays()}</div><div class="qa-hours"><button type="button" class="qa-step" data-h="-1" aria-label="Fewer hours">−</button><input type="number" class="qa-h" min="0.5" max="10000" step="0.5" value="${hours}" inputmode="decimal" aria-label="Hours needed"><button type="button" class="qa-step" data-h="1" aria-label="More hours">+</button></div>
+          <div class="chips mt-8">${[1,2,5,10,20,50].map(h=>`<button type="button" class="chip ${h===hours?'on':''}" data-hv="${h}">${h}h</button>`).join('')}</div>`:'';
+      place()};
+    const add=()=>{const nm=name.value.trim();if(!nm){name.focus();name.classList.add('shake');setTimeout(()=>name.classList.remove('shake'),400);return}
+      const nn={id:uid(),name:nm,emoji:emoji||sk().emoji,skillId:sk().id,hours,parentId:par?par.id:null,unlockedAt:null,startMin:null,doneAt:null};tr.nodes.push(nn);
+      if(!nn.parentId||(par&&par.doneAt))unlockNode(tr,nn,false);UI.lastNodeSkill=nn.skillId;UI.lastNodeHours=hours;UI.freshNode=nn.id;close();
+      checkTrees();save();if(UI.view==='tree'&&UI.treeId===tr.id)render();toast(nn.unlockedAt?`🌳 ${nm} added`:`🔒 ${nm} added. Complete ${par.name} to unlock it`)};
+    el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+      if(b.dataset.x==='add')add();
+      else if(b.dataset.x==='link'||b.dataset.x==='hours'){open=open===b.dataset.x?'':b.dataset.x;draw()}
+      else if(b.dataset.x==='icon'){el.classList.add('away');openEmojiPicker(emoji||sk().emoji,x=>{emoji=x;sum()},()=>{el.classList.remove('away');place();name.focus()})}
+      else if(b.dataset.s){skillId=b.dataset.s;draw()}
+      else if(b.dataset.hv){hours=Number(b.dataset.hv);draw()}
+      else if(b.dataset.h){hours=Math.max(.5,Math.min(10000,Math.round((hours+Number(b.dataset.h))*2)/2));draw()}});
+    el.addEventListener('input',e=>{if(!e.target.classList.contains('qa-h'))return;const v=Math.round(Number(e.target.value)*2)/2;if(v>=.5){hours=Math.min(10000,v);sum();const l=el.querySelector('.qa-label');if(l)l.textContent=pays()}});
+    el.addEventListener('keydown',e=>{if(e.key==='Enter'&&(e.target===name||e.target.classList.contains('qa-h'))){e.preventDefault();add()}});
+    draw();setTimeout(()=>name.focus(),30)},{cls:'qadd',label:'Add a skill'})}
+function deleteBranch(tr,n){const ids=descIds(tr,n.id),snap=JSON.parse(JSON.stringify(tr.nodes)),wasDone=tr.doneAt;
+  tr.nodes=tr.nodes.filter(x=>!ids.includes(x.id));checkTrees();
+  const bonus=!wasDone&&tr.doneAt?(S.log[dkey()]||[]).filter(e=>e.type==='tree'&&e.title===`Achieved goal: ${tr.goal}`).pop():null;   // removal finished the goal
+  save();render();
+  toastAction(ids.length>1?`Removed ${n.name} and ${ids.length-1} sub-skill${ids.length>2?'s':''}`:`Removed ${n.name}`,'Undo',()=>{const t=S.trees.find(x=>x.id===tr.id);if(!t)return;
+    t.nodes=snap;if(bonus){t.doneAt=null;const l=S.log[dkey()]||[],i=l.indexOf(bonus);if(i>=0){l.splice(i,1);award(-bonus.xp,-bonus.gold,true)}}
+    save();render();toast(`Restored ${n.name}`)});
+  return true}
+function undoTidy(tr){const snap={gx:tr.gx,gy:tr.gy,pos:tr.nodes.map(n=>[n.id,n.x,n.y])};
+  return()=>{const t=S.trees.find(x=>x.id===tr.id);if(!t)return;t.gx=snap.gx;t.gy=snap.gy;for(const[id,x,y]of snap.pos){const n=t.nodes.find(m=>m.id===id);if(n){n.x=x;n.y=y}}resetTreeView(t.id);save();render()}}
 function tgForm(tr){const isNew=!tr;tr=tr||{goal:'',emoji:'🎯',color:COLORS[S.trees.length%COLORS.length]};
   sheet(`<h3>${isNew?'New main goal':'Edit goal'}</h3>
     <label class="f">What do you want to achieve?</label><input type="text" name="goal" value="${esc(tr.goal)}" placeholder="e.g. Become a guitarist" required maxlength="60">
@@ -702,7 +799,8 @@ function tgForm(tr){const isNew=!tr;tr=tr||{goal:'',emoji:'🎯',color:COLORS[S.
     <label class="f">Colour</label><div class="swatches">${COLORS.map(c=>`<button type="button" class="${c===tr.color?'on':''}" style="background:${c}" data-c="${c}"></button>`).join('')}</div>
     <input type="hidden" name="color" value="${tr.color}">
     <div class="acts">${isNew?'':'<button type="submit" class="btn danger" value="del">Delete</button>'}<button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" value="ok">Save</button></div>`,
-  (fd,sub)=>{if(sub&&sub.value==='del'){if(!confirm(`Delete the goal "${tr.goal}" and its whole skill tree?`))return false;S.trees=S.trees.filter(x=>x.id!==tr.id);UI.treeId=null;save();render();return}
+  (fd,sub)=>{if(sub&&sub.value==='del'){const at=S.trees.indexOf(tr);S.trees=S.trees.filter(x=>x.id!==tr.id);UI.treeId=null;save();render();
+      toastAction(`Deleted ${tr.goal}`,'Undo',()=>{if(!S.trees.some(x=>x.id===tr.id)){S.trees.splice(Math.min(at,S.trees.length),0,tr);save();render();toast(`Restored ${tr.goal}`)}});return}
     const goal=fd.get('goal').trim();if(!goal)return false;const emoji=fd.get('emoji').trim()||'🎯',color=fd.get('color');
     if(isNew){const t={id:uid(),goal,emoji,color,createdAt:dkey(),doneAt:null,nodes:[]};S.trees.push(t);UI.treeId=t.id}else Object.assign(tr,{goal,emoji,color});
     save();render()},
@@ -740,7 +838,7 @@ function tnSheet(tr,n){const s=nodeState(n),sk=getSkill(n.skillId),par=tr.nodes.
   (fd,sub)=>{const v=sub&&sub.value;
     if(v==='log'){const m=Number(fd.get('min'));if(!(m>=1))return false;logTime(sk.id,Math.min(m,1440),'Skill tree');return}
     if(v==='edit'){setTimeout(()=>tnForm(tr,n),10);return}
-    if(v==='sub'){setTimeout(()=>tnForm(tr,null,n.id),10);return}
+    if(v==='sub'){setTimeout(()=>{const a=document.querySelector(`.tnode[data-node="${n.id}"] .tn-add`);if(a)openQuickAdd(a,tr,n.id);else tnForm(tr,null,n.id)},10);return}
     if(v==='focus'){const t=T();if(!(t.running||t.acc>0))t.skillId=sk.id;else toast('A timer is already running');UI.view='timer';save();render();window.scrollTo(0,0);return}
     if(v==='del')return deleteBranch(tr,n)?undefined:false})}
 
@@ -827,6 +925,60 @@ async function doSignOut(){
   S=defaultState();monthCache={};try{localStorage.removeItem(KEY);localStorage.removeItem(BACKUP_KEY)}catch(e){}
   Object.assign(SY,{uid:null,syncedAt:0});saveSY();UI.view='home';render()}
 
+/* ---------- small popovers (no dimming, no blur) + action toasts ---------- */
+let popClose=null;
+// Opens a small card next to `anchor`. Tapping outside it (but not inside a sheet) or pressing Esc closes it.
+function popover(anchor,html,onMount,opts={}){if(popClose)popClose();
+  const el=document.createElement('div');el.className='pop'+(opts.cls?' '+opts.cls:'');el.setAttribute('role','dialog');if(opts.label)el.setAttribute('aria-label',opts.label);
+  el.innerHTML=html;document.body.appendChild(el);
+  const place=()=>{if(!anchor.isConnected)return close();const r=anchor.getBoundingClientRect(),w=el.offsetWidth,h=el.offsetHeight,vw=innerWidth,vh=window.visualViewport?visualViewport.height:innerHeight;
+    const x=Math.max(8,Math.min(vw-w-8,r.left+r.width/2-w/2));let y=r.bottom+8;if(y+h>vh-8)y=Math.max(8,r.top-h-8);el.style.left=Math.round(x)+'px';el.style.top=Math.round(y)+'px'};
+  const onDoc=e=>{if(!el.contains(e.target)&&!(e.target.closest&&e.target.closest('.backdrop,.utoast')))close()};
+  const onKey=e=>{if(e.key==='Escape'&&!document.querySelector('.sheet.picker')){e.stopPropagation();close()}};
+  function close(){if(!el.isConnected)return;el.remove();document.removeEventListener('pointerdown',onDoc,true);document.removeEventListener('keydown',onKey,true);
+    window.removeEventListener('resize',place);document.removeEventListener('scroll',place,true);if(popClose===close)popClose=null;if(opts.onClose)opts.onClose()}
+  popClose=close;setTimeout(()=>document.addEventListener('pointerdown',onDoc,true),0);document.addEventListener('keydown',onKey,true);
+  window.addEventListener('resize',place);document.addEventListener('scroll',place,true);
+  if(onMount)onMount(el,close,place);place();return close}
+function confirmPop(anchor,html,okLabel,fn){popover(anchor,`<div class="pt">${html}</div><div class="pa"><button type="button" class="btn sm ghost" data-p="x">Not yet</button><button type="button" class="btn sm" data-p="ok">${esc(okLabel)}</button></div>`,
+  (el,close)=>{el.querySelector('[data-p=x]').onclick=close;el.querySelector('[data-p=ok]').onclick=()=>{close();fn()}},{label:'Confirm'})}
+// A toast with one button (e.g. Undo). Only one at a time.
+function toastAction(msg,label,fn,ms=6000){const old=$('#utoast');if(old)old.remove();
+  const el=document.createElement('div');el.id='utoast';el.className='utoast';el.setAttribute('role','status');
+  el.innerHTML=`<span>${esc(msg)}</span><button type="button">${esc(label)}</button>`;document.body.appendChild(el);
+  const hide=()=>{clearTimeout(tm);if(!el.isConnected)return;el.classList.add('out');setTimeout(()=>el.remove(),250)},tm=setTimeout(hide,ms);
+  el.querySelector('button').onclick=()=>{hide();fn()};return hide}
+
+/* ---------- ascension quests ---------- */
+function questReady(s,r){if(r.quest)toastAction(`⚑ ${s.name}: Ascension quest ready (${r.quest.from} → ${r.quest.to})`,'Open',()=>{const x=getSkill(s.id);if(x)skillSheet(x)},9000)}
+function editQuest(anchor,s,t,after){const q=ascOf(s)[t]||{};
+  popover(anchor,`<div class="pt">⚑ ${TIERS[t][0]} → ${TIERS[t+1][0]} ascension quest</div><input type="text" maxlength="80" placeholder="e.g. Perform a song live" value="${esc(q.title||'')}" aria-label="Ascension quest goal">
+    <div class="pa"><button type="button" class="btn sm ghost" data-p="x">Cancel</button><button type="button" class="btn sm" data-p="ok">Save</button></div>`,
+  (el,close)=>{const inp=el.querySelector('input'),ok=()=>{s.asc[t]={...(s.asc[t]||{}),title:inp.value.trim()};save();close();if(after)after()};
+    el.querySelector('[data-p=ok]').onclick=ok;el.querySelector('[data-p=x]').onclick=close;
+    inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();ok()}});setTimeout(()=>inp.focus(),30)},{label:'Edit ascension quest'})}
+function questHTML(s,r){const q=r.quest,A=ascOf(s);let h='';
+  if(q){const title=esc(q.title);
+    if(q.ready)h+=q.title?`<div class="quest ready"><div class="q-h">⚑ Ascension quest · ${q.from} → ${q.to}</div><b>${title}</b>
+        <div class="faint fs-80 mt-6">Finished it? Complete the quest to rank up to ${q.toRank}.</div>
+        <div class="row-g mt-10"><button type="button" class="btn sm" data-q="done" data-t="${q.tier}">Complete quest</button><button type="button" class="btn sm ghost" data-q="edit" data-t="${q.tier}">Edit goal</button></div></div>`
+      :`<div class="quest ready"><div class="q-h">⚑ Ascension quest ready · ${q.from} → ${q.to}</div><div class="faint fs-82">Write the big goal you'll complete to reach ${q.toRank}.</div>
+        <div class="row-g mt-8"><input type="text" name="qtitle" maxlength="80" placeholder="e.g. Perform a song live" aria-label="Ascension quest goal"><button type="button" class="btn sm" data-q="set" data-t="${q.tier}">Set</button></div></div>`;
+    else h+=`<div class="quest"><div class="q-h">⚑ Ascension quest at ${fmtNum(q.at)}h · ${q.from} → ${q.to}</div>${q.title?`<b>${title}</b>`:'<span class="faint fs-85">No goal written yet.</span>'}
+        <div class="row-g mt-8"><button type="button" class="btn sm ghost" data-q="edit" data-t="${q.tier}">${q.title?'Edit goal':'Write goal'}</button><span class="faint fs-78">Unlocks when the bar fills</span></div></div>`}
+  const done=TIERS.slice(0,11).filter((_,i)=>ascDone(s,i)).length;
+  h+=`<details class="qlist"><summary>⚑ All ascension quests · ${done}/11 done</summary>${TIERS.slice(0,11).map((t,i)=>{const a=A[i]||{},ok=!!a.doneAt,here=q&&q.tier===i;
+    return`<button type="button" class="qrow${ok?' done':a.title?'':' todo'}" data-q="edit" data-t="${i}"><span class="qs">${ok?'✓':here&&q.ready?'⚑':here?'⏳':'🔒'}</span>
+      <span class="qn">${t[0]} → ${TIERS[i+1][0]}<small>${fmtNum(RANK_T[3*i+3])}h</small></span><span class="qt">${a.title?esc(a.title):'Set a goal…'}</span></button>`}).join('')}</details>`;
+  return h}
+function completeAscension(s,t){const before=rankInfo(s);if(!before.gated||!before.quest||before.quest.tier!==t)return;
+  const q=ascOf(s)[t]||(s.asc[t]={title:''}),hrs=RANK_T[3*t+3],xp=Math.round(hrs*ASC_XP_PER_H),gold=Math.round(hrs*ASC_GOLD_PER_H);q.doneAt=dkey();
+  addLog({type:'ascend',skillId:s.id,title:`Ascension: ${s.name} ${TIERS[t][0]} → ${TIERS[t+1][0]}${q.title?' · '+q.title:''}`,xp,gold});award(xp,gold,true);
+  toast(`⚑ Ascension complete · +${fmtNum(xp)} XP · +${fmtNum(gold)} 🪙`);celebrate('ASCENSION',`${s.emoji} ${s.name}: ${q.title||TIERS[t][0]+' quest'}`);
+  const after=rankInfo(s);if(after.i>before.i)celebrate('RANK UP',`${s.name} is now ${after.name}`);
+  if(after.gated)setTimeout(()=>questReady(s,after),5200);
+  save();render()}
+
 /* ---------- sheets ---------- */
 function sheet(html,onSubmit,onMount){
   const b=document.createElement('div');b.className='backdrop';b.innerHTML=`<form class="sheet">${html}</form>`;document.body.appendChild(b);
@@ -844,29 +996,39 @@ function loadEmoji(){return emojiLoading||(emojiLoading=fetch('emoji.json').then
   .catch(e=>{emojiLoading=null;throw e}))}
 function recentEmoji(){try{const r=JSON.parse(localStorage.getItem(RECENT_EMOJI));return Array.isArray(r)?r:[]}catch(e){return[]}}
 function rememberEmoji(e){try{localStorage.setItem(RECENT_EMOJI,JSON.stringify([e,...recentEmoji().filter(x=>noVS(x)!==noVS(e))].slice(0,24)))}catch(x){}}
-function openEmojiPicker(current,onPick){let pickFirst=null;
+function openEmojiPicker(current,onPick,onClosed){let pickFirst=null;
   sheet(`<div class="ep-head"><h3>Choose an icon</h3><button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>
     <input type="search" class="ep-search" placeholder="Search icons: guitar, run, book…" autocomplete="off" enterkeyhint="search" aria-label="Search icons">
     <div class="ep-tabs" role="tablist" aria-label="Icon categories"></div>
     <div class="ep-grid"><div class="ep-msg">Loading icons…</div></div>`,
   ()=>{if(pickFirst)pickFirst();return false},
-  (f,close)=>{f.classList.add('picker');const q=f.querySelector('.ep-search'),tabs=f.querySelector('.ep-tabs'),grid=f.querySelector('.ep-grid'),cur=noVS(current);
+  (f,close)=>{f.classList.add('picker');if(onClosed){const bd=f.parentElement,mo=new MutationObserver(()=>{if(!bd.isConnected){mo.disconnect();onClosed()}});mo.observe(document.body,{childList:true})}
+    const q=f.querySelector('.ep-search'),tabs=f.querySelector('.ep-tabs'),grid=f.querySelector('.ep-grid'),cur=noVS(current);
     let tab=recentEmoji().length?'recent':'popular';
     const pick=e=>{rememberEmoji(e);close();onPick(e)};
     pickFirst=()=>{const b=grid.querySelector('[data-e]');if(b)pick(b.dataset.e)};
     const groups=()=>{const r=recentEmoji();return[...(r.length?[{id:'recent',name:'Recently used',icon:'🕘',items:r.map(e=>[e,emojiData.words.get(noVS(e))||''])}]:[]),...emojiData.groups]};
     const cell=([e,w])=>{const name=esc((w||'').split('|')[0]);return`<button type="button" class="ep-e${noVS(e)===cur?' on':''}" data-e="${e}" title="${name}" aria-label="${name||'icon'}">${e}</button>`};
-    const draw=()=>{const term=q.value.trim().toLowerCase(),gs=groups();let items,label;
-      tabs.innerHTML=gs.map(g=>`<button type="button" class="ep-tab${!term&&g.id===tab?' on':''}" data-tab="${g.id}" role="tab" aria-selected="${!term&&g.id===tab}" title="${esc(g.name)}" aria-label="${esc(g.name)}">${g.icon}</button>`).join('');
-      if(term){const parts=term.split(/\s+/),seen=new Set();items=[];
-        for(const g of emojiData.groups)for(const it of g.items){const k=noVS(it[0]);if(!seen.has(k)&&parts.every(p=>it[1].includes(p))){seen.add(k);items.push(it)}}
-        label=items.length?`${items.length} match${items.length===1?'':'es'}`:'No matches'}
-      else{const g=gs.find(x=>x.id===tab)||gs[0];tab=g.id;items=g.items;label=g.name}
-      grid.innerHTML=`<div class="ep-label">${esc(label)}</div>`+(items.length?items.map(cell).join(''):`<div class="ep-msg">No icons match “${esc(term)}”. Try another word.</div>`);
+    let stab='all';   // category filter while searching
+    const draw=()=>{const term=q.value.trim().toLowerCase(),gs=groups();
+      if(term){const parts=term.split(/\s+/),
+          score=it=>{const lab=it[1].split('|')[0];return lab===term?3:lab.startsWith(term)||lab.split(/[\s:,-]+/).includes(term)?2:lab.includes(term)?1:0},  // name matches rank above tag matches
+          res=emojiData.groups.map(g=>({g,items:g.items.filter(it=>parts.every(p=>it[1].includes(p))).map((it,i)=>[it,score(it),i]).sort((x,y)=>y[1]-x[1]||x[2]-y[2]).map(x=>x[0])})),
+          cats=res.filter(r=>r.g.id!=='popular'),total=cats.reduce((a,r)=>a+r.items.length,0),
+          best=cats.flatMap(r=>r.items).filter(it=>score(it)>=2).sort((x,y)=>score(y)-score(x)).slice(0,14);
+        if(stab!=='all'&&!res.some(r=>r.g.id===stab&&r.items.length))stab='all';
+        tabs.innerHTML=`<button type="button" class="ep-tab cnt all${stab==='all'?' on':''}" data-stab="all" role="tab" aria-selected="${stab==='all'}" title="All matches" aria-label="All matches: ${total}">All<small>${total}</small></button>`
+          +res.map(r=>`<button type="button" class="ep-tab cnt${stab===r.g.id?' on':''}${r.items.length?'':' none'}" data-stab="${r.g.id}" role="tab" aria-selected="${stab===r.g.id}" title="${esc(r.g.name)}" aria-label="${esc(r.g.name)}: ${r.items.length}"${r.items.length?'':' disabled'}>${r.g.icon}<small>${r.items.length}</small></button>`).join('');
+        const sec=r=>`<div class="ep-label">${esc(r.g.name)} · ${r.items.length}</div>${r.items.map(cell).join('')}`;
+        grid.innerHTML=!total?`<div class="ep-label">No matches</div><div class="ep-msg">No icons match “${esc(term)}”. Try another word.</div>`
+          :stab==='all'?(best.length?`<div class="ep-label">Best matches</div>${best.map(cell).join('')}`:'')+cats.filter(r=>r.items.length).map(sec).join(''):sec(res.find(r=>r.g.id===stab))}
+      else{stab='all';const g=gs.find(x=>x.id===tab)||gs[0];tab=g.id;
+        tabs.innerHTML=gs.map(x=>`<button type="button" class="ep-tab${x.id===tab?' on':''}" data-tab="${x.id}" role="tab" aria-selected="${x.id===tab}" title="${esc(x.name)}" aria-label="${esc(x.name)}">${x.icon}</button>`).join('');
+        grid.innerHTML=`<div class="ep-label">${esc(g.name)}</div>`+g.items.map(cell).join('')}
       grid.scrollTop=0};
-    tabs.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b)return;tab=b.dataset.tab;q.value='';draw()});
+    tabs.addEventListener('click',e=>{const b=e.target.closest('[data-tab],[data-stab]');if(!b||b.disabled)return;if(b.dataset.stab){stab=b.dataset.stab;draw();return}tab=b.dataset.tab;q.value='';draw()});
     grid.addEventListener('click',e=>{const b=e.target.closest('[data-e]');if(b)pick(b.dataset.e)});
-    q.addEventListener('input',()=>{if(emojiData)draw()});
+    q.addEventListener('input',()=>{if(emojiData){stab='all';draw()}});
     loadEmoji().then(draw).catch(()=>{grid.innerHTML='<div class="ep-msg">Couldn\'t load the icons. Check your internet connection and try again.</div>'});
     if(matchMedia('(pointer:fine)').matches)setTimeout(()=>q.focus(),50)})}
 // The icon chooser used inside forms: a big preview tile plus a hidden "emoji" input.
@@ -890,18 +1052,19 @@ function skillForm(s){
   (fd,sub)=>{
     if(sub&&sub.value==='del'){if(!confirm(`Delete "${s.name}"? Its logged hours will be removed.`))return false;S.skills=S.skills.filter(x=>x.id!==s.id);save();render();return}
     const name=fd.get('name').trim();if(!name)return false;const at=(fd.get('attrs')||'').split(',').filter(Boolean);
-    if(isNew){const t=dkey();S.skills.push({id:uid(),name,emoji:fd.get('emoji').trim()||'✨',color:fd.get('color'),minutes:0,createdAt:t,penalizedThrough:t,attrs:at});toast(`🔗 Day 1 of your ${name} chain starts today`)}
+    if(isNew){const t=dkey();S.skills.push({id:uid(),name,emoji:fd.get('emoji').trim()||'✨',color:fd.get('color'),minutes:0,createdAt:t,penalizedThrough:t,attrs:at,asc:{}});toast(`🔗 Day 1 of your ${name} chain starts today`)}
     else{s.name=name;s.emoji=fd.get('emoji').trim()||'✨';s.color=fd.get('color');s.attrs=at}
     save();render()},
   f=>{bindSwatches(f);bindChips(f,'attrs');bindIconField(f)});
 }
 function bindSwatches(f){f.querySelector('.swatches').addEventListener('click',e=>{const c=e.target.dataset.c;if(!c)return;f.elements.color.value=c;f.querySelectorAll('.swatches button').forEach(b=>b.classList.toggle('on',b.dataset.c===c));const ic=f.querySelector('.icon-field');if(ic)ic.style.setProperty('--ic',c+'2e')})}
 function bindChips(f,field){const box=f.querySelector('#atchips');box&&box.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;b.classList.toggle('on');f.elements[field].value=[...box.querySelectorAll('.chip.on')].map(x=>x.dataset.a).join(',')})}
-function skillSheet(s){
-  const r=rankOf(s.minutes),p=rankProgress(s.minutes);
+function skillSheet(s){ascOf(s);
+  const r=rankInfo(s),c=chainInfo(s.id);
   sheet(`<div class="row-g"><div class="sk-emoji" style="background:${s.color}2e">${esc(s.emoji)}</div><div><h3>${esc(s.name)}</h3><span class="rank" style="--rc:${r.c}">${r.name} · ×${r.mult} XP</span></div></div>
-    <div class="stats mt-16"><div><b>${fmtH(s.minutes)}</b><span>logged</span></div><div><b>🔗 ${chainInfo(s.id).current}</b><span>chain · best ${chainInfo(s.id).best}</span></div><div><b>${p.next?Math.ceil(p.left*10)/10+'h':'—'}</b><span>${p.next?'to '+p.next.name:'max rank'}</span></div></div>
-    <div class="bar mt-14"><i style="width:${p.pct*100}%"></i></div>
+    <div class="stats mt-16"><div><b>${fmtH(s.minutes)}</b><span>logged</span></div><div><b>🔗 ${c.current}</b><span>chain · best ${c.best}</span></div><div><b>${r.gated?'⚑':r.next?fmtLeft(r.left):'—'}</b><span>${r.gated?'quest ready':r.next?'to '+r.next.name:'max rank'}</span></div></div>
+    <div class="bar mt-14${r.gated?' full':''}"><i style="width:${r.pct*100}%;background:linear-gradient(90deg,${r.c},${r.next?r.next.c:r.c})"></i></div>
+    <div class="qwrap">${questHTML(s,r)}</div>
     <label class="f">Last 30 days: don't break the chain</label>${chainGrid(s)}
     <label class="f">Log time manually (minutes)</label>
     <div class="row-g"><input type="number" name="min" min="1" max="1440" placeholder="30" inputmode="numeric"><button class="btn" value="log">Log</button></div>
@@ -909,7 +1072,15 @@ function skillSheet(s){
   (fd,sub)=>{const v=sub&&sub.value;
     if(v==='log'){const m=Number(fd.get('min'));if(!(m>=1))return false;logTime(s.id,Math.min(m,1440),'Manual log')}
     else if(v==='edit')setTimeout(()=>skillForm(s),10);
-    else if(v==='focus'){const t=T();if(!(t.running||t.acc>0))t.skillId=s.id;else toast('A timer is already running');UI.view='timer';save();render()}});
+    else if(v==='focus'){const t=T();if(!(t.running||t.acc>0))t.skillId=s.id;else toast('A timer is already running');UI.view='timer';save();render()}},
+  (f,close)=>{const wrap=f.querySelector('.qwrap'),draw=()=>{wrap.innerHTML=questHTML(s,rankInfo(s));render()};
+    const setTitle=t=>{const inp=wrap.querySelector('[name=qtitle]'),v=inp?inp.value.trim():'';if(!v){toast('Write your big goal first',true);if(inp)inp.focus();return}
+      s.asc[t]={...(s.asc[t]||{}),title:v};save();draw()};
+    wrap.addEventListener('click',e=>{const b=e.target.closest('[data-q]');if(!b)return;const t=Number(b.dataset.t),q=b.dataset.q;
+      if(q==='edit')editQuest(b,s,t,draw);
+      else if(q==='set')setTitle(t);
+      else if(q==='done')confirmPop(b,`Did you finish <b>${esc((s.asc[t]||{}).title||'')}</b>?`,'Yes, ascend',()=>{close();completeAscension(s,t)})});
+    wrap.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.name==='qtitle'){e.preventDefault();setTitle(Number(wrap.querySelector('[data-q=set]').dataset.t))}})});
 }
 function taskForm(node,parentId){
   const isNew=!node;node=node||{title:'',diff:'medium'};
@@ -996,6 +1167,8 @@ document.addEventListener('click',e=>{
     case 'skill':skillSheet(getSkill(id));break;
     case 'skill-new':skillForm();break;
     case 'habit':e.stopPropagation();toggleHabit(id);break;
+    case 'goal-check':toggleGoal(id);break;
+    case 'tg-sheet':{const tr=S.trees.find(x=>x.id===id);if(tr)goalSheet(tr);break}
     case 't-open':{const n=findNode(id).node;if(n.children?.length){n.open=n.open===false;save();render()}break}
     case 't-done':toggleTask(id);break;
     case 't-edit':taskForm(findNode(id).node);break;
@@ -1014,7 +1187,7 @@ document.addEventListener('click',e=>{
     case 'cal-day':UI.calSel=v;render();break;
     case 'stat-bar':{const n=(S.log[v]||[]).filter(e=>e.type==='task').length;toast(`${parseKey(v).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})}: ${n} quest${n===1?'':'s'} done`);break}
     case 'radar-mode':UI.radarMode=v;render();break;
-    case 'radar-pop':S.radarFloat={...S.radarFloat,on:true,min:false,mode:UI.radarMode};save();renderFloat();toast('Radar popped out. Drag it anywhere');break;
+    case 'radar-pop':S.radarFloat={...S.radarFloat,on:true,min:false,mode:'attrs'};save();renderFloat();toast('Attribute radar popped out. Drag it anywhere');break;
     case 'attr-new':attrForm();break;
     case 'attr-edit':attrForm(S.attributes.find(a=>a.id===id));break;
     case 'dec-mode':if(!UI.rolling){UI.decide=v;render()}break;
@@ -1031,10 +1204,10 @@ document.addEventListener('click',e=>{
     case 'tg-open':UI.treeId=id;resetTreeView(id);render();window.scrollTo(0,0);break;
     case 'tg-back':UI.treeId=null;render();window.scrollTo(0,0);break;
     case 'tg-edit':tgForm(S.trees.find(x=>x.id===id));break;
-    case 'tn-add':{const tr=S.trees.find(x=>x.id===UI.treeId);if(tr)tnForm(tr,null,id);break}
+    case 'tn-add':{const tr=S.trees.find(x=>x.id===UI.treeId);if(tr)openQuickAdd(el,tr,id);break}
     case 'tn-del':{const tr=S.trees.find(x=>x.id===UI.treeId),n=tr&&tr.nodes.find(x=>x.id===id);if(n)deleteBranch(tr,n);break}
-    case 'tg-tidy':{const tr=S.trees.find(x=>x.id===id);if(tr&&confirm('Tidy up this tree? Every skill goes back to the automatic layout.')){layoutTree(tr,false);resetTreeView(tr.id);save();render();toast('Tree tidied up')}break}
-    case 'tn-new':tnForm(S.trees.find(x=>x.id===id),null,null);break;
+    case 'tg-tidy':{const tr=S.trees.find(x=>x.id===id);if(!tr)break;const undo=undoTidy(tr);layoutTree(tr,false);resetTreeView(tr.id);save();render();toastAction('Tree tidied up','Undo',undo);break}
+    case 'tn-new':openQuickAdd(el,S.trees.find(x=>x.id===id),null);break;
     case 'tn-open':{const tr=S.trees.find(x=>x.id===UI.treeId),n=tr&&tr.nodes.find(x=>x.id===id);if(n)tnSheet(tr,n);break}
     case 'rw-new':rewardForm();break;
     case 'rw-edit':rewardForm(S.rewards.find(r=>r.id===id));break;
