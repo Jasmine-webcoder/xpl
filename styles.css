@@ -24,6 +24,7 @@
      18. Icon field and emoji icon picker
      18b. Ascension quests, popovers and action toasts
      18c. Add/edit box (Todoist-style), its menus, the phone dock and + button
+     18d. Pixel style: fonts, night sky, stepped corners, block bars, sprites
      19. Utilities
      20. Reduced motion (turns animations off when the device asks for it)
 
@@ -34,20 +35,27 @@
    1. Design tokens (colours, radius) and base elements
    ===================================================================== */
 :root{
-  --bg1:#120828;--bg2:#2a1258;--bg3:#5d2aa6;
-  --card:rgba(255,255,255,.065);--card2:rgba(255,255,255,.11);--line:rgba(255,255,255,.11);
-  --text:#f5f0ff;--muted:#b4a3d8;--faint:#7d6aa6;
-  --accent:#a66bff;--accent2:#e46bff;--gold:#ffcf5a;--danger:#ff6b8b;--ok:#6fe3b4;
-  --grad:linear-gradient(135deg,#8b4dff 0%,#c15bff 55%,#ff6bd6 100%);
+  --bg1:#100a20;--bg2:#1a1132;--bg3:#2a1650;
+  --card:rgba(27,19,50,.9);--card2:rgba(255,255,255,.09);--line:rgba(255,255,255,.09);
+  --text:#efe9ff;--muted:#a99cd0;--faint:#73679c;
+  --accent:#b08cff;--accent2:#ff8fd6;--gold:#ffd25a;--danger:#ff6b8b;--ok:#6fe3b4;
+  --grad:linear-gradient(#a97dff,#a97dff);   /* flat: pixel art has no smooth gradients */
   --r:18px;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);
   /* emoji: "Twemoji Country Flags" only exists on devices without flag emoji (Windows); see the flag loader in index.html */
   --emoji:"Twemoji Country Flags","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
   /* wide screens: sidebar width, content column width, and the gutter that centres the column next to the sidebar */
+  /* pixel style: stepped-corner shapes, pixel fonts */
+  --cut:polygon(0px 6px,3px 6px,3px 3px,6px 3px,6px 0px,calc(100% - 6px) 0px,calc(100% - 6px) 3px,calc(100% - 3px) 3px,calc(100% - 3px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 3px) calc(100% - 6px),calc(100% - 3px) calc(100% - 3px),calc(100% - 6px) calc(100% - 3px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 3px),3px calc(100% - 3px),3px calc(100% - 6px),0px calc(100% - 6px));
+  --cut-s:polygon(0px 4px,2px 4px,2px 2px,4px 2px,4px 0px,calc(100% - 4px) 0px,calc(100% - 4px) 2px,calc(100% - 2px) 2px,calc(100% - 2px) 4px,100% 4px,100% calc(100% - 4px),calc(100% - 2px) calc(100% - 4px),calc(100% - 2px) calc(100% - 2px),calc(100% - 4px) calc(100% - 2px),calc(100% - 4px) 100%,4px 100%,4px calc(100% - 2px),2px calc(100% - 2px),2px calc(100% - 4px),0px calc(100% - 4px));
+  --round:polygon(0px 12px,4px 12px,4px 8px,8px 8px,8px 4px,12px 4px,12px 0px,calc(100% - 12px) 0px,calc(100% - 12px) 4px,calc(100% - 8px) 4px,calc(100% - 8px) 8px,calc(100% - 4px) 8px,calc(100% - 4px) 12px,100% 12px,100% calc(100% - 12px),calc(100% - 4px) calc(100% - 12px),calc(100% - 4px) calc(100% - 8px),calc(100% - 8px) calc(100% - 8px),calc(100% - 8px) calc(100% - 4px),calc(100% - 12px) calc(100% - 4px),calc(100% - 12px) 100%,12px 100%,12px calc(100% - 4px),8px calc(100% - 4px),8px calc(100% - 8px),4px calc(100% - 8px),4px calc(100% - 12px),0px calc(100% - 12px));
+  --round-l:polygon(0px 16px,4px 16px,4px 12px,8px 12px,8px 8px,12px 8px,12px 4px,16px 4px,16px 0px,calc(100% - 16px) 0px,calc(100% - 16px) 4px,calc(100% - 12px) 4px,calc(100% - 12px) 8px,calc(100% - 8px) 8px,calc(100% - 8px) 12px,calc(100% - 4px) 12px,calc(100% - 4px) 16px,100% 16px,100% calc(100% - 16px),calc(100% - 4px) calc(100% - 16px),calc(100% - 4px) calc(100% - 12px),calc(100% - 8px) calc(100% - 12px),calc(100% - 8px) calc(100% - 8px),calc(100% - 12px) calc(100% - 8px),calc(100% - 12px) calc(100% - 4px),calc(100% - 16px) calc(100% - 4px),calc(100% - 16px) 100%,16px 100%,16px calc(100% - 4px),12px calc(100% - 4px),12px calc(100% - 8px),8px calc(100% - 8px),8px calc(100% - 12px),4px calc(100% - 12px),4px calc(100% - 16px),0px calc(100% - 16px));
+  --pxf:"Pixelify Sans","DotGothic16",system-ui,sans-serif;
+  --amber:#ffb35c;--ink:#160d2a;--lav:#a97dff;--lav-d:#6a45c0;
   --side:210px;--col:1120px;--gut:max(36px,calc((100% - var(--side) - var(--col)) / 2));
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;min-height:100%}
-body{font-family:"Twemoji Country Flags",-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Inter,system-ui,sans-serif;color:var(--text);
+body{font-family:"Twemoji Country Flags","DotGothic16",-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Inter,system-ui,sans-serif;color:var(--text);
   background-color:var(--bg1);background-image:radial-gradient(1200px 700px at 85% -10%,rgba(228,107,255,.28),transparent 60%),linear-gradient(165deg,var(--bg1) 0%,var(--bg2) 55%,var(--bg3) 130%);
   background-attachment:fixed;min-height:100vh;-webkit-font-smoothing:antialiased;overscroll-behavior-y:none}
 button,input,select{font:inherit;color:inherit}
@@ -632,6 +640,102 @@ body.cmp-open .utoast{bottom:auto;top:calc(var(--dock-top,60vh) - 58px)}
   body.cmp-open .fab{display:none}
   body.has-fab main{padding-bottom:calc(160px + var(--safe-b))}
 }
+
+/* =====================================================================
+   18d. Pixel style (purple night sky): pixel fonts, stepped corners,
+        block progress bars, hard edges instead of glows and gradients
+   ===================================================================== */
+@font-face{font-family:"DotGothic16";src:url(fonts/DotGothic16.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Pixelify Sans";src:url(fonts/PixelifySans-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Pixelify Sans";src:url(fonts/PixelifySans-600.woff2) format("woff2");font-weight:500 900;font-display:swap}
+body{background-image:none;font-synthesis:none}
+#sky{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;image-rendering:pixelated;pointer-events:none}
+::selection{background:var(--lav);color:var(--ink)}
+h1,h2,h3,.brand,.btn,.lvl-big,.stats b,.ring .tt b,.celebrate .big,.fs-130,.shop-h h2,.gold-pill,.reward .buy,.tz-pct{font-family:var(--pxf);font-weight:600;letter-spacing:.01em}
+h2{color:var(--amber);font-size:1.3rem}
+.sheet h3{color:var(--accent2)}
+b,strong{color:#fff}
+/* chrome */
+header.top{background:rgba(16,10,32,.9);backdrop-filter:none;-webkit-backdrop-filter:none;border-bottom:2px solid rgba(255,255,255,.05)}
+nav.tabs{background:rgba(16,10,32,.94);backdrop-filter:none;-webkit-backdrop-filter:none;border-top:2px solid rgba(255,255,255,.06)}
+nav.tabs button.on svg{filter:none;color:var(--accent)}
+nav.tabs button.on{color:var(--accent)}
+@media (min-width:1000px){nav.tabs{border-top:0;border-right:2px solid rgba(255,255,255,.06)}nav.tabs button{border-radius:0;clip-path:var(--cut)}nav.tabs button.on{background:rgba(169,125,255,.16)}}
+.brand i{border-radius:0;clip-path:var(--cut-s);background:var(--lav);color:var(--ink)}
+.drawer{background:#170f2c}
+.drawer button{border-radius:0;clip-path:var(--cut)}
+/* panels stay calm, like the reference's dark cards */
+.card{background:var(--card);border-color:rgba(255,255,255,.07);border-radius:12px}
+.timer-card{background:var(--card)}
+.sheet{background:#1a1230;border-color:rgba(255,255,255,.08);border-radius:14px 14px 0 0}
+@media (min-width:640px){.sheet{border-radius:14px}}
+.backdrop{background:rgba(8,4,18,.72);backdrop-filter:none;-webkit-backdrop-filter:none}
+.pop,.cmp,.toast,.utoast{background:#1d1436;border-radius:10px;box-shadow:0 0 0 2px rgba(0,0,0,.35),6px 6px 0 rgba(0,0,0,.35)}
+.cmp.dock{border-radius:12px 12px 0 0}
+/* buttons: flat fill, stepped corners, a darker bottom edge to press into */
+.btn{border-radius:0;clip-path:var(--cut);background:linear-gradient(to top,var(--lav-d) 3px,var(--lav) 3px);color:var(--ink);box-shadow:none}
+.btn:hover{filter:brightness(1.08)}
+.btn:active{transform:translateY(2px)}
+.btn.ghost{background:linear-gradient(to top,rgba(0,0,0,.32) 3px,rgba(255,255,255,.09) 3px);color:var(--text)}
+.btn.danger{background:linear-gradient(to top,rgba(110,20,48,.7) 3px,rgba(255,107,139,.18) 3px);color:#ff9fb4}
+.btn.sm{border-radius:0}
+.chip,.pill,.seg,.seg button,.dtag,.rank,.tier,.cmp-chip,.cmp-where,.tzoom,.tzoom button,.icon-btn,.ep-tab,.mi,.add-row,.utoast button,.reward .ed,.tadd,.hm-toggle,.qrow{border-radius:0}
+.chip,.pill,.seg button,.cmp-chip,.tzoom button,.icon-btn,.ep-tab,.utoast button,.reward .ed{clip-path:var(--cut-s)}
+.seg,.tier,.dtag,.rank{clip-path:var(--cut-s)}
+.tier{border-width:0;box-shadow:inset 0 -3px 0 color-mix(in srgb,var(--rc) 45%,transparent)}
+.rank,.tier b{border:0}
+.chip.on,.pill.timer,.icon-btn.on,.tree-tools .btn.on{background:var(--lav);color:var(--ink)}
+.pill{font-family:var(--pxf);font-weight:600}
+.rank,.dtag,.ring .tt span{text-transform:none;letter-spacing:0}
+input[type=text],input[type=number],input[type=email],input[type=password],select,.ep-search{border-radius:4px;border:2px solid rgba(255,255,255,.08);background:rgba(0,0,0,.35)}
+input:focus,select:focus,.ep-search:focus{border-color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
+input:focus-visible,textarea:focus-visible,select:focus-visible{outline:none}
+.cmp-chip{border:0;background:rgba(255,255,255,.07)}
+.cmp-chip.set{background:color-mix(in srgb,var(--cc,#ffffff) 16%,transparent)}
+/* progress: block bars */
+.bar{height:10px;border-radius:0;background:rgba(0,0,0,.45);clip-path:var(--cut-s)}
+.bar i{border-radius:0;-webkit-mask:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px);mask:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px)}
+.bar.full i{box-shadow:none}
+.lk{border-radius:0}
+.lk.done{box-shadow:none}
+/* round things become pixel circles */
+.check,.tcheck{border:0;border-radius:0;clip-path:var(--round);background:rgba(255,255,255,.08)}
+.tcheck{clip-path:var(--cut-s)}
+.check.on,.trow.done .tcheck{background:var(--lav);color:var(--ink);box-shadow:none}
+.check.part{background:rgba(111,227,180,.18);color:var(--ok)}
+.check:hover,.tcheck:hover{background:rgba(255,255,255,.14)}
+.check.on:hover{background:var(--lav)}
+.fab,.cmp-send{border-radius:0;clip-path:var(--round-l);background:linear-gradient(to top,var(--lav-d) 4px,var(--lav) 4px);color:var(--ink);box-shadow:none}
+.cmp-send{clip-path:var(--round)}
+.tn-add,.tn-del{border-radius:0;clip-path:var(--cut-s);border:0}
+.tn-add{background:#3a2470;color:#e9d8ff}
+.tn-add:hover{background:var(--lav);color:var(--ink)}
+.tn-del{background:#4a1d45;color:#ff9fb4}
+/* numbers */
+.lvl-big{font-size:1.45rem}
+.lvl-big b{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:var(--accent);-webkit-text-fill-color:currentColor}
+.ring .tt b{font-size:clamp(3rem,14vw,4.4rem);font-weight:600;letter-spacing:.02em}
+.ring svg{transform:none}
+.tk{fill:rgba(255,255,255,.09)}
+.tk.on{fill:var(--lav)}
+#tm-ring{filter:none}
+.stats div{border-radius:0;clip-path:var(--cut);background:rgba(0,0,0,.28)}
+.celebrate{background:radial-gradient(circle,rgba(16,10,32,.75),transparent 70%)}
+.celebrate .big{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:var(--amber);-webkit-text-fill-color:currentColor;filter:none;text-shadow:4px 4px 0 #3b1f6e}
+.celebrate .sub{color:var(--accent2)}
+/* pixel sprites: icons drawn at 16×16 and scaled up with hard pixels */
+.pxi{display:block;width:32px;height:32px;image-rendering:pixelated;image-rendering:crisp-edges}
+.reward .em .pxi,.tgoal .te .pxi{width:48px;height:48px}
+.pxt{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sk-emoji{border-radius:0;clip-path:var(--cut)}
+.day{border-radius:4px}
+.tboard{border-radius:10px;background:rgba(6,3,14,.35)}
+.glow{animation:glow 1.5s steps(6)}
+.reward .buy{border-radius:0;clip-path:var(--cut);background:linear-gradient(to top,#c9942a 3px,var(--gold) 3px);color:#2e1d00}
+.reward .buy[disabled]{background:linear-gradient(to top,rgba(0,0,0,.3) 3px,rgba(255,210,90,.16) 3px);color:rgba(255,232,170,.7)}
+.gold-pill{border-radius:0;clip-path:var(--cut-s);border:0;background:rgba(255,210,90,.14)}
+.reward.add{border-radius:12px;border-style:dashed}
 
 /* =====================================================================
    19. Utilities: small single-purpose classes used in the HTML templates.

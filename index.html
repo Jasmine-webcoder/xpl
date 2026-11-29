@@ -49,6 +49,41 @@ function flagFont(){if(document.getElementById('flagfont'))return;const s=docume
     unicode-range:U+1F1E6-1F1FF,U+1F3F4,U+E0062-E0063,U+E0065,U+E0067,U+E006C,U+E006E,U+E0073-E0074,U+E0077,U+E007F}`;document.head.appendChild(s)}
 try{if(emojiOK('\u{1F60A}')&&!emojiOK('\u{1F1E8}\u{1F1ED}'))flagFont()}catch(e){}
 
+/* ---------- pixel art: the night sky and icon sprites ---------- */
+// The sky is drawn once at a quarter of the screen's resolution and scaled up with hard pixels:
+// purple nebula clouds (value noise, dithered into a few colours) and single-pixel stars.
+function drawSky(){let c=document.getElementById('sky');if(!c){c=document.createElement('canvas');c.id='sky';c.setAttribute('aria-hidden','true');document.body.prepend(c)}
+  const P=4,W=Math.ceil(innerWidth/P),H=Math.ceil(innerHeight/P);if(c.width===W&&c.height===H)return;c.width=W;c.height=H;
+  const x=c.getContext('2d'),img=x.createImageData(W,H),d=img.data;let seed=1013;const rnd=()=>(seed=seed*16807%2147483647)/2147483647;
+  const grid=s=>{const gw=Math.ceil(W/s)+2,g=Array.from({length:gw*(Math.ceil(H/s)+2)},rnd);return(px,py)=>{const fx=px/s,fy=py/s,ix=fx|0,iy=fy|0,tx=fx-ix,ty=fy-iy,sx=tx*tx*(3-2*tx),sy=ty*ty*(3-2*ty),v=(a,b)=>g[b*gw+a];
+    return(v(ix,iy)*(1-sx)+v(ix+1,iy)*sx)*(1-sy)+(v(ix,iy+1)*(1-sx)+v(ix+1,iy+1)*sx)*sy}};
+  const big=grid(46),mid=grid(17),fine=grid(6),tint=grid(70),B=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+  const pal=[[16,10,32],[24,14,46],[36,19,70],[56,28,104],[84,40,140],[120,62,176]];
+  for(let py=0;py<H;py++)for(let px=0;px<W;px++){const i=(py*W+px)*4,band=1-Math.abs((px/W)*.7+(py/H)*.5-.62)*1.6;   // clouds drift along a diagonal band
+    let n=big(px,py)*.55+mid(px,py)*.3+fine(px,py)*.15;n=n*.75+band*.32+(B[(py&3)*4+(px&3)]/16-.5)*.06;
+    const k=n<.58?0:n<.64?1:n<.69?2:n<.74?3:n<.79?4:5;let [r,g,b]=pal[k];
+    if(k>=3&&tint(px,py)>.66){r=Math.round(r*.55);g=Math.round(g*1.05+28);b=Math.round(b*.95+16)}   // a few teal patches, like the reference
+    if(rnd()<.006){const s=rnd()<.15?255:200+((rnd()*40)|0);r=s;g=s;b=Math.min(255,s+30)}   // stars
+    d[i]=r;d[i+1]=g;d[i+2]=b;d[i+3]=255}
+  x.putImageData(img,0,0)}
+let skyT=0;window.addEventListener('resize',()=>{clearTimeout(skyT);skyT=setTimeout(drawSky,200)});
+// Icons (habit, goal, tree skill and reward emoji) are redrawn as 16×16 sprites with hard edges and a dark outline.
+// The emoji itself stays in the page as hidden text, for screen readers and copy/paste.
+const SPRITES=new Map(),PX_SEL='.sk-emoji,.te,.reward .em,.if-val';
+function sprite(e){let u=SPRITES.get(e);if(u)return u;const N=16,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d',{willReadFrequently:true});
+  x.textAlign='center';x.textBaseline='middle';x.font=`${N-2}px "Twemoji Country Flags","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;x.fillText(e,N/2,N/2+1);
+  const im=x.getImageData(0,0,N,N),p=im.data,on=i=>p[i*4+3]>110;const out=new Uint8ClampedArray(p.length);
+  for(let i=0;i<N*N;i++){const cx=i%N,cy=(i/N)|0;
+    if(on(i)){out[i*4]=p[i*4];out[i*4+1]=p[i*4+1];out[i*4+2]=p[i*4+2];out[i*4+3]=255}
+    else if((cx>0&&on(i-1))||(cx<N-1&&on(i+1))||(cy>0&&on(i-N))||(cy<N-1&&on(i+N))){out[i*4]=22;out[i*4+1]=12;out[i*4+2]=40;out[i*4+3]=255}}
+  im.data.set(out);x.putImageData(im,0,0);u=c.toDataURL();SPRITES.set(e,u);return u}
+function pixelize(el){const e=(el.textContent||'').trim();if(!e||(el.dataset.px===e&&el.querySelector('.pxi')))return;el.dataset.px=e;
+  el.innerHTML=`<img class="pxi" src="${sprite(e)}" alt="" draggable="false"><span class="pxt">${esc(e)}</span>`}
+function pixelizeIn(n){if(n.nodeType!==1)return;if(n.matches(PX_SEL))pixelize(n);n.querySelectorAll(PX_SEL).forEach(pixelize)}
+new MutationObserver(ms=>{for(const m of ms){for(const n of m.addedNodes)pixelizeIn(n);const t=m.target.nodeType===1?m.target.closest(PX_SEL):null;if(t)pixelize(t)}}).observe(document.documentElement,{childList:true,subtree:true});
+// a flag font that arrives later (Windows) redraws the sprites made before it loaded
+if(document.fonts)document.fonts.addEventListener('loadingdone',()=>{SPRITES.clear();document.querySelectorAll('.pxi').forEach(img=>{const h=img.closest(PX_SEL);if(h)img.src=sprite(h.dataset.px)})});
+
 /* ---------- game rules ---------- */
 // Skill ranks. Every skill starts at Rookie 1; RANK_T[i] = total hours on the skill when it reaches rank i.
 // Each rank takes a little longer than the one before, and Legend is reached at 10,000 hours.
@@ -192,7 +227,7 @@ function updateTimerUI(){const t=S.timer;const pill=$('#tpill');
   const el=$('#tm-time');if(!el||!t)return;
   const e=elapsed();let shown,pct;
   if(t.mode==='stopwatch'){shown=e;pct=(e%3600000)/3600000}else{shown=t.duration-e;pct=t.duration?Math.min(1,e/t.duration):0}
-  el.textContent=fmtClock(shown);const ring=$('#tm-ring');if(ring)ring.style.strokeDashoffset=String(ring.dataset.len*(1-pct));}
+  el.textContent=fmtClock(shown);const ring=$('#tm-ring');if(ring){const n=Math.round(pct*ring.children.length);if(ring._n!==n){ring._n=n;[...ring.children].forEach((r,i)=>r.classList.toggle('on',i<n))}}}
 
 /* ---------- icons ---------- */
 const IC={
@@ -279,18 +314,18 @@ function vTasks(){
     ${slotOr('q:add',addRow('q:add'))}</div>`;
 }
 
+// The focus dial: 60 pixel blocks on a circle (snapped to a 4px grid); they light up as the session runs.
+const TICKS=Array.from({length:60},(_,i)=>{const a=i/60*2*Math.PI-Math.PI/2,x=Math.round((130+116*Math.cos(a))/4)*4,y=Math.round((130+116*Math.sin(a))/4)*4;return`<rect class="tk" x="${x-5}" y="${y-5}" width="10" height="10"/>`}).join('');
 function timerCard(){
   const t=T();if(UI.timerMode!==t.mode&&!(t.running||t.acc>0))t.mode=UI.timerMode;UI.timerMode=t.mode;
   if(!t.running&&t.acc===0)t.duration=t.mode==='pomo'?S.settings[t.phase==='work'?'work':t.phase]*60000:t.mode==='countdown'?t.cdMin*60000:0;
-  const R=120,len=2*Math.PI*R,active=t.running||t.acc>0;
+  const active=t.running||t.acc>0;
   const phaseLbl=t.mode==='pomo'?({work:'Focus',short:'Short break',long:'Long break'}[t.phase]):t.mode==='stopwatch'?'Stopwatch':'Countdown';
   const sk=getSkill(t.skillId);
   const rate=sk?`Earning ${Math.round(XP_PER_MIN*rankInfo(sk).mult*10)/10} XP/min on ${esc(sk.name)} (${rankInfo(sk).name})`:'Pick a skill to earn XP & gold';
   return `<div class="card timer-card">
     <div class="seg">${[['pomo','Pomodoro'],['stopwatch','Stopwatch'],['countdown','Countdown']].map(([k,l])=>`<button class="${t.mode===k?'on':''}" data-act="t-mode" data-v="${k}">${l}</button>`).join('')}</div>
-    <div class="ring"><svg viewBox="0 0 260 260"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b4dff"/><stop offset=".6" stop-color="#c15bff"/><stop offset="1" stop-color="#ff6bd6"/></linearGradient></defs>
-      <circle cx="130" cy="130" r="${R}" fill="none" stroke="rgba(255,255,255,.08)" stroke-width="12"/>
-      <circle id="tm-ring" data-len="${len}" cx="130" cy="130" r="${R}" fill="none" stroke="url(#rg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${len}" stroke-dashoffset="${len}"/></svg>
+    <div class="ring"><svg viewBox="0 0 260 260" shape-rendering="crispEdges" aria-hidden="true"><g id="tm-ring">${TICKS}</g></svg>
       <div class="tt"><span>${phaseLbl}</span><b id="tm-time">00:00</b>${t.mode==='pomo'?`<span class="fs-75">${'●'.repeat(t.cycles%4)}${'○'.repeat(4-t.cycles%4)}</span>`:''}</div></div>
     ${t.mode==='countdown'&&!active?`<div class="chips cd-chips">${[5,10,15,25,30,45,60,90].map(m=>`<button class="chip ${t.cdMin===m?'on':''}" data-act="cd-set" data-v="${m}">${m}m</button>`).join('')}<button class="chip" data-act="cd-custom">Custom</button></div>`:''}
     ${t.mode==='pomo'&&!active?`<div class="durs">${pomoStep('work','Focus')}${pomoStep('short','Break')}${pomoStep('long','Long break')}</div>
@@ -1590,6 +1625,7 @@ window.addEventListener('online',()=>{if(SY.uid&&window.Cloud)fullSync()});
 window.addEventListener('offline',()=>{if(SY.uid)setSync('offline')});
 
 /* ---------- boot ---------- */
+drawSky();
 applyPenalties();
 checkTrees();
 render();
