@@ -382,11 +382,11 @@ function vCal(){
 
 function vShop(){
   const hist=S.purchases.slice(-15).reverse();
-  return `<div class="sec-h"><h2>Reward shop</h2><button class="btn sm" data-act="rw-new">+ Reward</button></div>
-  <div class="card wallet"><span class="coin">🪙</span><div><b>${S.gold}</b><div class="muted fs-82">gold to spend · harder quests pay more</div></div></div>
-  <div class="shop mt-12">${S.rewards.map(r=>`<div class="card reward"><button class="ed" data-act="rw-edit" data-id="${r.id}" aria-label="Edit">✎</button>
-    <div class="em">${esc(r.emoji||'🎁')}</div><div class="nm">${esc(r.name)}</div><div class="cost">${r.cost} 🪙</div>
-    <button class="btn sm w-full" data-act="rw-buy" data-id="${r.id}" ${S.gold<r.cost?'disabled':''}>${S.gold<r.cost?`Need ${r.cost-S.gold}`:'Redeem'}</button></div>`).join('')||'<div class="card empty span-all">Create your own rewards and set their price.</div>'}</div>
+  return `<div class="shop-h"><div><h2>Reward store</h2><p class="muted">Spend your gold on real rewards</p></div><span class="gold-pill">🪙 ${fmtNum(S.gold)} gold</span></div>
+  <div class="shop">${S.rewards.map(r=>{const short=r.cost-S.gold;return`<div class="card reward"><button class="ed" data-act="rw-edit" data-id="${r.id}" aria-label="Edit ${esc(r.name)}">✎</button>
+    <div class="em">${esc(r.emoji||'🎁')}</div><div class="nm">${esc(r.name)}${short>0?`<small>${fmtNum(short)} more gold needed</small>`:''}</div>
+    <button class="buy" data-act="rw-buy" data-id="${r.id}" ${short>0?'disabled':''}>🪙 ${fmtNum(r.cost)} gold</button></div>`}).join('')}
+    <button class="card reward add" data-act="rw-new"><span class="plus">+</span>Custom reward</button></div>
   ${hist.length?`<div class="sec-h"><h2>Recently redeemed</h2></div><div class="card entries">${hist.map(p=>`<div class="e"><span>${esc(p.emoji||'🎁')}</span><span>${esc(p.name)}<br><span class="faint fs-78">${new Date(p.t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span></span><span class="v c-gold">−${p.cost} 🪙</span></div>`).join('')}</div>`:''}`;
 }
 
