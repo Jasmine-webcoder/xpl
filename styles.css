@@ -865,6 +865,8 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:none}
 .lvl-big b{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:var(--accent);-webkit-text-fill-color:currentColor}
 .ring .tt b{font-size:clamp(3rem,14vw,4.4rem);font-weight:600;letter-spacing:.02em}
 .ring svg{transform:none}
+.ring{width:260px}   /* 1:1 so every block is the same size */
+@media (max-width:340px){.ring{width:208px}}
 .tk{fill:rgba(255,255,255,.09)}
 .tk.on{fill:var(--lav)}
 #tm-ring{filter:none}

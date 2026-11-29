@@ -319,8 +319,9 @@ function vTasks(){
     ${slotOr('q:add',addRow('q:add'))}</div>`;
 }
 
-// The focus dial: 60 pixel blocks on a circle (snapped to a 4px grid); they light up as the session runs.
-const TICKS=Array.from({length:60},(_,i)=>{const a=i/60*2*Math.PI-Math.PI/2,x=Math.round((130+116*Math.cos(a))/4)*4,y=Math.round((130+116*Math.sin(a))/4)*4;return`<rect class="tk" x="${x-5}" y="${y-5}" width="10" height="10"/>`}).join('');
+// The focus dial: a pixel-art circle of blocks on a 10-unit grid (cells 10.5–11.5 cells from the centre), lit clockwise from 12 o'clock.
+const TICKS=(()=>{const c=[];for(let i=-12;i<=12;i++)for(let j=-12;j<=12;j++){const d=Math.hypot(i,j);if(d>=10.5&&d<=11.5)c.push([i,j,(Math.atan2(i,-j)+2*Math.PI)%(2*Math.PI)])}
+  return c.sort((a,b)=>a[2]-b[2]).map(([i,j])=>`<rect class="tk" x="${126+10*i}" y="${126+10*j}" width="8" height="8"/>`).join('')})();
 function timerCard(){
   const t=T();if(UI.timerMode!==t.mode&&!(t.running||t.acc>0))t.mode=UI.timerMode;UI.timerMode=t.mode;
   if(!t.running&&t.acc===0)t.duration=t.mode==='pomo'?S.settings[t.phase==='work'?'work':t.phase]*60000:t.mode==='countdown'?t.cdMin*60000:0;
