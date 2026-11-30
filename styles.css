@@ -1016,3 +1016,39 @@ nav.tabs .more-b.on{color:var(--accent)}
 .moved span{font-size:.85rem;color:var(--muted);line-height:1.4}
 .moved-a{display:flex;gap:8px;margin-top:6px}
 .moved-a a.btn{text-decoration:none}
+
+/* =====================================================================
+   22. Today's habits: a daily checklist on Home (separate from skills)
+   ===================================================================== */
+.hlist{padding:6px 0}
+.hlist>.empty{padding:14px 16px}
+.hrow{display:flex;align-items:center;gap:12px;padding:9px 14px 9px 16px;cursor:pointer;min-height:52px}
+.hrow+.hrow,.hr-more+.hrow{border-top:1px solid rgba(255,255,255,.05)}
+.hrow:hover{background:rgba(255,255,255,.03)}
+.hr-ic{width:28px;height:28px;flex:none;display:grid;place-items:center;font-size:1.2rem;font-family:var(--emoji)}
+.hr-ic .pxi{width:24px;height:24px}
+.hrow b{flex:1;min-width:0;font-weight:500;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hrow.done b{color:var(--faint);text-decoration:line-through;text-decoration-thickness:2px;text-decoration-color:rgba(169,125,255,.6)}
+.hrow.done .hr-ic{opacity:.55}
+.hrow.later{opacity:.6}
+.hr-st{flex:none;font-size:.78rem;color:var(--amber);white-space:nowrap}
+.hr-days{flex:none;font-size:.75rem;color:var(--faint);white-space:nowrap}
+.hcheck{width:34px;height:34px;flex:none;display:grid;place-items:center;clip-path:var(--cut-s);background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 2px rgba(169,125,255,.5);color:transparent;font-weight:800}
+.hcheck:hover{background:rgba(169,125,255,.18);color:rgba(169,125,255,.6)}
+.hcheck.on{background:var(--lav);color:var(--ink);box-shadow:none}
+.hr-more{display:block;width:100%;text-align:left;padding:10px 16px;font-size:.8rem;color:var(--faint);border-top:1px solid rgba(255,255,255,.05)}
+.hr-more:hover{color:var(--text)}
+.hlist .add-row{margin:2px 6px 0;width:calc(100% - 12px)}
+.hlist .cmp-slot{padding:4px 8px}
+.hr-count{font-family:var(--pxf);font-size:1rem;color:var(--muted);letter-spacing:.04em}
+.hr-count.all{color:var(--ok)}
+/* skills: ▶ starts the timer */
+.check.play{color:var(--accent)}
+.check.play .pxg{display:block;margin-left:2px}
+.check.play:hover{background:rgba(169,125,255,.2)}
+/* the Days menu */
+.dayts{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:2px 4px}
+.dayt{padding:8px 0;font-size:.78rem;color:var(--muted);background:rgba(255,255,255,.06);clip-path:var(--cut-s)}
+.dayt.on{background:var(--lav);color:var(--ink)}
+.card-list .grp{font-size:.72rem;color:var(--faint);padding:10px 2px 2px}
+.card-list .grp:first-child{padding-top:0}

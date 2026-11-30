@@ -66,7 +66,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)skyFrame(p
 let skyT=0;window.addEventListener('resize',()=>{clearTimeout(skyT);skyT=setTimeout(drawSky,200)});
 // Icons (habit, goal, tree skill and reward emoji) are redrawn as 16×16 sprites with hard edges and a dark outline.
 // The emoji itself stays in the page as hidden text, for screen readers and copy/paste.
-const SPRITES=new Map(),PX_SEL='.sk-emoji,.te,.reward .em,.if-val,.cv-ic';
+const SPRITES=new Map(),PX_SEL='.sk-emoji,.te,.reward .em,.if-val,.cv-ic,.hr-ic';
 // Each emoji is drawn big first and centred by its actual pixels (emoji fonts sit differently on iPhone, Android and Windows).
 const EMOJI_FONT='"Twemoji Country Flags","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 function sprite(e){let u=SPRITES.get(e);if(u)return u;const N=16,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d',{willReadFrequently:true});
@@ -101,7 +101,7 @@ const RANKS=RANK_T.map((h,i)=>{const t=Math.min(11,Math.floor(i/3)),legend=i===3
 const ASC_XP_PER_H=6,ASC_GOLD_PER_H=.5;   // Ascension quest reward per hour of the gate
 const DIFF={easy:{label:'Easy',xp:10,gold:5},medium:{label:'Medium',xp:25,gold:12},hard:{label:'Hard',xp:50,gold:25},epic:{label:'Epic',xp:100,gold:50}};
 const COLORS=['#a66bff','#e46bff','#ff6b9a','#ffa96b','#ffd86b','#6fe3b4','#6bc8ff','#7d7bff'];
-const XP_PER_MIN=2, HABIT_XP=15, HABIT_GOLD=3, MIN_PER_GOLD=5;
+const XP_PER_MIN=2, HABIT_XP=15, HABIT_GOLD=3, MIN_PER_GOLD=5, DAILY_XP=5, DAILY_GOLD=1;
 const xpForLevel=l=>Math.round(80*Math.pow(l,1.5));
 function levelInfo(total){let l=1,rem=total;while(rem>=xpForLevel(l)){rem-=xpForLevel(l);l++}const need=xpForLevel(l);return{level:l,into:Math.floor(rem),need,pct:rem/need}}
 const fmtNum=n=>Number(n).toLocaleString('en-US');
@@ -126,14 +126,14 @@ function defaultState(){const t=dkey(),attributes=defAttrs();return{
   skills:[{id:uid(),name:'Reading',emoji:'📚',color:'#a66bff',minutes:0,createdAt:t,penalizedThrough:t,attrs:[attributes[1].id],asc:{}}],
   tasks:[],
   rewards:[{id:uid(),name:'Watch an episode',emoji:'📺',cost:40},{id:uid(),name:'Fancy coffee',emoji:'☕',cost:60},{id:uid(),name:'Gaming hour',emoji:'🎮',cost:100}],
-  purchases:[],log:{},events:[],
+  purchases:[],log:{},events:[],habits:[],
   settings:{work:25,short:5,long:15,penalty:5,sound:true},
   timer:null}}
 let S=null;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||typeof S!=='object'||!Array.isArray(S.skills))S=defaultState();
 else{const d=defaultState();S={...d,...S,settings:{...d.settings,...(S.settings||{})}}}
-function migrate(){if(!Array.isArray(S.attributes))S.attributes=defAttrs();if(!S.radarFloat||typeof S.radarFloat!=='object')S.radarFloat={on:false,min:false,x:null,y:null,mode:'attrs'};S.radarFloat.mode='attrs';if(!S.log||typeof S.log!=='object')S.log={};for(const s of S.skills){if(!Array.isArray(s.attrs))s.attrs=[];if(!s.asc||typeof s.asc!=='object')s.asc={}}if(!Array.isArray(S.trees))S.trees=[];if(!Array.isArray(S.events))S.events=[]}
+function migrate(){if(!Array.isArray(S.attributes))S.attributes=defAttrs();if(!S.radarFloat||typeof S.radarFloat!=='object')S.radarFloat={on:false,min:false,x:null,y:null,mode:'attrs'};S.radarFloat.mode='attrs';if(!S.log||typeof S.log!=='object')S.log={};for(const s of S.skills){if(!Array.isArray(s.attrs))s.attrs=[];if(!s.asc||typeof s.asc!=='object')s.asc={}}if(!Array.isArray(S.trees))S.trees=[];if(!Array.isArray(S.events))S.events=[];if(!Array.isArray(S.habits))S.habits=[]}
 migrate();
 let saveT=0;
 function persistLocal(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},120)}
@@ -177,6 +177,26 @@ function toggleHabit(sid){
     addLog({type:'habit',skillId:sid,xp,gold:HABIT_GOLD,title:'Checked in'});award(xp,HABIT_GOLD);vibrate(15);afterChain(sid,was,pb)}
   render();
 }
+/* ---------- daily habits: a checklist (vitamins, stretch…), separate from skills ---------- */
+// h = {id, name, emoji, days: null (every day) or weekday numbers 0–6, createdAt}. A tick logs {type:'daily', habitId}.
+const getHabit=id=>(S.habits||[]).find(h=>h.id===id);
+const habitDue=(h,k)=>k>=h.createdAt&&(!h.days||!h.days.length||h.days.includes(wdayOf(k)));
+const habitDone=(h,k)=>(S.log[k]||[]).some(e=>e.type==='daily'&&e.habitId===h.id);
+// streak: scheduled days ticked in a row; days off don't count, and an unticked today doesn't break it
+function habitStreak(h){const t=dkey();let n=habitDue(h,t)&&habitDone(h,t)?1:0,k=addDays(t,-1);
+  for(let i=0;i<800&&k>=h.createdAt;i++,k=addDays(k,-1)){if(!habitDue(h,k))continue;if(habitDone(h,k))n++;else break}return n}
+function habitRate(h,n=30){const t=dkey();let due=0,done=0;for(let i=0;i<n;i++){const k=addDays(t,-i);if(k<h.createdAt)break;if(!habitDue(h,k))continue;if(k===t&&!habitDone(h,k))continue;due++;if(habitDone(h,k))done++}return due?Math.round(done/due*100):0}
+const DAY_ORDER=[1,2,3,4,5,6,0];
+function daysLabel(d){if(!d||!d.length||d.length===7)return'Every day';const j=[...d].sort().join();if(j==='1,2,3,4,5')return'Weekdays';if(j==='0,6')return'Weekends';return DAY_ORDER.filter(x=>d.includes(x)).map(x=>WDS[x]).join(', ')}
+function toggleDaily(id){const h=getHabit(id);if(!h)return;const day=dkey(),list=S.log[day]||[],i=list.findIndex(e=>e.type==='daily'&&e.habitId===id);
+  if(i>=0){const e=list.splice(i,1)[0];award(-e.xp,-e.gold,true)}
+  else{addLog({type:'daily',habitId:id,xp:DAILY_XP,gold:DAILY_GOLD,title:`Did ${h.name}`},day);award(DAILY_XP,DAILY_GOLD,true);vibrate(15);
+    const due=S.habits.filter(x=>habitDue(x,day)),st=habitStreak(h);
+    if(due.length>1&&due.every(x=>habitDone(x,day)))setTimeout(()=>celebrate('ALL DONE',`Every habit for today · +${DAILY_XP} XP`),200);
+    else toast(`${h.emoji} ${h.name} · +${DAILY_XP} XP · +${DAILY_GOLD} 🪙${st>1?` · 🔥 ${st}`:''}`)}
+  save();render()}
+function deleteDaily(h){const at=S.habits.indexOf(h);if(at<0)return;S.habits.splice(at,1);save();closeComposer(false);render();
+  toastAction(`Deleted ${h.name}`,'Undo',()=>{if(getHabit(h.id))return;S.habits.splice(Math.min(at,S.habits.length),0,h);save();render();toast(`Restored ${h.name}`)})}
 function applyPenalties(){
   const y=addDays(dkey(),-1);let lost=0,days=0;
   for(const sk of S.skills){
@@ -187,7 +207,7 @@ function applyPenalties(){
       d=addDays(d,1)}
     if(!sk.penalizedThrough||sk.penalizedThrough<y)sk.penalizedThrough=y;
   }
-  if(days){save();setTimeout(()=>toast(`Missed ${days} habit day${days>1?'s':''} · −${lost} 🪙`,true),600)}
+  if(days){save();setTimeout(()=>toast(`${days} skill day${days>1?'s':''} with no time logged · −${lost} 🪙`,true),600)}
 }
 
 /* ---------- feedback ---------- */
@@ -350,32 +370,41 @@ function openMenu(){const w=document.createElement('div');w.className='drawer-wr
 const INFO={
   ranks:()=>['How ranks work',`<div class="muted fs-82">Rank tiers: total hours on a skill · +6% XP per rank</div>
     <div class="tiers">${TIERS.map((t,i)=>`<div class="tier" style="--rc:${t[1]}"><b>${t[0]}</b><span>${fmtNum(RANK_T[Math.min(33,i*3)])}h</span></div>`).join('')}</div>
-    <p class="muted fs-85 lh-145">Each tier has ranks 1, 2 and 3. To move up from a 3 rank you also finish that tier's ⚑ Ascension quest, a big goal you write yourself. Rookie 1 is where every skill starts; Legend takes 10,000 hours. Check in daily, or log time, to keep a habit alive. Missing a day costs ${S.settings.penalty} 🪙 per habit.</p>`],
+    <p class="muted fs-85 lh-145">Each tier has ranks 1, 2 and 3. To move up from a 3 rank you also finish that tier's ⚑ Ascension quest, a big goal you write yourself. Rookie 1 is where every skill starts; Legend takes 10,000 hours. Log time on a skill each day to keep its 🔗 chain going. A day with no time logged costs ${S.settings.penalty} 🪙 per skill (change it in Settings).</p>`],
   goals:()=>['How goals work',`<p class="muted fs-85 lh-145">${GOALS_TXT()}</p>`],
   radar:()=>['Radar and attributes','<p class="muted fs-85 lh-145">The Skills radar shows the hours logged on each skill. Attributes (like Strength or Creativity) grow with the hours of every skill tagged with them: tap an attribute to choose its skills. Pop out keeps the attribute radar floating over the app.</p>']};
-const GOALS_TXT=()=>`Each goal is a tree of skills linked to your habits. Hours you log on a habit count toward its skills. Completing a skill pays ${TREE_XP} XP and ${TREE_GOLD} 🪙 per hour and unlocks the skills below it, and finishing every skill achieves the goal for a bonus. Tap ✓ on days you work on a goal to keep its chain going (+${HABIT_XP} XP).`;
+const GOALS_TXT=()=>`Each goal is a tree of skills linked to the skills on Home. Hours you log on a skill count toward its tree skills. Completing a skill pays ${TREE_XP} XP and ${TREE_GOLD} 🪙 per hour and unlocks the skills below it, and finishing every skill achieves the goal for a bonus. Tap ✓ on days you work on a goal to keep its chain going (+${HABIT_XP} XP).`;
 function infoSheet(k){const f=INFO[k];if(!f)return;const[t,h]=f();sheet(`<h3>${t}</h3>${h}<div class="acts"><button type="button" class="btn" data-close>Got it</button></div>`)}
+const PX_PLAY='<svg class="pxg" viewBox="0 0 6 7" width="12" height="14" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="1" height="7" fill="currentColor"/><rect x="2" y="1" width="1" height="5" fill="currentColor"/><rect x="3" y="2" width="1" height="3" fill="currentColor"/><rect x="4" y="3" width="1" height="1" fill="currentColor"/></svg>';
+function habitRow(h,today,due){if(isSlot('d:ed:'+h.id))return slotHTML('d:ed:'+h.id);const d=due&&habitDone(h,today),st=habitStreak(h);
+  return`<div class="hrow${d?' done':''}${due?'':' later'}${glow(h.id)}" data-act="daily-edit" data-id="${h.id}" title="Edit ${esc(h.name)}"><span class="hr-ic">${esc(h.emoji)}</span><b>${esc(h.name)}</b>
+    ${due?`${st>1?`<span class="hr-st" title="${st}-day streak">🔥 ${st}</span>`:''}<button type="button" class="hcheck${d?' on':''}" data-act="daily" data-id="${h.id}" aria-pressed="${d}" aria-label="${d?'Undo':'Tick off'} ${esc(h.name)}">✓</button>`:`<span class="hr-days">${daysLabel(h.days)}</span>`}</div>`}
 function vHome(){
-  const li=levelInfo(S.xp),today=dkey();
-  const totalMin=S.skills.reduce((a,s)=>a+s.minutes,0),doneT=S.skills.filter(s=>doneOn(s.id,today)).length;
+  const li=levelInfo(S.xp),today=dkey(),hs=S.habits||[];
+  const totalMin=S.skills.reduce((a,s)=>a+s.minutes,0),due=hs.filter(h=>habitDue(h,today)),later=hs.filter(h=>!habitDue(h,today)),doneH=due.filter(h=>habitDone(h,today)).length;
+  const hrows=due.map(h=>habitRow(h,today,true)).join('');
+  const habitsCard=`<div class="card hlist">${hrows||(isSlot('d:add')?'':hs.length?'<div class="empty">Nothing due today. Enjoy the day off.</div>':'<div class="empty">Add small things you want to do every day, like vitamins or a stretch.</div>')}
+    ${later.length?`<button type="button" class="hr-more" data-act="daily-more" aria-expanded="${!!UI.moreHabits}">${later.length} more on other days ${UI.moreHabits?'▴':'▾'}</button>${UI.moreHabits?later.map(h=>habitRow(h,today,false)).join(''):''}`:''}
+    ${slotOr('d:add',addRow('d:add'))}</div>`;
   const cards=S.skills.map(s=>{if(isSlot('h:ed:'+s.id))return slotHTML('h:ed:'+s.id);const r=rankInfo(s);
-    const checked=(S.log[today]||[]).some(e=>e.type==='habit'&&e.skillId===s.id),part=!checked&&doneOn(s.id,today);
     return `<div class="card skill${r.gated?' ascend':''}${glow(s.id)}" data-act="skill" data-id="${s.id}">
       <div class="sk-emoji" style="background:${s.color}2e">${esc(s.emoji)}</div>
       <div class="sk-main"><div class="sk-top"><b>${esc(s.name)}</b><button type="button" class="sk-ed" data-act="skill-edit" data-id="${s.id}" aria-label="Rename or edit ${esc(s.name)}" title="Edit">✎</button><span class="rank" style="--rc:${r.c}">${r.gated?'⚑ ':''}${r.name}</span></div>
         <div class="bar${r.gated?' full':''}"><i style="width:${(r.pct*100).toFixed(1)}%;background:linear-gradient(90deg,${r.c},${r.next?r.next.c:r.c})"></i></div>
         <div class="sk-meta"${r.gated?'':` title="×${r.mult} XP per minute at this rank"`}>${rankMeta(s,r)}</div></div>
-      <button class="check ${checked?'on':part?'part':''}" data-act="habit" data-id="${s.id}" aria-label="Check in today">✓</button></div>`}).join('');
+      <button class="check play" data-act="skill-play" data-id="${s.id}" aria-label="Start the timer on ${esc(s.name)}" title="Start the timer">${PX_PLAY}</button></div>`}).join('');
   return `<section class="home">
     <div class="home-side">${timerCard()}
     <div class="card lvl-card">
       <div class="lvl-row"><div class="lvl-big">Level <b>${li.level}</b></div><span class="muted fs-82">${li.into} / ${li.need} XP</span></div>
       <div class="bar mt-8"><i style="width:${(li.pct*100).toFixed(1)}%"></i></div>
-      <div class="stats"><div><b>${fmtH(totalMin)}</b><span>total time</span></div><div><b>${doneT}/${S.skills.length}</b><span>habits today</span></div><div><b class="c-gold">${S.gold}</b><span>gold</span></div></div>
+      <div class="stats"><div><b>${fmtH(totalMin)}</b><span>skill time</span></div><div><b>${doneH}/${due.length}</b><span>habits today</span></div><div><b class="c-gold">${S.gold}</b><span>gold</span></div></div>
     </div></div>
     <div>
-      <div class="sec-h"><h2>Skills & habits</h2><button type="button" class="icon-btn info-b" data-act="info" data-v="ranks" aria-label="How ranks work" title="How ranks work">ⓘ</button></div>
-      ${cards||(isSlot('h:add')?'':'<div class="card empty">Add a skill or habit to start earning XP.</div>')}
+      <div class="sec-h"><h2>Today's habits</h2>${due.length?`<span class="hr-count${doneH===due.length?' all':''}">${doneH}/${due.length}</span>`:''}</div>
+      ${habitsCard}
+      <div class="sec-h"><h2>Skills</h2><button type="button" class="icon-btn info-b" data-act="info" data-v="ranks" aria-label="How ranks work" title="How ranks work">ⓘ</button></div>
+      ${cards||(isSlot('h:add')?'':'<div class="card empty">Add a skill you\'re learning to track its hours and rank.</div>')}
       ${slotOr('h:add',addRow('h:add'))}
     </div></section>`;
 }
@@ -412,12 +441,12 @@ function timerCard(){
     <div class="seg">${[['pomo','Pomodoro'],['stopwatch','Stopwatch'],['countdown','Countdown']].map(([k,l])=>`<button class="${t.mode===k?'on':''}" data-act="t-mode" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="ring"><svg viewBox="0 0 260 260" shape-rendering="crispEdges" aria-hidden="true"><g id="tm-ring">${TICKS}</g></svg>
       <div class="tt"><span>${phaseLbl}</span><b id="tm-time">00:00</b>${t.mode==='pomo'?`<span class="fs-75">${'●'.repeat(t.cycles%4)}${'○'.repeat(4-t.cycles%4)}</span>`:''}</div></div>
-    ${active?'':`<div class="t-chips">${len?`<button type="button" class="chip t-chip" data-act="t-len" aria-haspopup="dialog"><i class="ce">⏱</i>${len} ▾</button>`:''}<button type="button" class="chip t-chip" data-act="t-sk" aria-haspopup="menu">${sk?`<i class="ce">${esc(sk.emoji)}</i>${esc(sk.name)}`:'<i class="ce">✦</i>No habit'} ▾</button></div>`}
+    ${active?'':`<div class="t-chips">${len?`<button type="button" class="chip t-chip" data-act="t-len" aria-haspopup="dialog"><i class="ce">⏱</i>${len} ▾</button>`:''}<button type="button" class="chip t-chip" data-act="t-sk" aria-haspopup="menu">${sk?`<i class="ce">${esc(sk.emoji)}</i>${esc(sk.name)}`:'<i class="ce">✦</i>No skill'} ▾</button></div>`}
     <div class="t-ctrl">
       ${t.running?`<button class="btn" data-act="t-pause">Pause</button>`:`<button class="btn" data-act="t-start">${t.acc>0?'Resume':'Start'}</button>`}
       ${active?`<button class="btn ghost" data-act="t-stop">${t.mode==='pomo'&&t.phase!=='work'?'Skip break':'Stop & log'}</button><button class="btn ghost" data-act="t-reset">Discard</button>`:''}${pop}
     </div>
-    ${active?`<button type="button" class="t-rate" data-act="t-sk">${sk?`${esc(sk.emoji)} ${esc(sk.name)} · ${rate} XP/min`:'No habit picked: tap to pick one and earn XP'}</button>`:''}
+    ${active?`<button type="button" class="t-rate" data-act="t-sk">${sk?`${esc(sk.emoji)} ${esc(sk.name)} · ${rate} XP/min`:'No skill picked: tap to pick one and earn XP'}</button>`:''}
   </div>`;
 }
 // The timer's length menu (Pomodoro lengths or a countdown) and its habit menu, opened from the chips under the dial.
@@ -428,8 +457,8 @@ function timerLenHTML(){const t=T();
     <div class="mn-foot">A long break comes after every 4 focus rounds.</div>`}
 function timerLenPop(anchor){popover(anchor,timerLenHTML(),el=>{UI.lenPopEl=el},{cls:'menu tlen',label:'Timer length',onClose:()=>{UI.lenPopEl=null}})}
 function timerSkillPop(anchor){const t=T();
-  popover(anchor,mi('','<i>✦</i>','No habit','',!t.skillId)+S.skills.map(s=>mi(s.id,`<i>${esc(s.emoji)}</i>`,esc(s.name),`${rankInfo(s).name} · ×${rankInfo(s).mult}`,s.id===t.skillId)).join('')+`<div class="mn-foot">Time on the timer earns XP for this habit, and 1 🪙 per ${MIN_PER_GOLD} min.</div>`,
-    (el,close)=>el.addEventListener('click',e=>{const b=e.target.closest('.mi');if(!b)return;T().skillId=b.dataset.v;save();close();render()}),{cls:'menu',label:'Habit for this session'})}
+  popover(anchor,mi('','<i>✦</i>','No skill','',!t.skillId)+S.skills.map(s=>mi(s.id,`<i>${esc(s.emoji)}</i>`,esc(s.name),`${rankInfo(s).name} · ×${rankInfo(s).mult}`,s.id===t.skillId)).join('')+`<div class="mn-foot">Time on the timer earns XP for this skill, and 1 🪙 per ${MIN_PER_GOLD} min.</div>`,
+    (el,close)=>el.addEventListener('click',e=>{const b=e.target.closest('.mi');if(!b)return;T().skillId=b.dataset.v;save();close();render()}),{cls:'menu',label:'Skill for this session'})}
 
 /* ---------- calendar: plan your time in blocks (day, week, month, year), like Google Calendar ---------- */
 // S.events: {id,title,date,start,end,allDay?,color?,skillId?,rep?,desc?}. start/end are minutes after midnight (15-minute steps).
@@ -534,7 +563,7 @@ function questPop(anchor,id){const f=findNode(id);if(!f)return;const n=f.node,du
     el.querySelector('[data-p=open]').onclick=()=>{close();UI.view='tasks';render();window.scrollTo(0,0);const g=findNode(id);if(g)openComposer('quest',{item:g.node})}},{label:'Quest'})}
 /* the day's log (what you actually did), with ✎ to fix an entry */
 function dayLogHTML(day){const today=dkey(),ents=(S.log[day]||[]).slice().sort((a,b)=>a.t-b.t),missSel=S.skills.filter(s=>day>s.createdAt&&day<today&&!doneOn(s.id,day));
-  const icon=e=>e.type==='goalcheck'?((S.trees.find(t=>t.id===e.treeId)||{}).emoji||'🎯'):e.type==='ascend'?'🏅':e.type==='tree'?'🌳':e.type==='task'?'⚔️':e.type==='purchase'?'🛍️':e.type==='penalty'?'💔':(getSkill(e.skillId)?.emoji||'✦');
+  const icon=e=>e.type==='goalcheck'?((S.trees.find(t=>t.id===e.treeId)||{}).emoji||'🎯'):e.type==='ascend'?'🏅':e.type==='tree'?'🌳':e.type==='task'?'⚔️':e.type==='purchase'?'🛍️':e.type==='penalty'?'💔':e.type==='daily'?(getHabit(e.habitId)?.emoji||'✅'):(getSkill(e.skillId)?.emoji||'✦');
   const desc=e=>{const sk=getSkill(e.skillId);if(e.type==='time')return`${esc(sk?.name||'Skill')} · ${e.minutes} min <span class="faint">(${esc(e.title)})</span>`;if(e.type==='habit')return`${esc(sk?.name||'Habit')} · checked in`;return esc(e.title)};
   return`${missSel.map(s=>`<div class="e"><span>💔</span><span>Skipped ${esc(s.name)}</span></div>`).join('')}
     ${ents.map(e=>`<div class="e"><span>${icon(e)}</span><span>${desc(e)}</span>${LOG_EDIT.includes(e.type)?`<button type="button" class="log-ed" data-act="log-edit" data-v="${day}" data-id="${e.id}" aria-label="Edit this entry" title="Edit">✎</button>`:''}<span class="v">${e.xp?`<span class="c-accent2">${e.xp>0?'+':''}${e.xp} XP</span><br>`:''}${e.gold?`<span style="color:${e.gold<0?'var(--danger)':'var(--gold)'}">${e.gold>0?'+':''}${e.gold} 🪙</span>`:''}</span></div>`).join('')}
@@ -650,7 +679,7 @@ function weekStart(k){return addDays(k,-((parseKey(k).getDay()+6)%7))}
 function rangeStats(from,to){const r={tasks:0,habits:0,minutes:0,xp:0};
   for(const k in S.log){if(k<from||k>to)continue;const seen=new Set();
     for(const e of S.log[k]){if(e.type==='task')r.tasks++;
-      if((e.type==='habit'||e.type==='time')&&!seen.has(e.skillId)){seen.add(e.skillId);r.habits++}
+      if(e.type==='daily')r.habits++;
       if(e.type==='time')r.minutes+=e.minutes||0;if(e.xp>0)r.xp+=e.xp}}
   return r}
 // Progress: Overview (one summary card for a chosen period, the 30-day chart, chains, focus) and Radar.
@@ -664,7 +693,7 @@ function vStats(){
   const cur=rangeStats(...R[P][1]),prev=R[P][2]&&rangeStats(...R[P][2]);
   const dl=(a,b)=>{if(!prev)return'';const d=a-b;return`<span class="dl ${d>0?'up':d<0?'dn':''}">${d>0?'▲'+d:d<0?'▼'+(-d):'='}</span>`};
   const head=progHead()+`<div class="card psum"><div class="seg sm">${Object.entries(R).map(([k,r])=>`<button class="${P===k?'on':''}" data-act="stat-p" data-v="${k}">${r[0]}</button>`).join('')}</div>
-    <div class="psum-g"><div><b>${cur.tasks}</b><span>quests ${dl(cur.tasks,prev&&prev.tasks)}</span></div><div><b>${cur.habits}</b><span>habit days ${dl(cur.habits,prev&&prev.habits)}</span></div><div><b>${fmtH(cur.minutes)}</b><span>focus</span></div></div>
+    <div class="psum-g"><div><b>${cur.tasks}</b><span>quests ${dl(cur.tasks,prev&&prev.tasks)}</span></div><div><b>${cur.habits}</b><span>habits ${dl(cur.habits,prev&&prev.habits)}</span></div><div><b>${fmtH(cur.minutes)}</b><span>focus</span></div></div>
     <div class="faint fs-78 t-center">+${cur.xp} XP${prev?` · compared with ${R[P][3]}`:''}</div></div>`,sum='';
   const days=[];for(let i=29;i>=0;i--)days.push(addDays(t,-i));
   const cnt=days.map(k=>(S.log[k]||[]).filter(e=>e.type==='task').length),mx=Math.max(1,...cnt),W=600,H=170,bw=W/30;
@@ -677,13 +706,15 @@ function vStats(){
     for(let i=0;i<30;i++){const k=addDays(t,-i);if(k<sk.createdAt&&!doneOn(sk.id,k))break;if(k===t&&!doneOn(sk.id,k))continue;tot++;if(doneOn(sk.id,k))done++}
     return`<div class="srow"><span class="sk-emoji sm" style="background:${sk.color}2e">${esc(sk.emoji)}</span><div class="grow minw-0"><b>${esc(sk.name)}</b>${chainLinks(sk)}</div>
       <div class="v"><b>🔗 ${c.current}</b><br><span class="faint">best ${c.best} · ${tot?Math.round(done/tot*100):0}%</span></div></div>`}).join('');
+  const hchains=(S.habits||[]).map(h=>`<div class="srow"><span class="sk-emoji sm">${esc(h.emoji)}</span><div class="grow minw-0"><b>${esc(h.name)}</b><div class="faint fs-75">${daysLabel(h.days)}</div></div>
+      <div class="v"><b>🔥 ${habitStreak(h)}</b><br><span class="faint">${habitRate(h)}% · 30 days</span></div></div>`).join('');
   const wk={};for(const k in S.log)if(k>=ws&&k<=t)for(const e of S.log[k])if(e.type==='time')wk[e.skillId]=(wk[e.skillId]||0)+e.minutes;
   const top=S.skills.map(sk=>({sk,m:wk[sk.id]||0})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m),tm=Math.max(1,...top.map(x=>x.m));
   return`${head}${sum}
   <div class="sec-h"><h2>Quests · last 30 days</h2></div>
   <div class="card chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Quests completed per day"><defs><linearGradient id="sbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6bd6"/><stop offset="1" stop-color="#8b4dff"/></linearGradient></defs>${bars}</svg></div>
   <div class="sec-h"><h2>Don't break the chain</h2></div>
-  <div class="card card-list">${chains||'<div class="empty">Add a habit to start a chain.</div>'}</div>
+  <div class="card card-list">${hchains?`<div class="grp">Habits</div>${hchains}`:''}${chains?`${hchains?'<div class="grp">Skills</div>':''}${chains}`:''}${!hchains&&!chains?'<div class="empty">Add a habit or a skill to start a streak.</div>':''}</div>
   ${top.length?`<div class="sec-h"><h2>Focus this week</h2></div>
   <div class="card">${top.map(x=>`<div class="hb"><span>${esc(x.sk.emoji)} ${esc(x.sk.name)}</span><div class="bar"><i style="width:${x.m/tm*100}%;background:${x.sk.color}"></i></div><b>${fmtH(x.m)}</b></div>`).join('')}</div>`:''}`;
 }
@@ -1105,7 +1136,7 @@ let syncState=navigator.onLine?'pending':'offline',monthCache={},pushT=0,inFligh
 function setSync(st){syncState=st;const g=$('[data-act=settings]');if(g&&SY.uid)g.dataset.sync=st;const l=$('#sync-line');if(l)l.textContent=syncLabel()}
 function syncLabel(){return{synced:'✓ Synced',pending:'Syncing…',offline:'Offline. Changes will sync when you reconnect',error:'Sync problem. Will retry'}[syncState]||''}
 const hasBackup=()=>{try{return!!localStorage.getItem(BACKUP_KEY)}catch(e){return false}};
-function isPristine(){return!S.xp&&!S.tasks.length&&!(S.trees||[]).length&&!(S.events||[]).length&&!Object.values(S.log||{}).some(d=>d.length)}
+function isPristine(){return!S.xp&&!S.tasks.length&&!(S.habits||[]).length&&!(S.trees||[]).length&&!(S.events||[]).length&&!Object.values(S.log||{}).some(d=>d.length)}
 function packState(){const{log,radarFloat,_u,...core}=S,all={},changed={};
   for(const k in log||{}){if(!log[k].length)continue;const m=k.slice(0,7);(all[m]||(all[m]={}))[k]=log[k]}
   for(const m in all){const j=JSON.stringify(all[m]);if(monthCache[m]!==j)changed[m]=j}
@@ -1293,7 +1324,7 @@ const pxGlyph=cells=>`<svg class="pxg" viewBox="0 0 7 7" width="14" height="14" 
 const PX_UP=pxGlyph([[3,0,1,7],[2,1,3,1],[1,2,1,1],[5,2,1,1]]),PX_OK=pxGlyph([[0,3],[1,4],[2,5],[3,4],[4,3],[5,2],[6,1]]);
 const isPhone=()=>matchMedia('(max-width:719px)').matches;
 const growTA=t=>{t.style.height='auto';t.style.height=t.scrollHeight+'px'};
-const ADD_LABEL={'q:add':'Add quest','h:add':'Add habit','g:add':'Add goal'};
+const ADD_LABEL={'q:add':'Add quest','h:add':'Add skill','d:add':'Add habit','g:add':'Add goal'};
 const addRow=k=>`<button type="button" class="add-row" data-act="cmp-add" data-slot="${k}"><i aria-hidden="true">+</i><span>${ADD_LABEL[k]}</span></button>`;
 const isSlot=k=>!!(CX&&CX.host==='inline'&&CX.slot===k);
 const slotHTML=k=>`<div class="cmp-slot" data-slot="${k}"></div>`;
@@ -1312,14 +1343,21 @@ const CMP={
       else{n={id:uid(),title:name,diff:v.diff,done:false,open:true,children:[]};const p=v.parent&&findNode(v.parent);if(p){p.node.children.push(n);p.node.open=true}else S.tasks.push(n);flash(n.id)}
       setOpt(n,'desc',c.desc.trim());setOpt(n,'due',v.due);setOpt(n,'rep',v.due?v.rep:null);return n},
     del:c=>deleteQuest(c.item),delLabel:c=>{const k=countNodes(c.item.children||[]);return k?`Delete quest and ${k} subtask${k>1?'s':''}`:'Delete quest'}},
-  habit:{noun:'habit',max:40,keep:40,ph:()=>'Habit name, e.g. Guitar or Running',chips:()=>['icon','color','attrs'],autoIcon:()=>'✨',
+  habit:{noun:'skill',max:40,keep:40,ph:()=>'Skill name, e.g. Guitar or Coding',chips:()=>['icon','color','attrs'],autoIcon:()=>'✨',
     init(c,o){const s=o.item;c.name=s?s.name:'';c.desc=s&&s.desc||'';c.emoji=s?s.emoji:'';c.color=s?s.color:COLORS[S.skills.length%COLORS.length];c.attrs=s?[...(s.attrs||[])]:[]},
     reset(c){c.emoji='';c.color=COLORS[S.skills.length%COLORS.length];c.attrs=[]},
     commit(c,name){const emoji=c.emoji||'✨';let s=c.item;
       if(s)Object.assign(s,{name,emoji,color:c.color,attrs:[...c.attrs]});
       else{const t=dkey();s={id:uid(),name,emoji,color:c.color,minutes:0,createdAt:t,penalizedThrough:t,attrs:[...c.attrs],asc:{}};S.skills.push(s);flash(s.id);toast(`🔗 Day 1 of your ${name} chain starts today`)}
       setOpt(s,'desc',c.desc.trim());return s},
-    del:c=>deleteHabit(c.item),delLabel:()=>'Delete habit'},
+    del:c=>deleteHabit(c.item),delLabel:()=>'Delete skill'},
+  daily:{noun:'habit',max:60,keep:60,ph:()=>'Daily habit, e.g. Take vitamins or Stretch',chips:()=>['icon','days'],autoIcon:()=>'✅',
+    init(c,o){const h=o.item;c.name=h?h.name:'';c.desc=h&&h.desc||'';c.emoji=h?h.emoji:'';c.base={days:h&&h.days?[...h.days]:null}},
+    reset(c){c.emoji='';c.base.days=null},
+    commit(c,name){const emoji=c.emoji||'✅',d=c.base.days,days=d&&d.length&&d.length<7?[...d].sort():null;let h=c.item;
+      if(h)Object.assign(h,{name,emoji});else{h={id:uid(),name,emoji,createdAt:dkey()};S.habits.push(h);flash(h.id)}
+      setOpt(h,'days',days);setOpt(h,'desc',c.desc.trim());return h},
+    del:c=>deleteDaily(c.item),delLabel:()=>'Delete habit'},
   goal:{noun:'goal',max:60,keep:60,ph:()=>'Main goal, e.g. Become a guitarist',chips:()=>['icon','color'],autoIcon:()=>'🎯',
     init(c,o){const t=o.item;c.name=t?t.goal:'';c.desc=t&&t.desc||'';c.emoji=t?t.emoji:'';c.color=t?t.color:COLORS[S.trees.length%COLORS.length]},
     reset(c){c.emoji='';c.color=COLORS[S.trees.length%COLORS.length]},
@@ -1374,7 +1412,7 @@ function openComposer(kind,o={}){
   if(d){Object.assign(c,JSON.parse(JSON.stringify(d.c)));c.ign=new Set(d.ign)}
   else if(c.item)c.ign=new Set(findTokens(c.name,['date','diff','hours','time','dur']).map(k=>k.txt.toLowerCase()));   // words already in a name stay words
   c.host=isPhone()?'dock':kind==='node'||kind==='event'?'float':'inline';
-  c.slot=kind==='quest'?(c.item?'q:ed:'+c.item.id:o.parentId?'q:sub:'+o.parentId:'q:add'):kind==='habit'?(c.item?'h:ed:'+c.item.id:'h:add'):kind==='goal'?(c.item?'g:ed:'+c.item.id:'g:add'):null;
+  c.slot=kind==='quest'?(c.item?'q:ed:'+c.item.id:o.parentId?'q:sub:'+o.parentId:'q:add'):kind==='habit'?(c.item?'h:ed:'+c.item.id:'h:add'):kind==='daily'?(c.item?'d:ed:'+c.item.id:'d:add'):kind==='goal'?(c.item?'g:ed:'+c.item.id:'g:add'):null;
   buildComposer(c);CX=c;
   if(c.host==='inline'){if(kind==='quest'&&o.parentId){const p=findNode(o.parentId);if(p)p.node.open=true}c.mounting=true;render();c.mounting=false}
   else{if(c.host==='dock'){c.scrim=document.createElement('div');c.scrim.className='cmp-scrim';c.scrim.addEventListener('click',()=>closeComposer(true,true));document.body.appendChild(c.scrim);document.body.classList.add('cmp-open')}
@@ -1414,11 +1452,12 @@ function chipView(c,k,v){const ce=x=>`<i class="ce">${esc(x)}</i>`,cx=(w,l)=>`<s
     case'date':{if(!v.due)return{h:ce('📅')+'Date'};const d=dueInfo(v.due);return{h:ce('📅')+esc(d.l)+(v.rep?' '+ce('🔁'):'')+(c.kind==='event'?'':cx('date','Remove date')),set:1,cc:c.kind==='event'?'':DUEC[d.c],tip:v.rep?repLabel(v.rep):''}}
     case'time':return{h:ce('🕒')+(v.allDay?'All day':esc(fmtRange(v.start,v.end))),set:1,tip:v.allDay?'':durTxt(v.end-v.start)};
     case'diff':{const D=DIFF[v.diff],off=!!(c.item&&c.item.done);return{h:`<i class="ce flag dc-${v.diff}">⚑</i>${D.label}`,set:1,cc:DIFFC[v.diff],off,tip:off?'Difficulty is locked once a quest is done':`+${D.xp} XP · +${D.gold} gold`}}
-    case'icon':return{h:ce(c.emoji||CMP[c.kind].autoIcon(c))+'Icon'+(c.kind==='node'&&c.emoji?cx('icon',"Use the linked habit's icon"):''),set:!!c.emoji};
+    case'icon':return{h:ce(c.emoji||CMP[c.kind].autoIcon(c))+'Icon'+(c.kind==='node'&&c.emoji?cx('icon',"Use the linked skill's icon"):''),set:!!c.emoji};
     case'color':return{h:`<i class="sw" style="background:${c.color||(getSkill(c.skillId)||{}).color||'#b08cff'}"></i>Colour`+(c.kind==='event'&&c.color?cx('color','Use the automatic colour'):'')};
+    case'days':return{h:`<i class="ce">📆</i>${esc(daysLabel(c.base.days))}`,set:!!(c.base.days&&c.base.days.length&&c.base.days.length<7)};
     case'attrs':{const a=c.attrs.map(id=>S.attributes.find(t=>t.id===id)).filter(Boolean);return a.length?{h:ce(a[0].emoji)+esc(a[0].name)+(a.length>1?` +${a.length-1}`:''),set:1}:{h:ce('⚔️')+'Attributes'}}
-    case'link':{if(c.kind==='event'){const s=getSkill(c.skillId);return s?{h:ce('🔗')+esc(s.emoji)+' '+esc(s.name)+cx('link','Unlink the habit'),set:1,cc:s.color,tip:'Linked habit: the block gets a Start focus button'}:{h:ce('🔗')+'Habit'}}
-      const s=getSkill(c.skillId)||S.skills[0];return{h:ce('🔗')+esc(s.emoji)+' '+esc(s.name),set:1,tip:'Linked habit: its hours count toward this skill'}}
+    case'link':{if(c.kind==='event'){const s=getSkill(c.skillId);return s?{h:ce('🔗')+esc(s.emoji)+' '+esc(s.name)+cx('link','Unlink the skill'),set:1,cc:s.color,tip:'Linked skill: the block gets a Start focus button'}:{h:ce('🔗')+'Skill'}}
+      const s=getSkill(c.skillId)||S.skills[0];return{h:ce('🔗')+esc(s.emoji)+' '+esc(s.name),set:1,tip:'Linked skill: hours you log on it count toward this tree skill'}}
     case'hours':return{h:ce('⏱️')+v.hours+'h',set:1,tip:`Completing pays +${Math.round(TREE_XP*v.hours)} XP · +${Math.round(TREE_GOLD*v.hours)} gold`};
     default:return{h:'⋯'}}}
 function whereView(c,v){if(c.kind==='quest'){const p=v.parent&&findNode(v.parent);return{h:(p?`<i class="ce">↳</i><span>${esc(p.node.title)}</span>`:'<i class="ce">📥</i><span>Quests</span>')+' <b>▾</b>'}}
@@ -1469,7 +1508,7 @@ document.addEventListener('pointerdown',e=>{const c=CX,t=e.target;if(!c||c.host=
 /* chip menus: a small menu under the chip, or a panel inside the docked box on a phone */
 // Runs before the menu's own outside-tap handler: a tap on the open menu's chip closes it instead of reopening it.
 document.addEventListener('pointerdown',e=>{const c=CX;if(!c)return;const b=e.target instanceof Element&&e.target.closest('.cmp [data-c=chip],.cmp [data-c=where]');c.skipK=b&&c.menuOpen&&(b.dataset.k||'where')===c.menuOpen?c.menuOpen:null},true);
-const MENU_LABEL={time:'Time',date:'Date',diff:'Difficulty',where:'Where it goes',color:'Colour',attrs:'Attributes',link:'Linked habit',hours:'Hours needed',more:'More actions'};
+const MENU_LABEL={days:'Days',time:'Time',date:'Date',diff:'Difficulty',where:'Where it goes',color:'Colour',attrs:'Attributes',link:'Linked skill',hours:'Hours needed',more:'More actions'};
 function panelBox(c,k){const p=c.panel;if(c.panelK!==k||!p.firstElementChild){p.innerHTML='<div class="cmp-pin"></div>';c.panelK=k}p.hidden=false;return p.firstElementChild}
 function panelClose(c){c.panelK=null;c.panel.hidden=true;c.panel.innerHTML='';cmpPlace(c)}
 function cmpMenu(c,k,anchor){if(k==='date'){c.calM=null;c.repOpen=false}
@@ -1487,9 +1526,12 @@ function menuHTML(c,k){const v=cmpVals(c);
     case'time':return timeMenu(c,v);
     case'diff':return['epic','hard','medium','easy'].map(d=>mi(d,`<i class="flag dc-${d}">⚑</i>`,DIFF[d].label,`+${DIFF[d].xp} XP · +${DIFF[d].gold} 🪙`,v.diff===d)).join('')+'<div class="mn-foot">Tip: type !easy, !hard, !epic or p1–p4 in the name.</div>';
     case'color':return`<div class="sw-grid">${COLORS.map(x=>`<button type="button" data-v="${x}" class="${x===c.color?'on':''}" style="background:${x}" aria-label="Colour ${x}"></button>`).join('')}</div>`;
+    case'days':{const d=c.base.days&&c.base.days.length?c.base.days:[0,1,2,3,4,5,6],j=[...d].sort().join();
+      return mi('all','<i>🗓️</i>','Every day','',d.length===7)+mi('wkd','<i>💼</i>','Weekdays','Mon–Fri',j==='1,2,3,4,5')+mi('wke','<i>🛋️</i>','Weekends','Sat, Sun',j==='0,6')+
+        `<div class="mn-sep"></div><div class="dayts">${DAY_ORDER.map(x=>`<button type="button" class="dayt${d.includes(x)?' on':''}" data-d="${x}" aria-pressed="${d.includes(x)}">${WDS[x].slice(0,2)}</button>`).join('')}</div><div class="mn-foot">The habit shows, and counts for its streak, only on these days.</div>`}
     case'attrs':return S.attributes.length?S.attributes.map(a=>mi(a.id,`<i>${esc(a.emoji)}</i>`,esc(a.name),'',c.attrs.includes(a.id))).join('')+'<div class="mn-foot">Tick every attribute this habit trains.</div>':'<div class="mn-foot">No attributes yet. Add some on the Radar page.</div>';
-    case'link':if(c.kind==='event')return mi('','<i>🚫</i>','No habit','',!c.skillId)+S.skills.map(s=>mi(s.id,`<i>${esc(s.emoji)}</i>`,esc(s.name),'',s.id===c.skillId)).join('')+'<div class="mn-foot">A linked block takes the habit\'s colour and gets a Start focus button.</div>';
-      return S.skills.map(s=>mi(s.id,`<i>${esc(s.emoji)}</i>`,esc(s.name),'',s.id===c.skillId)).join('')+'<div class="mn-foot">Hours you log on this habit count toward the skill.</div>';
+    case'link':if(c.kind==='event')return mi('','<i>🚫</i>','No skill','',!c.skillId)+S.skills.map(s=>mi(s.id,`<i>${esc(s.emoji)}</i>`,esc(s.name),'',s.id===c.skillId)).join('')+'<div class="mn-foot">A linked block takes the skill\'s colour and gets a Start focus button.</div>';
+      return S.skills.map(s=>mi(s.id,`<i>${esc(s.emoji)}</i>`,esc(s.name),'',s.id===c.skillId)).join('')+'<div class="mn-foot">Hours you log on this skill count toward this tree skill.</div>';
     case'hours':return`<div class="hstep"><button type="button" data-h="-1" aria-label="Fewer hours">−</button><input type="number" class="mn-h" min="0.5" max="10000" step="0.5" value="${v.hours}" inputmode="decimal" aria-label="Hours needed"><button type="button" data-h="1" aria-label="More hours">+</button></div>
       <div class="chips mn-hv">${[1,2,5,10,20,50,100].map(h=>`<button type="button" class="chip${h===v.hours?' on':''}" data-hv="${h}">${h}h</button>`).join('')}</div><div class="mn-foot mn-pays">${paysTxt(v.hours)}</div>`;
     case'where':return whereMenu(c,v);
@@ -1546,6 +1588,9 @@ function menuBind(c,k,root,done,place){
         return done();
       case'diff':dropTok(c,c.toks.diff);c.base.diff=v;break;
       case'color':c.color=v;break;
+      case'days':{let d=c.base.days&&c.base.days.length?[...c.base.days]:[0,1,2,3,4,5,6];
+        if(b.dataset.d!=null){const x=+b.dataset.d;d=d.includes(x)?d.filter(y=>y!==x):[...d,x];if(!d.length)return;c.base.days=d.length===7?null:d;cmpUpdate(c);root.innerHTML=menuHTML(c,'days');if(place)place();return}
+        c.base.days=v==='wkd'?[1,2,3,4,5]:v==='wke'?[0,6]:null;break}
       case'attrs':if(!v)return;c.attrs=c.attrs.includes(v)?c.attrs.filter(x=>x!==v):[...c.attrs,v];cmpUpdate(c);root.innerHTML=menuHTML(c,'attrs');if(place)place();return;
       case'link':c.skillId=v;break;
       case'time':{const cur=cmpVals(c);
@@ -1590,8 +1635,8 @@ function acPick(c){const a=c.ac;if(!a)return;const it=a.items[a.hi],ta=c.nameTa,
 function acClose(c){c.ac=null;if(c.acClose){const f=c.acClose;c.acClose=null;f()}if(c.panelK==='ac')panelClose(c)}
 
 /* box helpers used by the pages */
-function needHabit(anchor){if(!anchor||!anchor.isConnected){toast('Add a habit on Home first',true);return}
-  popover(anchor,`<div class="pt">Skills in a tree are linked to a habit you track. Add a habit on Home first.</div><div class="pa"><button type="button" class="btn sm" data-p="home">Go to Home</button></div>`,
+function needHabit(anchor){if(!anchor||!anchor.isConnected){toast('Add a skill on Home first',true);return}
+  popover(anchor,`<div class="pt">Skills in a tree are linked to a skill you track on Home. Add one there first.</div><div class="pa"><button type="button" class="btn sm" data-p="home">Go to Home</button></div>`,
     (el,close)=>{el.querySelector('[data-p=home]').onclick=()=>{close();UI.view='home';render();window.scrollTo(0,0)}})}
 function moveQuest(n,pid){removeNode(n.id);const p=pid&&findNode(pid);if(p){p.node.children.push(n);p.node.open=true}else S.tasks.push(n)}
 // Deleting happens straight away; the toast offers Undo.
@@ -1603,7 +1648,7 @@ function deleteHabit(s){const at=S.skills.indexOf(s);if(at<0)return;S.skills.spl
 function deleteGoal(tr){const at=S.trees.indexOf(tr);if(at<0)return;S.trees.splice(at,1);if(UI.treeId===tr.id)UI.treeId=null;save();closeComposer(false);render();
   toastAction(`Deleted ${tr.goal}`,'Undo',()=>{if(S.trees.some(x=>x.id===tr.id))return;S.trees.splice(Math.min(at,S.trees.length),0,tr);save();render();toast(`Restored ${tr.goal}`)})}
 // The floating + (phone) and the Q key open the box for the page you're on, like Todoist's Quick Add.
-function quickAdd(){if(UI.view==='home')return openComposer('habit');
+function quickAdd(){if(UI.view==='home')return openComposer('daily');
   if(UI.view==='cal')return planAt();
   if(UI.view==='tree'){const tr=S.trees.find(x=>x.id===UI.treeId);return tr?openComposer('node',{tree:tr,anchor:$('.tnode[data-node="goal"] .tn-add')||$('#fab')}):openComposer('goal')}
   if(UI.view!=='tasks'){UI.view='tasks';render();window.scrollTo(0,0)}openComposer('quest')}
@@ -1626,7 +1671,7 @@ document.addEventListener('keydown',e=>{if(e.key!=='q'&&e.key!=='Q'||e.ctrlKey||
 
 /* ---------- fixing a log entry (Calendar → a day → ✎) ---------- */
 // Time can be changed or removed; check-ins and completed quests can be removed. XP, gold and hours follow.
-const LOG_EDIT=['time','habit','task','goalcheck'];
+const LOG_EDIT=['time','habit','daily','task','goalcheck'];
 function editLog(anchor,day,id){const list=S.log[day]||[],e=list.find(x=>x.id===id);if(!e)return;const sk=getSkill(e.skillId);
   const what=e.type==='time'?`${esc(sk?sk.name:'Skill')} · ${e.minutes} min`:e.type==='habit'?`${esc(sk?sk.name:'Habit')} check-in`:esc(e.title);
   popover(anchor,`<div class="pt"><b>${what}</b><br>${fmtDay(day)}</div>
@@ -1784,7 +1829,7 @@ function settingsSheet(){
       <button type="button" class="btn sm ghost" data-x="syncnow">Sync now</button><button type="button" class="btn sm ghost" data-x="signout">Sign out</button></div>
     ${hasBackup()?`<button type="button" class="btn sm ghost mt-8" data-x="restore">Restore data from before the last cloud download</button>`:''}
     <div class="faint fs-80 mt-6">Focus and break lengths are set on the timer on Home.</div>
-    <label class="f">Gold lost per missed habit day</label><input type="number" name="penalty" value="${st.penalty}" min="0" max="1000">
+    <label class="f">Gold lost per skill day with no time logged</label><input type="number" name="penalty" value="${st.penalty}" min="0" max="1000">
     <label class="f">Sounds</label><div class="seg"><button type="button" data-s="1" class="${st.sound?'on':''}">On</button><button type="button" data-s="0" class="${st.sound?'':'on'}">Off</button></div><input type="hidden" name="sound" value="${st.sound?1:0}">
     <label class="f">Backup</label><div class="row-g"><button type="button" class="btn ghost grow" data-x="export">Export data</button><button type="button" class="btn ghost grow" data-x="import">Import data</button></div>
     <input type="file" accept="application/json" class="hidden" id="impf">
@@ -1887,7 +1932,11 @@ document.addEventListener('click',e=>{
       sheet(`<h3>${{work:'Focus',short:'Break',long:'Long break'}[k]} length</h3><label class="f">Minutes (${L[0]}–${L[1]})</label><input type="number" name="m" value="${S.settings[k]}" min="${L[0]}" max="${L[1]}" inputmode="numeric"><div class="acts"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn">Set</button></div>`,
         fd=>{const m=Math.round(Number(fd.get('m')));if(!(m>=L[0]))return false;S.settings[k]=Math.min(L[1],m);timerReset(true)});break}
     case 'tg-new':openComposer('goal');break;
-    case 'cmp-add':{const k=el.dataset.slot;openComposer(k==='h:add'?'habit':k==='g:add'?'goal':'quest');break}
+    case 'cmp-add':{const k=el.dataset.slot;openComposer(k==='h:add'?'habit':k==='d:add'?'daily':k==='g:add'?'goal':'quest');break}
+    case 'daily':e.stopPropagation();toggleDaily(id);break;
+    case 'daily-edit':{const h=getHabit(id);if(h)openComposer('daily',{item:h});break}
+    case 'daily-more':UI.moreHabits=!UI.moreHabits;render();break;
+    case 'skill-play':{e.stopPropagation();const t=T();if(t.running||t.acc>0){if(t.skillId!==id)toast('A timer is already running');}else{t.skillId=id;timerStart()}window.scrollTo({top:0,behavior:'smooth'});break}
     case 'fab':quickAdd();break;
     case 'tg-open':UI.treeId=id;resetTreeView(id);render();window.scrollTo(0,0);break;
     case 'tg-back':UI.treeId=null;render();window.scrollTo(0,0);break;
