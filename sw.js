@@ -1,6 +1,7 @@
-// Offline cache for XP Life. Bump VERSION when you change files.
-const VERSION = 'questly-v20';
-const FILES = ['./', 'index.html', 'styles.css', 'cloud.js', 'emoji.json', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'fonts/TwemojiCountryFlags.woff2', 'fonts/ArcadeClassic.ttf', 'fonts/DotGothic16.woff2', 'fonts/PixelifySans-400.woff2', 'fonts/PixelifySans-600.woff2'];
+// Offline cache for XP Life. The version lives in version.js: bump it there when you change files.
+importScripts('version.js');
+const VERSION = self.APP_VERSION;
+const FILES = ['./', 'index.html', 'version.js', 'styles.css', 'cloud.js', 'emoji.json', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'fonts/TwemojiCountryFlags.woff2', 'fonts/ArcadeClassic.ttf', 'fonts/DotGothic16.woff2', 'fonts/PixelifySans-400.woff2', 'fonts/PixelifySans-600.woff2'];
 const SDK = ['app', 'auth', 'firestore'].map(n => `https://www.gstatic.com/firebasejs/11.0.2/firebase-${n}.js`);
 
 self.addEventListener('install', e => {
@@ -24,6 +25,7 @@ self.addEventListener('fetch', e => {
   // Leave sign-in and database traffic (Google APIs) alone.
   if (url.origin !== self.location.origin) return;
   // App files: network first so updates arrive, cache as offline fallback.
-  e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); return r; })
+  // (revalidate with the server every time, so neither the browser nor Cloudflare can hand back an old copy)
+  e.respondWith(fetch(new Request(e.request.url, { cache: 'no-cache', credentials: 'same-origin' })).then(r => { const copy = r.clone(); if (r.ok) caches.open(VERSION).then(c => c.put(e.request, copy)); return r; })
     .catch(() => caches.match(e.request).then(r => r || caches.match('index.html'))));
 });

@@ -11,6 +11,7 @@
 <meta name="description" content="Gamified habit tracker: earn XP and gold, level up, rank up your skills.">
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+<script src="version.js"></script>
 <script type="module" src="cloud.js"></script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -1920,10 +1921,20 @@ checkTrees();
 render();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if(window.Cloud)onCloudReady();else window.addEventListener('cloud-ready',onCloudReady,{once:true});
-// Updates: a new version takes over in the background; an open app offers Reload (never reloads on its own).
-if('serviceWorker' in navigator&&location.protocol.startsWith('http')){const had=!!navigator.serviceWorker.controller;let shown=false;
-  navigator.serviceWorker.register('sw.js').then(reg=>{const chk=()=>reg.update().catch(()=>{});setInterval(chk,30*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()})}).catch(()=>{});
-  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(!had||shown)return;shown=true;toastAction('XP Life was updated','Reload',()=>{flushPush();setTimeout(()=>location.reload(),300)},864e5)})}
+// Updates: the app asks the server for version.js whenever it comes back on screen (home-screen apps on iPhone/iPad
+// resume without reloading and rarely re-check the service worker), and offers Reload. It never reloads on its own.
+const RUNNING=self.APP_VERSION||'';let swReg=null,updShown='';
+function offerUpdate(v){if(!v||updShown)return;updShown=v;
+  toastAction('XP Life was updated','Reload',async()=>{flushPush();try{if(swReg)await swReg.update()}catch(e){}setTimeout(()=>location.reload(),300)},864e5)}
+let updT=0;
+async function checkUpdate(){if(!location.protocol.startsWith('http')||Date.now()-updT<5000)return;updT=Date.now();
+  try{const r=await fetch('version.js?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/APP_VERSION\s*=\s*['"]([^'"]+)['"]/);
+    if(m&&RUNNING&&m[1]!==RUNNING){if(swReg)swReg.update().catch(()=>{});offerUpdate(m[1])}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
+window.addEventListener('pageshow',checkUpdate);window.addEventListener('focus',checkUpdate);setInterval(checkUpdate,30*60000);setTimeout(checkUpdate,3000);
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){const had=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(reg=>{swReg=reg}).catch(()=>{});
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)offerUpdate('sw')})}
 </script>
 </body>
 </html>
