@@ -9,5 +9,7 @@
   "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": true },
   "workers_dev": true,
-  "preview_urls": false
+  "preview_urls": false,
+  // copies a FIREBASE_SERVICE_ACCOUNT *build* variable into the runtime secret on every deploy
+  "build": { "command": "sh reminders/put-secret.sh" }
 }
