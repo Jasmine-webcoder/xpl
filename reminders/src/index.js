@@ -15,8 +15,16 @@ export default {
 };
 
 export async function run(env, { now = Date.now(), fetch: f = fetch } = {}) {
-  if (!env.FIREBASE_SERVICE_ACCOUNT) return { error: 'FIREBASE_SERVICE_ACCOUNT secret is missing' };
-  const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT), pid = sa.project_id;
+  // tolerate a stray space or different capitals in the secret's name
+  const key = Object.keys(env || {}).find(k => k.trim().toUpperCase() === 'FIREBASE_SERVICE_ACCOUNT');
+  if (!key || !env[key]) {
+    const seen = Object.keys(env || {}).map(k => JSON.stringify(k)).join(', ') || 'none';
+    return { error: `FIREBASE_SERVICE_ACCOUNT secret is missing (runtime variables this Worker can see: ${seen}). Add it under habit-tracker → Settings → Variables and Secrets (not Build variables).` };
+  }
+  let sa;
+  try { sa = JSON.parse(String(env[key]).trim()); } catch (e) { return { error: 'FIREBASE_SERVICE_ACCOUNT is not valid JSON: paste the whole key file, from the first { to the last }' }; }
+  if (!sa.private_key || !sa.client_email || !sa.project_id) return { error: 'FIREBASE_SERVICE_ACCOUNT is missing private_key, client_email or project_id: paste the whole key file' };
+  const pid = sa.project_id;
   const token = await googleToken(sa, now, f);
   const auth = { Authorization: `Bearer ${token}` };
   const base = `https://firestore.googleapis.com/v1/projects/${pid}/databases/(default)/documents`;
