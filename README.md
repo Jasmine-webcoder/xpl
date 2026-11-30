@@ -40,20 +40,28 @@ python3 -m http.server 8080
 ```
 Then open http://localhost:8080.
 
-## Put it online (free)
-Upload the folder to any static host: Netlify Drop (drag and drop the folder), GitHub Pages, Vercel or Cloudflare Pages. It must be served over HTTPS for install and offline mode to work.
+## Put it online (free): Firebase Hosting
+XP Life lives at **https://xplife-81f80.web.app**, on Firebase Hosting in the same Firebase project as sign-in and sync. Every push to `main` deploys automatically through the GitHub Action in `.github/workflows/firebase-hosting.yml` (settings: `firebase.json`, `.firebaserc`). It used to be on Cloudflare (`xplife.jasminetknowles.workers.dev`); some networks block `workers.dev` addresses, so that address now only shows a "new address" notice.
+
+One-time setup (about 10 minutes):
+1. [Firebase console](https://console.firebase.google.com) → project **xplife-81f80** → **Build → Hosting → Get started**. Click through; you can skip the command-line steps it shows.
+2. [Google Cloud console](https://console.cloud.google.com) (same project) → **IAM & Admin → Service Accounts → Create service account**, named `github-deploy`, with the roles **Firebase Hosting Admin**, **Firebase Authentication Admin**, **API Keys Viewer** and **Cloud Run Viewer**. Then open it → **Keys → Add key → Create new key → JSON**. A key file downloads.
+3. GitHub repo → **Settings → Secrets and variables → Actions → New repository secret**: name `FIREBASE_SERVICE_ACCOUNT`, value = the whole text of the key file. Delete the downloaded file afterwards, and never paste the key into a chat or the code.
+4. GitHub repo → **Actions → Deploy to Firebase Hosting → Run workflow**. About a minute later the site is live. (Until the secret exists, the workflow just skips with a note.)
+
+If `web.app` is ever blocked too, Hosting → **Add custom domain** puts the app on your own domain for free (you pay only for the domain). Any other static HTTPS host works as well.
 
 ## Install on PC, phones and tablets
 XP Life installs like a normal app (its own icon and window, works offline) straight from its web address. No app store is needed.
-- **PC or Mac (Chrome or Edge):** open the site, then click the install icon at the right of the address bar (or ⋮ menu → **Install XP Life**). It gets a desktop/Start menu icon and its own window.
+- **PC or Mac (Chrome or Edge):** open https://xplife-81f80.web.app, then click the install icon at the right of the address bar (or ⋮ menu → **Install XP Life**). It gets a desktop/Start menu icon and its own window.
 - **iPhone / iPad:** open the site in Safari, tap Share, then **Add to Home Screen**.
 - **Android:** open the site in Chrome, open the ⋮ menu, then tap **Install app**.
 
 ## Inviting testers
-The app has no public sign-up, so only people you add can use it. In the [Firebase console](https://console.firebase.google.com), open your project → **Authentication** → **Users** → **Add user**, and enter the tester's email and a temporary password. Send them the site address (or a short [Bitly](https://bitly.com) link such as `bit.ly/xplife`, which just forwards to it) and the install steps above; they can change the password with **Forgot password?** on the sign-in screen. Each account has its own separate progress. To remove someone, disable or delete their user there.
+The app has no public sign-up, so only people you add can use it. In the [Firebase console](https://console.firebase.google.com), open your project → **Authentication** → **Users** → **Add user**, and enter the tester's email and a temporary password. Send them https://xplife-81f80.web.app (or a short [Bitly](https://bitly.com) link such as `bit.ly/xplife` that forwards to it) and the install steps above; they can change the password with **Forgot password?** on the sign-in screen. Each account has its own separate progress. To remove someone, disable or delete their user there.
 
 ## Updates
-Every change pushed to `main` is live about a minute later on every installed copy. An app that's already open shows **XP Life was updated · Reload**; it never reloads on its own, so nothing you're typing or timing is cut off. When you change app files, bump the version in `version.js`: open apps (including iPhone/iPad home-screen apps) check it whenever they come back on screen and offer **Reload**, and the offline copy refreshes.
+Every change pushed to `main` is deployed to Firebase Hosting by the GitHub Action (see the **Actions** tab) and is live about a minute later on every installed copy. An app that's already open shows **XP Life was updated · Reload**; it never reloads on its own, so nothing you're typing or timing is cut off. When you change app files, bump the version in `version.js`: open apps (including iPhone/iPad home-screen apps) check it whenever they come back on screen and offer **Reload**, and the offline copy refreshes.
 
 ## Publish to the App Store and Google Play (optional)
 Wrap the app with [Capacitor](https://capacitorjs.com):
@@ -99,7 +107,9 @@ Total hours logged on a skill when it reaches each rank. Moving from a 3 rank to
 | `cloud.js` | Sign-in and cloud sync (Firebase) |
 | `emoji.json` | Data for the icon picker, built by `tools/build-emoji.mjs` |
 | `fonts/` | The arcade and pixel fonts, and the flag emoji font loaded only on devices without flag emoji (Windows), with their licences |
-| `sw.js` | Offline cache. Bump `VERSION` whenever you change any file |
+| `version.js` | The app version. Bump it whenever you change any file (open apps then offer Reload) |
+| `sw.js` | Offline cache, named after the version in `version.js` |
+| `firebase.json`, `.firebaserc`, `.github/workflows/firebase-hosting.yml` | Firebase Hosting settings and the GitHub Action that deploys every push to `main` |
 | `manifest.json`, `icon*` | App name, colours and home-screen icons |
 
 ## Tuning

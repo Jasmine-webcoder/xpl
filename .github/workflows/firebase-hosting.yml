@@ -1,0 +1,29 @@
+# Deploys XP Life to Firebase Hosting (https://xplife-81f80.web.app) on every push to main.
+# Needs the repository secret FIREBASE_SERVICE_ACCOUNT (a service-account JSON key; see README "Put it online").
+name: Deploy to Firebase Hosting
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: firebase-hosting
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      HAS_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
+    steps:
+      - name: Waiting for the deploy key
+        if: env.HAS_KEY != 'true'
+        run: echo "::notice::Skipped. Add the FIREBASE_SERVICE_ACCOUNT secret (README, 'Put it online') to deploy to Firebase Hosting."
+      - uses: actions/checkout@v4
+        if: env.HAS_KEY == 'true'
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        if: env.HAS_KEY == 'true'
+        with:
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          projectId: xplife-81f80
+          channelId: live

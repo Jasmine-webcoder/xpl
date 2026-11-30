@@ -1924,6 +1924,14 @@ checkTrees();
 render();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if(window.Cloud)onCloudReady();else window.addEventListener('cloud-ready',onCloudReady,{once:true});
+// XP Life moved from Cloudflare (*.workers.dev, blocked on some networks) to Firebase Hosting: the old address says so.
+const HOME_URL='https://xplife-81f80.web.app/';
+function movedNotice(){if(!/\.workers\.dev$/i.test(location.hostname))return;try{if(sessionStorage.getItem('xplife.movedLater'))return}catch(e){}
+  const el=document.createElement('div');el.className='moved';el.setAttribute('role','status');
+  el.innerHTML=`<b>XP Life has a new address</b><span>Open it, then add it to your Home Screen again. Your progress comes with you when you sign in.</span>
+    <div class="moved-a"><a class="btn sm" href="${HOME_URL}" target="_blank" rel="noopener">Open new address</a><button type="button" class="btn sm ghost">Later</button></div>`;
+  el.querySelector('button').onclick=()=>{el.remove();try{sessionStorage.setItem('xplife.movedLater','1')}catch(e){}};document.body.appendChild(el)}
+movedNotice();
 // Updates: the app asks the server for version.js whenever it comes back on screen (home-screen apps on iPhone/iPad
 // resume without reloading and rarely re-check the service worker), and offers Reload. It never reloads on its own.
 const RUNNING=self.APP_VERSION||'';let swReg=null,updShown='';

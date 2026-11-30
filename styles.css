@@ -1008,3 +1008,11 @@ nav.tabs .more-b.on{color:var(--accent)}
 .fab .pxg,.cmp-send .pxg{display:block;transform:translateY(-2px)}
 .cmp-send .pxg{transform:translateY(-1px)}
 @media (max-width:719px){.fab{width:56px;height:56px;bottom:calc(var(--tabs-h,72px) + 12px)}}
+
+/* old-address notice (the app moved to Firebase Hosting) */
+.moved{position:fixed;z-index:60;top:calc(var(--hdr-h,64px) + 8px);left:50%;transform:translateX(-50%);width:min(460px,calc(100vw - 24px));display:flex;flex-direction:column;gap:6px;padding:14px 16px;
+  background:#1d1436;border-radius:10px;box-shadow:0 0 0 2px var(--amber),6px 6px 0 rgba(0,0,0,.35)}
+.moved b{color:var(--amber);font-family:var(--pxf);font-weight:400;letter-spacing:.04em;word-spacing:.4em}
+.moved span{font-size:.85rem;color:var(--muted);line-height:1.4}
+.moved-a{display:flex;gap:8px;margin-top:6px}
+.moved-a a.btn{text-decoration:none}
