@@ -1,0 +1,11 @@
+// XP Life reminders sender: a Cloudflare Worker that runs every minute and pushes due reminders
+// (stored by the app in Firestore at users/<uid>/push/schedule) through Firebase Cloud Messaging.
+// Nobody needs to open its address; phones only talk to Firebase and Apple/Google push services.
+// Secret (Cloudflare dashboard → this Worker → Settings → Variables and Secrets): FIREBASE_SERVICE_ACCOUNT
+{
+  "name": "xplife-reminders",
+  "main": "src/index.js",
+  "compatibility_date": "2025-06-01",
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true }
+}

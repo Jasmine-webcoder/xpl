@@ -1052,3 +1052,9 @@ nav.tabs .more-b.on{color:var(--accent)}
 .dayt.on{background:var(--lav);color:var(--ink)}
 .card-list .grp{font-size:.72rem;color:var(--faint);padding:10px 2px 2px}
 .card-list .grp:first-child{padding-top:0}
+/* Settings → Reminders */
+.rem{display:flex;flex-direction:column;gap:8px;padding:12px;background:rgba(0,0,0,.2);border-radius:10px}
+.rem-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.88rem}
+.rem-row select{width:auto;min-width:130px;padding:7px 10px}
+.rem-list{max-height:220px;overflow-y:auto;overscroll-behavior:contain;position:relative}
+.rem-row .btn{white-space:nowrap;flex:none}

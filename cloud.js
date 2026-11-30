@@ -3,7 +3,7 @@
 // Data is protected by the Firestore security rules (each user can only read/write users/<their uid>/...).
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, doc, getDoc, getDocs, collection, writeBatch, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, doc, getDoc, getDocs, collection, writeBatch, onSnapshot, setDoc, updateDoc, deleteField, FieldPath } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyD32wV-KVo3-ZD8xIaRwKL9EG6U8oE4BoM',
@@ -42,6 +42,17 @@ window.Cloud = {
     b.set(coreRef(uid), p.core);
     await b.commit();
   },
+  // ---- reminders (push notifications sent by the reminders/ sender) ----
+  // This device's push address from Firebase Cloud Messaging, delivered to our own service worker (sw.js).
+  async pushToken(vapidKey, swReg) {
+    const m = await import('https://www.gstatic.com/firebasejs/11.0.2/firebase-messaging.js');
+    if (!(await m.isSupported())) throw Object.assign(new Error('Push is not supported here'), { code: 'unsupported' });
+    return m.getToken(m.getMessaging(app), { vapidKey, serviceWorkerRegistration: swReg });
+  },
+  // users/<uid>/push/schedule = { tokens: { <token>: { t, dev } }, items: [{ at, title, body, tag, url }], updated, sentUntil (set by the sender) }
+  saveSchedule: (uid, data) => setDoc(doc(db, 'users', uid, 'push', 'schedule'), data, { merge: true }),
+  addToken: (uid, token, info) => setDoc(doc(db, 'users', uid, 'push', 'schedule'), { tokens: { [token]: info } }, { merge: true }),
+  removeToken: (uid, token) => updateDoc(doc(db, 'users', uid, 'push', 'schedule'), new FieldPath('tokens', token), deleteField()),
   watch(uid, cb) {
     return onSnapshot(coreRef(uid), s => { if (s.metadata.hasPendingWrites || !s.exists()) return; cb(s.data()); }, e => console.warn('watch', e));
   }

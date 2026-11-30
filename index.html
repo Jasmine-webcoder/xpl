@@ -127,17 +127,17 @@ function defaultState(){const t=dkey(),attributes=defAttrs();return{
   tasks:[],
   rewards:[{id:uid(),name:'Watch an episode',emoji:'📺',cost:40},{id:uid(),name:'Fancy coffee',emoji:'☕',cost:60},{id:uid(),name:'Gaming hour',emoji:'🎮',cost:100}],
   purchases:[],log:{},events:[],habits:[],
-  settings:{work:25,short:5,long:15,penalty:5,sound:true},
+  settings:{work:25,short:5,long:15,penalty:5,sound:true,remind:{on:false,blocks:'0',quests:'480',timer:true}},
   timer:null}}
 let S=null;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||typeof S!=='object'||!Array.isArray(S.skills))S=defaultState();
 else{const d=defaultState();S={...d,...S,settings:{...d.settings,...(S.settings||{})}}}
-function migrate(){if(!Array.isArray(S.attributes))S.attributes=defAttrs();if(!S.radarFloat||typeof S.radarFloat!=='object')S.radarFloat={on:false,min:false,x:null,y:null,mode:'attrs'};S.radarFloat.mode='attrs';if(!S.log||typeof S.log!=='object')S.log={};for(const s of S.skills){if(!Array.isArray(s.attrs))s.attrs=[];if(!s.asc||typeof s.asc!=='object')s.asc={}}if(!Array.isArray(S.trees))S.trees=[];if(!Array.isArray(S.events))S.events=[];if(!Array.isArray(S.habits))S.habits=[]}
+function migrate(){if(!Array.isArray(S.attributes))S.attributes=defAttrs();if(!S.radarFloat||typeof S.radarFloat!=='object')S.radarFloat={on:false,min:false,x:null,y:null,mode:'attrs'};S.radarFloat.mode='attrs';if(!S.log||typeof S.log!=='object')S.log={};for(const s of S.skills){if(!Array.isArray(s.attrs))s.attrs=[];if(!s.asc||typeof s.asc!=='object')s.asc={}}if(!Array.isArray(S.trees))S.trees=[];if(!Array.isArray(S.events))S.events=[];if(!Array.isArray(S.habits))S.habits=[];if(!S.settings.remind||typeof S.settings.remind!=='object')S.settings.remind={on:false,blocks:'0',quests:'480',timer:true}}
 migrate();
 let saveT=0;
 function persistLocal(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},120)}
-function save(){S._u=Date.now();persistLocal();schedulePush()}
+function save(){S._u=Date.now();persistLocal();schedulePush();schedulePushSync()}
 const UI={view:'home',calDate:null,calView:null,cvTop:null,timerMode:'pomo',today:dkey(),radarMode:'skills',decide:'dice',dice:null,coin:{a:'',b:'',result:null},rolling:false,treeId:null,drafts:{},fresh:null};
 
 const getSkill=id=>S.skills.find(s=>s.id===id);
@@ -218,7 +218,8 @@ let actx=null;
 function beep(notes=[880,660,880]){if(!S.settings.sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const t0=actx.currentTime;
   notes.forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(actx.destination);
     const t=t0+i*.14;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.18,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.start(t);o.stop(t+.4)})}catch(e){}}
-function notify(title,body){try{if('Notification' in window&&Notification.permission==='granted'&&document.hidden)new Notification(title,{body,icon:'icon-192.png'})}catch(e){}}
+function notify(title,body){try{if(!('Notification' in window)||Notification.permission!=='granted'||!document.hidden)return;const o={body,icon:'icon-192.png',tag:'timer'};
+  if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.ready.then(r=>r.showNotification(title,o)).catch(()=>{});else new Notification(title,o)}catch(e){}}
 
 
 /* ---------- timer ---------- */
@@ -378,7 +379,7 @@ function infoSheet(k){const f=INFO[k];if(!f)return;const[t,h]=f();sheet(`<h3>${t
 const PX_PLAY='<svg class="pxg" viewBox="0 0 6 7" width="12" height="14" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="1" height="7" fill="currentColor"/><rect x="2" y="1" width="1" height="5" fill="currentColor"/><rect x="3" y="2" width="1" height="3" fill="currentColor"/><rect x="4" y="3" width="1" height="1" fill="currentColor"/></svg>';
 function habitRow(h,today,due){if(isSlot('d:ed:'+h.id))return slotHTML('d:ed:'+h.id);const d=due&&habitDone(h,today),st=habitStreak(h);
   return`<div class="hrow${d?' done':''}${due?'':' later'}${glow(h.id)}" data-act="daily-edit" data-id="${h.id}" title="Edit ${esc(h.name)}"><span class="hr-ic">${esc(h.emoji)}</span><b>${esc(h.name)}</b>
-    ${due?`${st>1?`<span class="hr-st" title="${st}-day streak">🔥 ${st}</span>`:''}<button type="button" class="hcheck${d?' on':''}" data-act="daily" data-id="${h.id}" aria-pressed="${d}" aria-label="${d?'Undo':'Tick off'} ${esc(h.name)}">✓</button>`:`<span class="hr-days">${daysLabel(h.days)}</span>`}</div>`}
+    ${due?`${h.remind!=null&&!d?`<span class="hr-days">⏰ ${fmtT(h.remind)}</span>`:''}${st>1?`<span class="hr-st" title="${st}-day streak">🔥 ${st}</span>`:''}<button type="button" class="hcheck${d?' on':''}" data-act="daily" data-id="${h.id}" aria-pressed="${d}" aria-label="${d?'Undo':'Tick off'} ${esc(h.name)}">✓</button>`:`<span class="hr-days">${daysLabel(h.days)}</span>`}</div>`}
 function vHome(){
   const li=levelInfo(S.xp),today=dkey(),hs=S.habits||[];
   const totalMin=S.skills.reduce((a,s)=>a+s.minutes,0),due=hs.filter(h=>habitDue(h,today)),later=hs.filter(h=>!habitDue(h,today)),doneH=due.filter(h=>habitDone(h,today)).length;
@@ -1351,12 +1352,12 @@ const CMP={
       else{const t=dkey();s={id:uid(),name,emoji,color:c.color,minutes:0,createdAt:t,penalizedThrough:t,attrs:[...c.attrs],asc:{}};S.skills.push(s);flash(s.id);toast(`🔗 Day 1 of your ${name} chain starts today`)}
       setOpt(s,'desc',c.desc.trim());return s},
     del:c=>deleteHabit(c.item),delLabel:()=>'Delete skill'},
-  daily:{noun:'habit',max:60,keep:60,ph:()=>'Daily habit, e.g. Take vitamins or Stretch',chips:()=>['icon','days'],autoIcon:()=>'✅',
-    init(c,o){const h=o.item;c.name=h?h.name:'';c.desc=h&&h.desc||'';c.emoji=h?h.emoji:'';c.base={days:h&&h.days?[...h.days]:null}},
-    reset(c){c.emoji='';c.base.days=null},
+  daily:{noun:'habit',max:60,keep:60,ph:()=>'Daily habit, e.g. Take vitamins or Stretch',chips:()=>['icon','days','remind'],autoIcon:()=>'✅',
+    init(c,o){const h=o.item;c.name=h?h.name:'';c.desc=h&&h.desc||'';c.emoji=h?h.emoji:'';c.base={days:h&&h.days?[...h.days]:null,remind:h&&h.remind!=null?h.remind:null}},
+    reset(c){c.emoji='';c.base.days=null;c.base.remind=null},
     commit(c,name){const emoji=c.emoji||'✅',d=c.base.days,days=d&&d.length&&d.length<7?[...d].sort():null;let h=c.item;
       if(h)Object.assign(h,{name,emoji});else{h={id:uid(),name,emoji,createdAt:dkey()};S.habits.push(h);flash(h.id)}
-      setOpt(h,'days',days);setOpt(h,'desc',c.desc.trim());return h},
+      setOpt(h,'days',days);setOpt(h,'remind',c.base.remind);setOpt(h,'desc',c.desc.trim());return h},
     del:c=>deleteDaily(c.item),delLabel:()=>'Delete habit'},
   goal:{noun:'goal',max:60,keep:60,ph:()=>'Main goal, e.g. Become a guitarist',chips:()=>['icon','color'],autoIcon:()=>'🎯',
     init(c,o){const t=o.item;c.name=t?t.goal:'';c.desc=t&&t.desc||'';c.emoji=t?t.emoji:'';c.color=t?t.color:COLORS[S.trees.length%COLORS.length]},
@@ -1454,6 +1455,7 @@ function chipView(c,k,v){const ce=x=>`<i class="ce">${esc(x)}</i>`,cx=(w,l)=>`<s
     case'diff':{const D=DIFF[v.diff],off=!!(c.item&&c.item.done);return{h:`<i class="ce flag dc-${v.diff}">⚑</i>${D.label}`,set:1,cc:DIFFC[v.diff],off,tip:off?'Difficulty is locked once a quest is done':`+${D.xp} XP · +${D.gold} gold`}}
     case'icon':return{h:ce(c.emoji||CMP[c.kind].autoIcon(c))+'Icon'+(c.kind==='node'&&c.emoji?cx('icon',"Use the linked skill's icon"):''),set:!!c.emoji};
     case'color':return{h:`<i class="sw" style="background:${c.color||(getSkill(c.skillId)||{}).color||'#b08cff'}"></i>Colour`+(c.kind==='event'&&c.color?cx('color','Use the automatic colour'):'')};
+    case'remind':return c.base.remind!=null?{h:`<i class="ce">⏰</i>${fmtT(c.base.remind)}`+cx('remind','No reminder'),set:1,tip:'Reminder if not ticked yet'}:{h:'<i class="ce">⏰</i>Remind'};
     case'days':return{h:`<i class="ce">📆</i>${esc(daysLabel(c.base.days))}`,set:!!(c.base.days&&c.base.days.length&&c.base.days.length<7)};
     case'attrs':{const a=c.attrs.map(id=>S.attributes.find(t=>t.id===id)).filter(Boolean);return a.length?{h:ce(a[0].emoji)+esc(a[0].name)+(a.length>1?` +${a.length-1}`:''),set:1}:{h:ce('⚔️')+'Attributes'}}
     case'link':{if(c.kind==='event'){const s=getSkill(c.skillId);return s?{h:ce('🔗')+esc(s.emoji)+' '+esc(s.name)+cx('link','Unlink the skill'),set:1,cc:s.color,tip:'Linked skill: the block gets a Start focus button'}:{h:ce('🔗')+'Skill'}}
@@ -1463,7 +1465,7 @@ function chipView(c,k,v){const ce=x=>`<i class="ce">${esc(x)}</i>`,cx=(w,l)=>`<s
 function whereView(c,v){if(c.kind==='quest'){const p=v.parent&&findNode(v.parent);return{h:(p?`<i class="ce">↳</i><span>${esc(p.node.title)}</span>`:'<i class="ce">📥</i><span>Quests</span>')+' <b>▾</b>'}}
   const p=c.tree.nodes.find(n=>n.id===v.parent),l=p?`<i class="ce">↳</i><span>${esc(p.name)}</span>`:`<i class="ce">${esc(c.tree.emoji)}</i><span>${esc(c.tree.goal)}</span>`;return c.item?{h:l,off:1}:{h:l+' <b>▾</b>'}}
 function cmpClick(c,e){const x=e.target.closest('[data-x]');
-  if(x){const w=x.dataset.x;if(w==='date'){const d=c.toks.date;if(d)c.ign.add(d.txt.toLowerCase());c.base.due=null;c.base.rep=null}else if(w==='link')c.skillId='';else if(w==='color')c.color='';else c.emoji='';cmpUpdate(c);if(!isPhone())c.nameTa.focus();return}
+  if(x){const w=x.dataset.x;if(w==='date'){const d=c.toks.date;if(d)c.ign.add(d.txt.toLowerCase());c.base.due=null;c.base.rep=null}else if(w==='link')c.skillId='';else if(w==='remind')c.base.remind=null;else if(w==='color')c.color='';else c.emoji='';cmpUpdate(c);if(!isPhone())c.nameTa.focus();return}
   const b=e.target.closest('[data-c]');if(!b)return;const a=b.dataset.c;
   if(a==='ok')cmpSubmit(c);else if(a==='cancel')closeComposer(false);
   else if(a==='where'){if(!b.disabled)cmpMenu(c,'where',b)}
@@ -1508,7 +1510,7 @@ document.addEventListener('pointerdown',e=>{const c=CX,t=e.target;if(!c||c.host=
 /* chip menus: a small menu under the chip, or a panel inside the docked box on a phone */
 // Runs before the menu's own outside-tap handler: a tap on the open menu's chip closes it instead of reopening it.
 document.addEventListener('pointerdown',e=>{const c=CX;if(!c)return;const b=e.target instanceof Element&&e.target.closest('.cmp [data-c=chip],.cmp [data-c=where]');c.skipK=b&&c.menuOpen&&(b.dataset.k||'where')===c.menuOpen?c.menuOpen:null},true);
-const MENU_LABEL={days:'Days',time:'Time',date:'Date',diff:'Difficulty',where:'Where it goes',color:'Colour',attrs:'Attributes',link:'Linked skill',hours:'Hours needed',more:'More actions'};
+const MENU_LABEL={remind:'Reminder',days:'Days',time:'Time',date:'Date',diff:'Difficulty',where:'Where it goes',color:'Colour',attrs:'Attributes',link:'Linked skill',hours:'Hours needed',more:'More actions'};
 function panelBox(c,k){const p=c.panel;if(c.panelK!==k||!p.firstElementChild){p.innerHTML='<div class="cmp-pin"></div>';c.panelK=k}p.hidden=false;return p.firstElementChild}
 function panelClose(c){c.panelK=null;c.panel.hidden=true;c.panel.innerHTML='';cmpPlace(c)}
 function cmpMenu(c,k,anchor){if(k==='date'){c.calM=null;c.repOpen=false}
@@ -1526,6 +1528,8 @@ function menuHTML(c,k){const v=cmpVals(c);
     case'time':return timeMenu(c,v);
     case'diff':return['epic','hard','medium','easy'].map(d=>mi(d,`<i class="flag dc-${d}">⚑</i>`,DIFF[d].label,`+${DIFF[d].xp} XP · +${DIFF[d].gold} 🪙`,v.diff===d)).join('')+'<div class="mn-foot">Tip: type !easy, !hard, !epic or p1–p4 in the name.</div>';
     case'color':return`<div class="sw-grid">${COLORS.map(x=>`<button type="button" data-v="${x}" class="${x===c.color?'on':''}" style="background:${x}" aria-label="Colour ${x}"></button>`).join('')}</div>`;
+    case'remind':{const ts=[];for(let m=300;m<1440;m+=30)ts.push(m);
+      return mi('none','<i>🔕</i>','No reminder','',c.base.remind==null)+`<div class="mn-list rem-list">${ts.map(m=>mi(String(m),'<i>⏰</i>',fmtT(m),'',c.base.remind===m)).join('')}</div><div class="mn-foot">A notification at this time if the habit isn't ticked yet. Turn notifications on in Settings → Reminders.</div>`}
     case'days':{const d=c.base.days&&c.base.days.length?c.base.days:[0,1,2,3,4,5,6],j=[...d].sort().join();
       return mi('all','<i>🗓️</i>','Every day','',d.length===7)+mi('wkd','<i>💼</i>','Weekdays','Mon–Fri',j==='1,2,3,4,5')+mi('wke','<i>🛋️</i>','Weekends','Sat, Sun',j==='0,6')+
         `<div class="mn-sep"></div><div class="dayts">${DAY_ORDER.map(x=>`<button type="button" class="dayt${d.includes(x)?' on':''}" data-d="${x}" aria-pressed="${d.includes(x)}">${WDS[x].slice(0,2)}</button>`).join('')}</div><div class="mn-foot">The habit shows, and counts for its streak, only on these days.</div>`}
@@ -1588,6 +1592,7 @@ function menuBind(c,k,root,done,place){
         return done();
       case'diff':dropTok(c,c.toks.diff);c.base.diff=v;break;
       case'color':c.color=v;break;
+      case'remind':c.base.remind=v==='none'?null:+v;break;
       case'days':{let d=c.base.days&&c.base.days.length?[...c.base.days]:[0,1,2,3,4,5,6];
         if(b.dataset.d!=null){const x=+b.dataset.d;d=d.includes(x)?d.filter(y=>y!==x):[...d,x];if(!d.length)return;c.base.days=d.length===7?null:d;cmpUpdate(c);root.innerHTML=menuHTML(c,'days');if(place)place();return}
         c.base.days=v==='wkd'?[1,2,3,4,5]:v==='wke'?[0,6]:null;break}
@@ -1603,6 +1608,7 @@ function menuBind(c,k,root,done,place){
       case'more':if(v==='del'){done();CMP[c.kind].del(c)}return}
     cmpUpdate(c);done()});
   if(k==='time')requestAnimationFrame(()=>scrollTimes(root));
+  if(k==='remind')requestAnimationFrame(()=>{const l=root.querySelector('.rem-list'),o=l&&(l.querySelector('.mi.on')||l.querySelector('[data-v="450"]'));if(o)l.scrollTop=Math.max(0,o.offsetTop-l.offsetTop-8)});
   const q=root.querySelector('.mn-q');
   if(k==='date'){const hint=root.querySelector('.mn-hint');let found=null;
     q.addEventListener('input',()=>{const s=q.value.trim(),r=pickTokens(s,['date']);found=r.date?r.date.v:null;hint.hidden=!s;
@@ -1831,6 +1837,13 @@ function settingsSheet(){
     <div class="faint fs-80 mt-6">Focus and break lengths are set on the timer on Home.</div>
     <label class="f">Gold lost per skill day with no time logged</label><input type="number" name="penalty" value="${st.penalty}" min="0" max="1000">
     <label class="f">Sounds</label><div class="seg"><button type="button" data-s="1" class="${st.sound?'on':''}">On</button><button type="button" data-s="0" class="${st.sound?'':'on'}">Off</button></div><input type="hidden" name="sound" value="${st.sound?1:0}">
+    <label class="f">Reminders</label><div class="rem">
+      <div class="rem-row"><span>Notifications on this device</span><button type="button" class="btn sm ${pushOn()?'ghost':''}" data-x="push">${pushOn()?'Turn off':'Turn on'}</button></div>
+      <div class="faint fs-78" id="push-note">${pushOn()?`On for this ${devName()}.`:'Reminders arrive even when XP Life is closed.'}</div>
+      <div class="rem-row"><span>Calendar blocks</span><select name="rblk">${[['off','Off'],['0','At the start'],['10','10 min before']].map(([v,l])=>`<option value="${v}"${String(st.remind.blocks)===v?' selected':''}>${l}</option>`).join('')}</select></div>
+      <div class="rem-row"><span>Quests due today</span><select name="rq"><option value="off"${st.remind.quests==='off'?' selected':''}>Off</option>${[360,420,450,480,510,540,600].map(m=>`<option value="${m}"${String(st.remind.quests)===String(m)?' selected':''}>${fmtT(m)}</option>`).join('')}</select></div>
+      <div class="rem-row"><span>Timer finished</span><select name="rt"><option value="1"${st.remind.timer!==false?' selected':''}>On</option><option value="0"${st.remind.timer===false?' selected':''}>Off</option></select></div>
+      <div class="rem-row"><span class="faint fs-78">Habit times are set on each habit (⏰ Remind).</span><button type="button" class="btn sm ghost" data-x="pushtest">Send a test</button></div></div>
     <label class="f">Backup</label><div class="row-g"><button type="button" class="btn ghost grow" data-x="export">Export data</button><button type="button" class="btn ghost grow" data-x="import">Import data</button></div>
     <input type="file" accept="application/json" class="hidden" id="impf">
     <div class="acts"><button type="submit" class="btn danger" value="reset">Reset all</button><button class="btn" value="ok">Save</button></div>
@@ -1838,10 +1851,14 @@ function settingsSheet(){
   (fd,sub)=>{if(sub&&sub.value==='reset'){if(!confirm('Erase ALL progress, skills, quests and rewards?'))return false;S=defaultState();save();render();return}
     const n=(k,lo,hi,d)=>Math.min(hi,Math.max(lo,Math.round(Number(fd.get(k)))||d));
     st.penalty=Math.min(1000,Math.max(0,Math.round(Number(fd.get('penalty'))||0)));st.sound=fd.get('sound')==='1';
+    st.remind={...st.remind,blocks:fd.get('rblk')||'0',quests:fd.get('rq')||'off',timer:fd.get('rt')!=='0'};lastSched='';
     save();render();toast('Settings saved')},
   (f,close)=>{
     f.querySelector('.seg').addEventListener('click',e=>{const v=e.target.dataset.s;if(v==null)return;f.sound.value=v;f.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.s===v))});
     f.querySelector('[data-x=syncnow]').onclick=()=>{toast('Syncing…');fullSync(true)};
+    const pn=f.querySelector('#push-note'),pb=f.querySelector('[data-x=push]'),say=t=>{pn.textContent=t};
+    pb.onclick=async()=>{pb.disabled=true;if(pushOn())await pushDisable(say);else await pushEnable(say);pb.disabled=false;pb.textContent=pushOn()?'Turn off':'Turn on';pb.classList.toggle('ghost',pushOn())};
+    f.querySelector('[data-x=pushtest]').onclick=()=>{if(!pushOn()){say('Turn on notifications on this device first.');return}UI.pushTest=Date.now();lastSched='';pushSyncNow();say('Test sent. It should arrive within a minute, even if you close the app.')};
     f.querySelector('[data-x=signout]').onclick=()=>{close();doSignOut()};
     const rb=f.querySelector('[data-x=restore]');if(rb)rb.onclick=()=>{if(!confirm('Replace your current progress with the copy saved before the last cloud download? It will then sync to your other devices.'))return;try{const b=JSON.parse(localStorage.getItem(BACKUP_KEY));S={...defaultState(),...b.S};migrate();save();close();render();toast('Restored')}catch(e){toast('No backup found',true)}};
     f.querySelector('[data-x=export]').onclick=()=>{const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`questly-backup-${dkey()}.json`;document.body.appendChild(a);a.click();a.remove()};
@@ -1973,6 +1990,55 @@ checkTrees();
 render();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if(window.Cloud)onCloudReady();else window.addEventListener('cloud-ready',onCloudReady,{once:true});
+/* ---------- reminders: push notifications on any device ----------
+   The app keeps a list of upcoming reminders (next 7 days) in Firestore at users/<uid>/push/schedule, next to this
+   user's device push addresses. The reminders/ sender (a Cloudflare Worker) checks it every minute and pushes what's due
+   through Firebase Cloud Messaging, so reminders arrive even when XP Life is closed. */
+const FCM_VAPID='';   // Firebase console → Project settings → Cloud Messaging → Web Push certificates → the public key pair (README → Reminders)
+const PUSH_TOK='xplife.pushTok';
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
+const remindAt=(k,m)=>{const d=parseKey(k);d.setHours(0,m,0,0);return d.getTime()};
+function buildSchedule(now){const rs=S.settings.remind||{},t0=dkey(),end=now+7*864e5,out=[];
+  const add=(at,title,body,tag,url)=>{if(at>now-60000&&at<=end)out.push({at,title,body,tag,url})};
+  for(const h of S.habits||[])if(h.remind!=null)for(let i=0;i<7;i++){const k=addDays(t0,i);if(habitDue(h,k)&&!habitDone(h,k))add(remindAt(k,h.remind),`${h.emoji} ${h.name}`,'Time for your daily habit. Tap to tick it off.',`h-${h.id}-${k}`,'./?v=home')}
+  if(rs.blocks!=null&&rs.blocks!=='off'){const off=+rs.blocks||0;
+    for(const o of occurrences(t0,addDays(t0,7))){const e=o.e;if(e.allDay)continue;const sk=getSkill(e.skillId);
+      add(remindAt(o.d,e.start)-off*60000,`${sk?sk.emoji+' ':''}${e.title}`,`${fmtRange(e.start,e.end)} · ${off?`starts in ${off} min`:'starting now'}`,`b-${e.id}-${o.d}`,'./?v=cal')}}
+  if(rs.quests!=null&&rs.quests!=='off')for(let i=0;i<7;i++){const k=addDays(t0,i),q=questsDue(k,k);if(q.length)add(remindAt(k,+rs.quests),'⚔️ Quests due today',q.slice(0,3).map(n=>n.title).join(', ')+(q.length>3?` and ${q.length-3} more`:''),`q-${k}`,'./?v=tasks')}
+  const t=S.timer;if(rs.timer!==false&&t&&t.running&&t.mode!=='stopwatch'){const w=t.mode==='pomo'&&t.phase==='work',br=t.mode==='pomo'&&!w;
+    add(t.startedAt+t.duration-t.acc,w?'⏱ Focus round done':br?'☕ Break over':'⏱ Countdown finished',w?'Nice work. Time for a break.':br?'Ready for the next focus round?':'Time is up.','timer','./?v=home')}
+  if(UI.pushTest&&UI.pushTest>now-5*60000)out.push({at:UI.pushTest,title:'XP Life',body:'Test reminder: notifications work on this device 🎉',tag:'test',url:'./?v=home'});
+  return out.sort((a,b)=>a.at-b.at).slice(0,200)}
+let pushSyncT=0,lastSched='';
+function schedulePushSync(){if(!S.settings.remind||!S.settings.remind.on)return;clearTimeout(pushSyncT);pushSyncT=setTimeout(pushSyncNow,2500)}
+async function pushSyncNow(){clearTimeout(pushSyncT);pushSyncT=0;if(!SY.uid||!cloudOK||!window.Cloud||!Cloud.saveSchedule||!S.settings.remind||!S.settings.remind.on)return;
+  const items=buildSchedule(Date.now()),j=JSON.stringify(items);if(j===lastSched)return;lastSched=j;
+  try{await Cloud.saveSchedule(SY.uid,{items,updated:Date.now(),tz:(Intl.DateTimeFormat().resolvedOptions()||{}).timeZone||''})}catch(e){lastSched='';console.warn('reminders',e)}}
+const devName=()=>{const u=navigator.userAgent;return/iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?'Android':/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows PC':'Computer'};
+const pushOn=()=>!!lsGet(PUSH_TOK);
+// the offline worker (sw.js) receives the pushes; don't wait forever if it can't start
+const swReady=(ms=10000)=>Promise.race([navigator.serviceWorker.ready,new Promise((_,r)=>setTimeout(()=>r(new Error('service worker not ready')),ms))]);
+// Turning notifications on for this device: permission, then a push address saved to the account.
+async function pushEnable(say){
+  if(!FCM_VAPID){say('Almost ready: the push key still has to be added (README → Reminders, step 1).');return false}
+  if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window)){
+    say(/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone?'On iPhone and iPad, add XP Life to your Home Screen first, then turn this on from there.':'This browser can’t receive notifications.');return false}
+  let perm=Notification.permission;if(perm==='default')perm=await Notification.requestPermission();
+  if(perm!=='granted'){say('Notifications are blocked for XP Life. Allow them in your device or browser settings, then try again.');return false}
+  say('Turning on…');
+  try{const reg=await swReady(),tok=await Cloud.pushToken(FCM_VAPID,reg);await Cloud.addToken(SY.uid,tok,{t:Date.now(),dev:devName()});
+    lsSet(PUSH_TOK,tok);if(!S.settings.remind.on){S.settings.remind.on=true;save()}lastSched='';await pushSyncNow();say(`On for this ${devName()}.`);return true}
+  catch(e){console.warn('push',e);say(e&&e.code==='unsupported'?'This browser can’t receive push notifications.':'Couldn’t turn notifications on. Check your connection and try again.');return false}}
+async function pushDisable(say){const tok=lsGet(PUSH_TOK);lsDel(PUSH_TOK);if(tok&&SY.uid)try{await Cloud.removeToken(SY.uid,tok)}catch(e){}say('Off for this device.')}
+// The push address can change (browser updates); keep the account's copy current.
+async function pushRefresh(){const old=lsGet(PUSH_TOK);if(!old||!FCM_VAPID||!SY.uid||!cloudOK||!window.Cloud||!Cloud.pushToken||!('Notification' in window)||Notification.permission!=='granted')return;
+  try{const tok=await Cloud.pushToken(FCM_VAPID,await swReady());if(tok&&tok!==old){await Cloud.addToken(SY.uid,tok,{t:Date.now(),dev:devName()});lsSet(PUSH_TOK,tok);Cloud.removeToken(SY.uid,old).catch(()=>{})}}catch(e){}
+  schedulePushSync()}
+setTimeout(pushRefresh,8000);setInterval(schedulePushSync,6*3600000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedulePushSync()});
+// A tapped reminder opens the right page (?v=home|cal|tasks), here or via the service worker.
+{const qv=new URLSearchParams(location.search).get('v');if(qv&&PAGES[qv]&&UI.view!==qv){UI.view=qv;render()}}
+if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(!e.data||e.data.type!=='open')return;try{const v=new URL(e.data.url).searchParams.get('v');if(v&&PAGES[v]){UI.view=v;render();window.scrollTo(0,0)}}catch(x){}});
 // XP Life moved from Cloudflare (*.workers.dev, blocked on some networks) to Firebase Hosting: the old address says so.
 const HOME_URL='https://xplife-81f80.web.app/';
 function movedNotice(){if(!/\.workers\.dev$/i.test(location.hostname))return;try{if(sessionStorage.getItem('xplife.movedLater'))return}catch(e){}
