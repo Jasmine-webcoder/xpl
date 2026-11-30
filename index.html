@@ -66,8 +66,16 @@ let skyT=0;window.addEventListener('resize',()=>{clearTimeout(skyT);skyT=setTime
 // Icons (habit, goal, tree skill and reward emoji) are redrawn as 16×16 sprites with hard edges and a dark outline.
 // The emoji itself stays in the page as hidden text, for screen readers and copy/paste.
 const SPRITES=new Map(),PX_SEL='.sk-emoji,.te,.reward .em,.if-val,.cv-ic';
+// Each emoji is drawn big first and centred by its actual pixels (emoji fonts sit differently on iPhone, Android and Windows).
+const EMOJI_FONT='"Twemoji Country Flags","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 function sprite(e){let u=SPRITES.get(e);if(u)return u;const N=16,c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d',{willReadFrequently:true});
-  x.textAlign='center';x.textBaseline='middle';x.font=`${N-2}px "Twemoji Country Flags","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;x.fillText(e,N/2,N/2+1);
+  const B=96,bc=document.createElement('canvas');bc.width=bc.height=B;const bx=bc.getContext('2d',{willReadFrequently:true});
+  bx.textAlign='center';bx.textBaseline='middle';bx.font=`64px ${EMOJI_FONT}`;bx.fillText(e,B/2,B/2+4);
+  const bd=bx.getImageData(0,0,B,B).data;let x0=B,y0=B,x1=-1,y1=-1;
+  for(let i=0;i<B*B;i++)if(bd[i*4+3]>40){const px=i%B,py=(i/B)|0;if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py}
+  if(x1>=0){const w=x1-x0+1,h=y1-y0+1,k=(N-2)/Math.max(w,h),dw=Math.max(1,Math.round(w*k)),dh=Math.max(1,Math.round(h*k));
+    x.imageSmoothingEnabled=true;x.imageSmoothingQuality='high';x.drawImage(bc,x0,y0,w,h,Math.floor((N-dw)/2),Math.floor((N-dh)/2),dw,dh)}
+  else{x.textAlign='center';x.textBaseline='middle';x.font=`${N-2}px ${EMOJI_FONT}`;x.fillText(e,N/2,N/2+1)}
   const im=x.getImageData(0,0,N,N),p=im.data,on=i=>p[i*4+3]>110;const out=new Uint8ClampedArray(p.length);
   for(let i=0;i<N*N;i++){const cx=i%N,cy=(i/N)|0;
     if(on(i)){out[i*4]=p[i*4];out[i*4+1]=p[i*4+1];out[i*4+2]=p[i*4+2];out[i*4+3]=255}
