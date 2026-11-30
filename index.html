@@ -2048,7 +2048,7 @@ async function pushTestFlow(say){if(!pushOn()){say('Turn on notifications on thi
     if(ls&&ls.at>=at){say(ls.sent?`Sent to ${ls.sent} device${ls.sent>1?'s':''} at ${new Date(ls.at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}. If it didn’t appear here, check this device’s notification settings for XP Life.${ls.error?` (Also: ${ls.error})`:''}`
         :`The sender tried but couldn’t deliver it: ${ls.error||'unknown error'}.`);return}
     if(d&&d.sentUntil>=at&&!ls){say('The sender handled it. If it didn’t appear, check this device’s notification settings for XP Life.');return}
-    if(Date.now()-at>=max){say('The sender hasn’t picked it up after 2½ minutes. Check Cloudflare → xplife-reminders → Logs, or tell Claude what it says.');return}
+    if(Date.now()-at>=max){say('The sender hasn’t picked it up after 2½ minutes. Check Cloudflare → habit-tracker → Logs (the Logs tab, not the build log), or tell Claude what it says.');return}
     setTimeout(poll,every)};
   setTimeout(poll,every)}
 async function pushDisable(say){const tok=lsGet(PUSH_TOK);lsDel(PUSH_TOK);if(tok&&SY.uid)try{await Cloud.removeToken(SY.uid,tok)}catch(e){}say('Off for this device.')}

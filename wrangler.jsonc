@@ -1,0 +1,13 @@
+// Cloudflare Worker "habit-tracker": the XP Life reminders sender (not the website; the app is on Firebase Hosting).
+// Cloudflare builds this from the repo's top folder on every push. Every minute it reads the reminders the app saved in
+// Firestore and pushes the due ones through Firebase Cloud Messaging (code: reminders/src/index.js).
+// Secret (Cloudflare → habit-tracker → Settings → Variables and Secrets): FIREBASE_SERVICE_ACCOUNT
+{
+  "name": "habit-tracker",
+  "main": "reminders/src/index.js",
+  "compatibility_date": "2025-06-01",
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true },
+  "workers_dev": true,
+  "preview_urls": false
+}

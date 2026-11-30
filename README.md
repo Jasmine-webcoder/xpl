@@ -60,7 +60,7 @@ How it works: the app keeps the next 7 days of reminders in your Firebase data (
 One-time setup:
 1. [Firebase console](https://console.firebase.google.com) → ⚙ **Project settings → Cloud Messaging → Web Push certificates → Generate key pair**. Copy the **public** key (it starts with "B") into `FCM_VAPID` in `index.html`. It's safe to share; the private half stays with Google. **Done:** the key is in the app.
 2. [Google Cloud console](https://console.cloud.google.com) → **IAM & Admin → IAM** → edit the `github-deploy` service account → add the roles **Cloud Datastore User** and **Firebase Cloud Messaging API Admin**. (If "Firebase Cloud Messaging API (V1)" isn't enabled under **APIs & Services**, enable it.)
-3. Cloudflare dashboard → **Workers & Pages → Create → Import a repository** → this repo, with **Root directory** `reminders` → Deploy. Then in that Worker: **Settings → Variables and Secrets → Add → Type: Secret**, name `FIREBASE_SERVICE_ACCOUNT`, value = the whole service-account JSON key (the same key as the GitHub secret, or a new key for that account). Future pushes redeploy it automatically; its **Logs** tab shows each run (`reminders {"users":…,"sent":…}`).
+3. Cloudflare dashboard → **Workers & Pages → Create → Import a repository** → this repo (leave **Root directory** empty). The Worker must be named `habit-tracker`; its settings come from `wrangler.jsonc` at the top of the repo (code in `reminders/src/index.js`, a schedule that runs every minute). Then in that Worker: **Settings → Variables and Secrets → Add → Type: Secret**, name `FIREBASE_SERVICE_ACCOUNT`, value = the whole service-account JSON key (the same key as the GitHub secret, or a new key for that account). Every push redeploys it; the build log should end with `Deployed habit-tracker triggers` / `schedule: * * * * *`, and the **Logs** tab (not the build log) shows each run: `reminders {"users":…,"sent":…}`.
 4. On each device: **Settings → Reminders → Turn on → Allow**, then **Send a test**. It arrives within a minute, even with the app closed.
 
 ## Install on PC, phones and tablets
@@ -121,7 +121,7 @@ Total hours logged on a skill when it reaches each rank. Moving from a 3 rank to
 | `fonts/` | The arcade and pixel fonts, and the flag emoji font loaded only on devices without flag emoji (Windows), with their licences |
 | `version.js` | The app version. Bump it whenever you change any file (open apps then offer Reload) |
 | `sw.js` | Offline cache, named after the version in `version.js` |
-| `reminders/` | The reminders sender: a Cloudflare Worker that pushes due reminders every minute (see Reminders) |
+| `reminders/`, `wrangler.jsonc` | The reminders sender: the Cloudflare Worker `habit-tracker`, which pushes due reminders every minute (see Reminders) |
 | `firebase.json`, `.firebaserc`, `.github/workflows/firebase-hosting.yml` | Firebase Hosting settings and the GitHub Action that deploys every push to `main` |
 | `manifest.json`, `icon*` | App name, colours and home-screen icons |
 
