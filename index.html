@@ -22,7 +22,7 @@
 <header class="top" id="hdr"></header>
 <main id="view"></main>
 <nav class="tabs" id="tabs"></nav>
-<button type="button" class="fab hidden" id="fab" data-act="fab" aria-label="Add">+</button>
+<button type="button" class="fab hidden" id="fab" data-act="fab" aria-label="Add"><svg class="pxg" viewBox="0 0 5 5" width="20" height="20" shape-rendering="crispEdges" aria-hidden="true"><rect x="0" y="2" width="5" height="1" fill="currentColor"/><rect x="2" y="0" width="1" height="5" fill="currentColor"/></svg></button>
 <div class="toasts" id="toasts"></div>
 
 <script>
@@ -234,7 +234,7 @@ const POP_CSS=()=>`@font-face{font-family:"ArcadeClassic";src:url(${popFont('Arc
   .tk{fill:rgba(255,255,255,.1)}.tk.on{fill:#a97dff}
   .pt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
   .pt span,.pt small{font-size:12px;color:#a99cd0}.pt small{margin-top:2px;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .pt b{font-family:"ArcadeClassic","Pixelify Sans",monospace;font-weight:400;font-size:clamp(26px,15vw,64px);line-height:1;margin:4px 0}
+  .pp{container-type:inline-size}.pt b{font-family:"ArcadeClassic","Pixelify Sans",monospace;font-weight:400;font-size:24cqw;line-height:1;margin:4px 0}.pt b.long{font-size:14cqw}
   .pb{display:flex;gap:6px}button{font:inherit;font-size:13px;border:0;cursor:pointer;padding:6px 12px;color:#160d2a;background:linear-gradient(to top,#6a45c0 3px,#a97dff 3px)}
   button.g{color:#efe9ff;background:linear-gradient(to top,rgba(0,0,0,.35) 3px,rgba(255,255,255,.1) 3px)}button[hidden]{display:none}`;
 async function popTimer(){
@@ -262,7 +262,7 @@ async function popVideo(){const c=document.createElement('canvas');c.width=c.hei
 function popClear(){if(!POP)return;if(POP.v){clearInterval(POP.tick);POP.v.srcObject=null;POP.v.remove()}POP=null}
 function popUpdate(){if(!POP||!S||!SY.uid)return;const s=timerState(),txt=fmtClock(s.shown);
   if(POP.kind==='doc'){const w=POP.win;if(!w||w.closed){POP=null;return}const d=w.document,g=d.getElementById('pr');if(!g)return;
-    d.getElementById('pv').textContent=txt;d.getElementById('pl').textContent=s.label;d.getElementById('ps').textContent=s.sk?s.sk.emoji+' '+s.sk.name:'';
+    const pv=d.getElementById('pv');pv.textContent=txt;pv.classList.toggle('long',txt.length>5);d.getElementById('pl').textContent=s.label;d.getElementById('ps').textContent=s.sk?s.sk.emoji+' '+s.sk.name:'';
     const n=Math.round(s.pct*g.children.length);if(g._n!==n){g._n=n;[...g.children].forEach((r,i)=>r.classList.toggle('on',i<n))}
     d.getElementById('pa').textContent=s.t.running?'Pause':s.t.acc>0?'Resume':'Start';const o=d.getElementById('po');o.hidden=!s.active;o.textContent=s.t.mode==='pomo'&&s.t.phase!=='work'?'Skip break':'Stop & log';
     d.title=txt+' · '+s.label;return}
@@ -288,7 +288,7 @@ function updateTimerUI(){const t=S.timer;const pill=$('#tpill');popUpdate();
   const el=$('#tm-time');if(!el||!t)return;
   const e=elapsed();let shown,pct;
   if(t.mode==='stopwatch'){shown=e;pct=(e%3600000)/3600000}else{shown=t.duration-e;pct=t.duration?Math.min(1,e/t.duration):0}
-  el.textContent=fmtClock(shown);const ring=$('#tm-ring');if(ring){const n=Math.round(pct*ring.children.length);if(ring._n!==n){ring._n=n;[...ring.children].forEach((r,i)=>r.classList.toggle('on',i<n))}}}
+  const txt=fmtClock(shown);if(el.textContent!==txt){el.textContent=txt;el.classList.toggle('long',txt.length>5)}const ring=$('#tm-ring');if(ring){const n=Math.round(pct*ring.children.length);if(ring._n!==n){ring._n=n;[...ring.children].forEach((r,i)=>r.classList.toggle('on',i<n))}}}
 
 /* ---------- icons ---------- */
 const IC={
@@ -1288,6 +1288,9 @@ function pickTokens(text,kinds,ign){const r={list:[]};if(!text||!kinds.length)re
 // detail chips and a footer. Phone: docked above the keyboard. Tablet/computer: inline in its list (tree skills
 // float next to the +). Only one box is open at a time (CX); render() puts an inline box back into its slot.
 let CX=null;
+// pixel glyphs for the round phone buttons (drawn, so they sit dead centre in any font)
+const pxGlyph=cells=>`<svg class="pxg" viewBox="0 0 7 7" width="14" height="14" shape-rendering="crispEdges" aria-hidden="true">${cells.map(([x,y,w=1,h=1])=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="currentColor"/>`).join('')}</svg>`;
+const PX_UP=pxGlyph([[3,0,1,7],[2,1,3,1],[1,2,1,1],[5,2,1,1]]),PX_OK=pxGlyph([[0,3],[1,4],[2,5],[3,4],[4,3],[5,2],[6,1]]);
 const isPhone=()=>matchMedia('(max-width:719px)').matches;
 const growTA=t=>{t.style.height='auto';t.style.height=t.scrollHeight+'px'};
 const ADD_LABEL={'q:add':'Add quest','h:add':'Add habit','g:add':'Add goal'};
@@ -1386,7 +1389,7 @@ function buildComposer(c){const K=CMP[c.kind],el=c.el=document.createElement('di
       <div class="cmp-chips">${[...K.chips(c),...(c.item?['more']:[])].map(k=>`<button type="button" class="cmp-chip" data-c="chip" data-k="${k}" aria-haspopup="${k==='icon'?'dialog':'menu'}"${k==='more'?' aria-label="More actions"':''}></button>`).join('')}</div>
       <div class="cmp-panel" hidden></div></div>
     <div class="cmp-foot">${K.where?'<button type="button" class="cmp-where" data-c="where" aria-haspopup="menu"></button>':''}<span class="sp"></span>${c.host==='dock'
-      ?`<button type="button" class="cmp-send" data-c="ok" aria-label="${ok}">${c.item?'✓':'↑'}</button>`
+      ?`<button type="button" class="cmp-send" data-c="ok" aria-label="${ok}">${c.item?PX_OK:PX_UP}</button>`
       :`<button type="button" class="btn sm ghost" data-c="cancel">Cancel</button><button type="button" class="btn sm" data-c="ok">${ok}</button>`}</div>`;
   const ta=c.nameTa=el.querySelector('.cmp-name'),de=c.descTa=el.querySelector('.cmp-desc');c.hl=el.querySelector('.cmp-hl');c.panel=el.querySelector('.cmp-panel');
   ta.value=c.name;de.value=c.desc;

@@ -865,7 +865,9 @@ input:focus-visible,textarea:focus-visible,select:focus-visible{outline:none}
 /* numbers */
 .lvl-big{font-size:1.45rem}
 .lvl-big b{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:var(--accent);-webkit-text-fill-color:currentColor}
-.ring .tt b{font-size:clamp(3rem,14vw,4.4rem);font-weight:600;letter-spacing:.02em}
+.ring{container-type:inline-size}
+.ring .tt b{font-size:26cqw;font-weight:600;letter-spacing:.02em;line-height:1}
+.ring .tt b.long{font-size:17cqw}   /* h:mm:ss stays inside the dial */
 .ring svg{transform:none}
 .ring{width:260px}   /* 1:1 so every block is the same size */
 @media (max-width:340px){.ring{width:208px}}
@@ -999,3 +1001,10 @@ nav.tabs .more-b.on{color:var(--accent)}
 .psum-g span{display:block;margin-top:6px;font-size:.76rem;color:var(--muted)}
 .empty .lh-145,.lh-145{line-height:1.45}
 .sheet .tiers{margin-bottom:var(--s3)}
+
+/* round phone buttons: drawn glyphs, centred on the face above the 4px pressed edge */
+.cmp-send{display:grid;place-items:center;padding:0;line-height:0}
+.fab{place-items:center;padding:0;line-height:0}   /* shown (display:grid) on phones only, section 18c */
+.fab .pxg,.cmp-send .pxg{display:block;transform:translateY(-2px)}
+.cmp-send .pxg{transform:translateY(-1px)}
+@media (max-width:719px){.fab{width:56px;height:56px;bottom:calc(var(--tabs-h,72px) + 12px)}}
