@@ -1994,7 +1994,7 @@ if(window.Cloud)onCloudReady();else window.addEventListener('cloud-ready',onClou
    The app keeps a list of upcoming reminders (next 7 days) in Firestore at users/<uid>/push/schedule, next to this
    user's device push addresses. The reminders/ sender (a Cloudflare Worker) checks it every minute and pushes what's due
    through Firebase Cloud Messaging, so reminders arrive even when XP Life is closed. */
-const FCM_VAPID='';   // Firebase console → Project settings → Cloud Messaging → Web Push certificates → the public key pair (README → Reminders)
+const FCM_VAPID='BL7T5gn3hwjgKD2kCpvQ3VxsIW4ditnkDL48IN0OlH5H_p6Ve7b-XUsf1h3vyKAaaNxQZ6AtYK7BghwWlBXAj4o';   // public Web Push key (Firebase console → Project settings → Cloud Messaging → Web Push certificates); safe to publish, Google keeps the private half
 const PUSH_TOK='xplife.pushTok';
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
 const remindAt=(k,m)=>{const d=parseKey(k);d.setHours(0,m,0,0);return d.getTime()};
