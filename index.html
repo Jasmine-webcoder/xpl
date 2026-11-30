@@ -225,12 +225,12 @@ function notify(title,body){try{if(!('Notification' in window)||Notification.per
 /* ---------- timer ---------- */
 function T(){if(!S.timer)S.timer={mode:'pomo',skillId:S.skills[0]?.id||'',running:false,startedAt:0,acc:0,duration:S.settings.work*60000,phase:'work',cycles:0,cdMin:25};return S.timer}
 const elapsed=()=>{const t=T();return t.acc+(t.running?Date.now()-t.startedAt:0)};
-function timerStart(){const t=T();if(t.running)return;t.running=true;t.startedAt=Date.now();save();render();
+function timerStart(){const t=T();if(t.running)return;t.running=true;t.startedAt=Date.now();save();pushSyncSoon();render();
   try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}}
-function timerPause(){const t=T();if(!t.running)return;t.acc=elapsed();t.running=false;save();render()}
+function timerPause(){const t=T();if(!t.running)return;t.acc=elapsed();t.running=false;save();pushSyncSoon();render()}
 function timerReset(keepPhase){const t=T();t.running=false;t.acc=0;
   if(!keepPhase&&t.mode==='pomo'){t.phase='work'}
-  t.duration=t.mode==='pomo'?S.settings[t.phase==='work'?'work':t.phase]*60000:t.mode==='countdown'?t.cdMin*60000:0;save();render()}
+  t.duration=t.mode==='pomo'?S.settings[t.phase==='work'?'work':t.phase]*60000:t.mode==='countdown'?t.cdMin*60000:0;save();pushSyncSoon();render()}
 function timerStop(){const t=T(),ms=elapsed();const isWork=t.mode!=='pomo'||t.phase==='work';
   const ok=isWork&&t.skillId&&ms>=60000&&logTime(t.skillId,ms/60000,label(t.mode));
   if(isWork&&ms>0&&!ok)toast(t.skillId?'Sessions under 1 minute are not logged':'Pick a skill to earn XP from timers');
@@ -1858,7 +1858,8 @@ function settingsSheet(){
     f.querySelector('[data-x=syncnow]').onclick=()=>{toast('Syncing…');fullSync(true)};
     const pn=f.querySelector('#push-note'),pb=f.querySelector('[data-x=push]'),say=t=>{pn.textContent=t};
     pb.onclick=async()=>{pb.disabled=true;if(pushOn())await pushDisable(say);else await pushEnable(say);pb.disabled=false;pb.textContent=pushOn()?'Turn off':'Turn on';pb.classList.toggle('ghost',pushOn())};
-    f.querySelector('[data-x=pushtest]').onclick=()=>{if(!pushOn()){say('Turn on notifications on this device first.');return}UI.pushTest=Date.now();lastSched='';pushSyncNow();say('Test sent. It should arrive within a minute, even if you close the app.')};
+    f.querySelector('[data-x=pushtest]').onclick=()=>pushTestFlow(say);
+    if(pushOn())pushDeviceStatus(say);
     f.querySelector('[data-x=signout]').onclick=()=>{close();doSignOut()};
     const rb=f.querySelector('[data-x=restore]');if(rb)rb.onclick=()=>{if(!confirm('Replace your current progress with the copy saved before the last cloud download? It will then sync to your other devices.'))return;try{const b=JSON.parse(localStorage.getItem(BACKUP_KEY));S={...defaultState(),...b.S};migrate();save();close();render();toast('Restored')}catch(e){toast('No backup found',true)}};
     f.querySelector('[data-x=export]').onclick=()=>{const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`questly-backup-${dkey()}.json`;document.body.appendChild(a);a.click();a.remove()};
@@ -2009,11 +2010,13 @@ function buildSchedule(now){const rs=S.settings.remind||{},t0=dkey(),end=now+7*8
     add(t.startedAt+t.duration-t.acc,w?'⏱ Focus round done':br?'☕ Break over':'⏱ Countdown finished',w?'Nice work. Time for a break.':br?'Ready for the next focus round?':'Time is up.','timer','./?v=home')}
   if(UI.pushTest&&UI.pushTest>now-5*60000)out.push({at:UI.pushTest,title:'XP Life',body:'Test reminder: notifications work on this device 🎉',tag:'test',url:'./?v=home'});
   return out.sort((a,b)=>a.at-b.at).slice(0,200)}
-let pushSyncT=0,lastSched='';
+var pushSyncT=0,lastSched='';   // var: save() can run during start-up, before this line
 function schedulePushSync(){if(!S.settings.remind||!S.settings.remind.on)return;clearTimeout(pushSyncT);pushSyncT=setTimeout(pushSyncNow,2500)}
-async function pushSyncNow(){clearTimeout(pushSyncT);pushSyncT=0;if(!SY.uid||!cloudOK||!window.Cloud||!Cloud.saveSchedule||!S.settings.remind||!S.settings.remind.on)return;
-  const items=buildSchedule(Date.now()),j=JSON.stringify(items);if(j===lastSched)return;lastSched=j;
-  try{await Cloud.saveSchedule(SY.uid,{items,updated:Date.now(),tz:(Intl.DateTimeFormat().resolvedOptions()||{}).timeZone||''})}catch(e){lastSched='';console.warn('reminders',e)}}
+async function pushSyncNow(){clearTimeout(pushSyncT);pushSyncT=0;if(!SY.uid||!cloudOK||!window.Cloud||!Cloud.saveSchedule||!S.settings.remind||!S.settings.remind.on)return{ok:false,err:'not signed in or reminders off'};
+  const items=buildSchedule(Date.now()),j=JSON.stringify(items);if(j===lastSched)return{ok:true};lastSched=j;
+  try{await Cloud.saveSchedule(SY.uid,{items,updated:Date.now(),tz:(Intl.DateTimeFormat().resolvedOptions()||{}).timeZone||''});return{ok:true}}catch(e){lastSched='';console.warn('reminders',e);return{ok:false,err:e&&(e.code||e.message)||String(e)}}}
+// timer changes are saved straight away: phones freeze the app moments after you switch away
+function pushSyncSoon(){if(S.settings.remind&&S.settings.remind.on)pushSyncNow()}
 const devName=()=>{const u=navigator.userAgent;return/iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?'Android':/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows PC':'Computer'};
 const pushOn=()=>!!lsGet(PUSH_TOK);
 // the offline worker (sw.js) receives the pushes; don't wait forever if it can't start
@@ -2028,14 +2031,34 @@ async function pushEnable(say){
   say('Turning on…');
   try{const reg=await swReady(),tok=await Cloud.pushToken(FCM_VAPID,reg);await Cloud.addToken(SY.uid,tok,{t:Date.now(),dev:devName()});
     lsSet(PUSH_TOK,tok);if(!S.settings.remind.on){S.settings.remind.on=true;save()}lastSched='';await pushSyncNow();say(`On for this ${devName()}.`);return true}
-  catch(e){console.warn('push',e);say(e&&e.code==='unsupported'?'This browser can’t receive push notifications.':'Couldn’t turn notifications on. Check your connection and try again.');return false}}
+  catch(e){console.warn('push',e);say(e&&e.code==='unsupported'?'This browser can’t receive push notifications.':`Couldn’t turn notifications on (${e&&(e.code||e.name)||'error'}${e&&e.message?': '+String(e.message).slice(0,120):''}). Check your connection and try again.`);return false}}
+// Is this device's push address really in the account? (Settings → Reminders status line)
+async function pushDeviceStatus(say){const tok=lsGet(PUSH_TOK);if(!tok||!SY.uid||!window.Cloud||!Cloud.readSchedule)return;
+  try{const d=await Cloud.readSchedule(SY.uid),has=!!(d&&d.tokens&&d.tokens[tok]),ls=d&&d.lastSend;
+    say(has?`On ✓ for this ${devName()}, saved to your account.${ls&&ls.at?` Last reminder sent ${fmtAgo(ls.at)}${ls.error?` (error: ${ls.error})`:''}.`:''}`:'On here, but not saved to your account. Tap Turn off, then Turn on again.')}catch(e){say(`On for this ${devName()}. (Couldn’t check the account: ${e.code||e.message||e})`)}}
+const fmtAgo=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?`${m} min ago`:new Date(t).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})};
+// Send a test: save it, then follow it through the sender and say where it got to.
+async function pushTestFlow(say){if(!pushOn()){say('Turn on notifications on this device first.');return}
+  const at=Date.now();UI.pushTest=at;lastSched='';say('Saving the test…');const r=await pushSyncNow();
+  if(!r.ok){say(`Couldn’t save the test to your account (${r.err}). Check your connection and try again.`);return}
+  say('Saved. Now lock your phone or switch apps: it should arrive within a minute.');
+  const every=UI.pollEvery||10000,max=UI.pollMax||150000,el=$('#push-note');
+  const poll=async()=>{if(!el||!el.isConnected)return;let d=null;try{d=await Cloud.readSchedule(SY.uid)}catch(e){}
+    const ls=d&&d.lastSend;
+    if(ls&&ls.at>=at){say(ls.sent?`Sent to ${ls.sent} device${ls.sent>1?'s':''} at ${new Date(ls.at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}. If it didn’t appear here, check this device’s notification settings for XP Life.${ls.error?` (Also: ${ls.error})`:''}`
+        :`The sender tried but couldn’t deliver it: ${ls.error||'unknown error'}.`);return}
+    if(d&&d.sentUntil>=at&&!ls){say('The sender handled it. If it didn’t appear, check this device’s notification settings for XP Life.');return}
+    if(Date.now()-at>=max){say('The sender hasn’t picked it up after 2½ minutes. Check Cloudflare → xplife-reminders → Logs, or tell Claude what it says.');return}
+    setTimeout(poll,every)};
+  setTimeout(poll,every)}
 async function pushDisable(say){const tok=lsGet(PUSH_TOK);lsDel(PUSH_TOK);if(tok&&SY.uid)try{await Cloud.removeToken(SY.uid,tok)}catch(e){}say('Off for this device.')}
 // The push address can change (browser updates); keep the account's copy current.
 async function pushRefresh(){const old=lsGet(PUSH_TOK);if(!old||!FCM_VAPID||!SY.uid||!cloudOK||!window.Cloud||!Cloud.pushToken||!('Notification' in window)||Notification.permission!=='granted')return;
   try{const tok=await Cloud.pushToken(FCM_VAPID,await swReady());if(tok&&tok!==old){await Cloud.addToken(SY.uid,tok,{t:Date.now(),dev:devName()});lsSet(PUSH_TOK,tok);Cloud.removeToken(SY.uid,old).catch(()=>{})}}catch(e){}
   schedulePushSync()}
 setTimeout(pushRefresh,8000);setInterval(schedulePushSync,6*3600000);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedulePushSync()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedulePushSync();else if(pushSyncT)pushSyncNow()});
+window.addEventListener('pagehide',()=>{if(pushSyncT)pushSyncNow()});
 // A tapped reminder opens the right page (?v=home|cal|tasks), here or via the service worker.
 {const qv=new URLSearchParams(location.search).get('v');if(qv&&PAGES[qv]&&UI.view!==qv){UI.view=qv;render()}}
 if('serviceWorker' in navigator)navigator.serviceWorker.addEventListener('message',e=>{if(!e.data||e.data.type!=='open')return;try{const v=new URL(e.data.url).searchParams.get('v');if(v&&PAGES[v]){UI.view=v;render();window.scrollTo(0,0)}}catch(x){}});

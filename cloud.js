@@ -3,7 +3,7 @@
 // Data is protected by the Firestore security rules (each user can only read/write users/<their uid>/...).
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, doc, getDoc, getDocs, collection, writeBatch, onSnapshot, setDoc, updateDoc, deleteField, FieldPath } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, doc, getDoc, getDocs, collection, writeBatch, onSnapshot, getDocFromServer, setDoc, updateDoc, deleteField, FieldPath } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyD32wV-KVo3-ZD8xIaRwKL9EG6U8oE4BoM',
@@ -51,6 +51,12 @@ window.Cloud = {
   },
   // users/<uid>/push/schedule = { tokens: { <token>: { t, dev } }, items: [{ at, title, body, tag, url }], updated, sentUntil (set by the sender) }
   saveSchedule: (uid, data) => setDoc(doc(db, 'users', uid, 'push', 'schedule'), data, { merge: true }),
+  // the schedule document as the server has it (falls back to the local copy when offline)
+  async readSchedule(uid) {
+    const r = doc(db, 'users', uid, 'push', 'schedule');
+    let s; try { s = await getDocFromServer(r); } catch (e) { s = await getDoc(r); }
+    return s.exists() ? s.data() : null;
+  },
   addToken: (uid, token, info) => setDoc(doc(db, 'users', uid, 'push', 'schedule'), { tokens: { [token]: info } }, { merge: true }),
   removeToken: (uid, token) => updateDoc(doc(db, 'users', uid, 'push', 'schedule'), new FieldPath('tokens', token), deleteField()),
   watch(uid, cb) {

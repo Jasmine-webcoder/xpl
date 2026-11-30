@@ -10,7 +10,7 @@ const SCOPES = 'https://www.googleapis.com/auth/datastore https://www.googleapis
 let cachedToken = null; // { value, exp } reused while this Worker instance stays warm
 
 export default {
-  async scheduled(event, env, ctx) { ctx.waitUntil(run(env).then(r => console.log('reminders', JSON.stringify(r)))); },
+  async scheduled(event, env, ctx) { ctx.waitUntil(run(env).then(r => console.log('reminders', JSON.stringify(r)), e => console.error('reminders failed:', e && e.message || e))); },
   async fetch() { return new Response('XP Life reminders sender. It runs on a schedule; there is nothing to see here.\n', { headers: { 'content-type': 'text/plain' } }); }
 };
 
@@ -30,15 +30,20 @@ export async function run(env, { now = Date.now(), fetch: f = fetch } = {}) {
     const since = Math.max(num(fields.sentUntil), now - STALE_MS);
     const due = items.filter(it => num(it.at) <= now && num(it.at) > since);
     if (!tokens.length || !due.length) continue;
-    const dead = new Set();
+    const dead = new Set(), rep = { sent: 0, failed: 0, error: '' };
     for (const it of due) for (const tok of tokens) {
       if (dead.has(tok)) continue;
-      const r = await sendPush(pid, auth, f, tok, it);
-      if (r === 'ok') out.sent++; else if (r === 'dead') dead.add(tok); else out.failed++;
+      const { r, err } = await sendPush(pid, auth, f, tok, it);
+      if (r === 'ok') rep.sent++; else if (r === 'dead') dead.add(tok); else { rep.failed++; if (!rep.error) rep.error = err; }
     }
-    const mask = ['sentUntil', ...[...dead].map(t => 'tokens.' + quoteSeg(t))];
+    if (dead.size && !rep.error) rep.error = `${dead.size} device${dead.size > 1 ? 's' : ''} no longer accept notifications (removed); turn them on again in Settings`;
+    out.sent += rep.sent; out.failed += rep.failed;
+    // record progress, plus a short report the app shows in Settings → Reminders
+    const mask = ['sentUntil', 'lastSend', ...[...dead].map(t => 'tokens.' + quoteSeg(t))];
     const qs = mask.map(m => 'updateMask.fieldPaths=' + encodeURIComponent(m)).join('&');
-    await f(`https://firestore.googleapis.com/v1/${d.name}?${qs}`, { method: 'PATCH', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ fields: { sentUntil: { integerValue: String(now) } } }) });
+    const lastSend = { mapValue: { fields: { at: { integerValue: String(now) }, sent: { integerValue: String(rep.sent) }, failed: { integerValue: String(rep.failed + dead.size) }, error: { stringValue: rep.error.slice(0, 300) } } } };
+    const pr = await f(`https://firestore.googleapis.com/v1/${d.name}?${qs}`, { method: 'PATCH', headers: { ...auth, 'content-type': 'application/json' }, body: JSON.stringify({ fields: { sentUntil: { integerValue: String(now) }, lastSend } }) });
+    if (!pr.ok) console.error('saving progress failed', pr.status, (await pr.text()).slice(0, 200));
     out.removedTokens += dead.size;
   }
   return out;
@@ -64,18 +69,19 @@ async function batchGet(base, auth, f, names) {
   }
   return out;
 }
-// 'ok', 'dead' (the device's push address is gone: forget it) or 'fail'
+// { r: 'ok' | 'dead' (the device's push address is gone: forget it) | 'fail', err }
 async function sendPush(pid, auth, f, token, it) {
   const data = { title: str(it.title) || 'XP Life', body: str(it.body), tag: str(it.tag), url: str(it.url) || './' };
   const r = await f(`https://fcm.googleapis.com/v1/projects/${pid}/messages:send`, {
     method: 'POST', headers: { ...auth, 'content-type': 'application/json' },
     body: JSON.stringify({ message: { token, data, webpush: { headers: { Urgency: 'high', TTL: '3600' } } } })
   });
-  if (r.ok) return 'ok';
+  if (r.ok) return { r: 'ok' };
   const t = await r.text();
-  if (r.status === 404 || /UNREGISTERED|registration-token-not-registered/.test(t) || (r.status === 400 && /token/i.test(t))) return 'dead';
-  console.log('fcm', r.status, t.slice(0, 300));
-  return 'fail';
+  if (r.status === 404 || /UNREGISTERED|registration-token-not-registered/.test(t) || (r.status === 400 && /token/i.test(t))) return { r: 'dead' };
+  console.error('fcm', r.status, t.slice(0, 300));
+  let msg = ''; try { const e = JSON.parse(t).error; msg = `${e.status || r.status}: ${e.message || ''}`; } catch (x) { msg = `${r.status}: ${t.slice(0, 160)}`; }
+  return { r: 'fail', err: 'FCM ' + msg };
 }
 
 // ---- Google sign-in with a service account (OAuth 2.0 JWT bearer) ----
