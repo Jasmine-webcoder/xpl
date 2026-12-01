@@ -954,6 +954,36 @@ function nodePct(n){return n.doneAt?1:n.unlockedAt==null?0:Math.min(1,nodeMin(n)
 function unlockNode(tr,n,carry){const sk=getSkill(n.skillId),p=tr.nodes.find(x=>x.id===n.parentId);n.unlockedAt=dkey();
   n.startMin=carry&&p&&p.skillId===n.skillId&&p.startMin!=null?p.startMin+p.hours*60:(sk?sk.minutes:0)}
 function descIds(tr,id){const out=[id];for(const n of tr.nodes)if(n.parentId===id)out.push(...descIds(tr,n.id));return out}
+/* Rewiring: every skill/topic hangs off one parent: another skill or topic, the goal, or nothing (free: true, no line).
+   target: a node id, 'goal', or null for "not connected". Never re-locks anything; a locked item whose new place
+   lets it start (the goal, nothing, a finished skill, a reached topic) unlocks. One Undo puts it back. */
+const linkOf=n=>n.free?null:(n.parentId||'goal');
+function setParent(tr,n,target,quiet){
+  if(target&&target!=='goal'&&descIds(tr,n.id).includes(target)){toast(`Can't connect ${n.name} under its own branch`,true);return false}
+  const par=target&&target!=='goal'?tr.nodes.find(x=>x.id===target):null;if(target&&target!=='goal'&&!par)return false;
+  if(linkOf(n)===target)return false;
+  const snap=JSON.parse(JSON.stringify(tr.nodes)),wasDone=tr.doneAt;
+  n.parentId=par?par.id:null;if(target===null)n.free=true;else delete n.free;
+  if(n.unlockedAt==null&&(!par||par.doneAt))unlockNode(tr,n,false);
+  checkTrees();save();render();
+  if(!quiet)toastAction(target===null?`Disconnected ${n.name}`:`Connected ${n.name} → ${par?par.name:tr.goal}`,'Undo',()=>{const t=S.trees.find(x=>x.id===tr.id);if(!t)return;
+    t.nodes=snap;if(!wasDone)t.doneAt=null;save();render();toast('Line put back')});
+  return true}
+// The line menu (tap a line, or tap an item's connector dot): Disconnect, or Connect to… another skill, topic or the goal.
+function linkMenu(tr,n,at){let anchor=at;
+  if(!(at instanceof Element)){anchor=document.createElement('div');anchor.className='pop-anchor';Object.assign(anchor.style,{position:'fixed',left:at.x+'px',top:at.y+'px',width:'1px',height:'1px'});document.body.appendChild(anchor)}
+  const par=n.parentId&&tr.nodes.find(x=>x.id===n.parentId),cur=linkOf(n);
+  const head=`<div class="pt fs-82">${esc(n.name)} <span class="muted">${cur===null?'isn’t connected':'← '+esc(par?par.name:tr.goal)}</span></div>`;
+  const main=()=>head+`<div class="mn-list">${cur!==null?mi('__free','<i>✂️</i>','Disconnect','',false):''}${mi('__pick','<i>🔗</i>',cur===null?'Connect to…':'Connect to something else…','',false)}</div>`;
+  const pick=()=>{const ex=new Set(descIds(tr,n.id)),rows=[mi('goal',`<i>${esc(tr.emoji)}</i>`,esc(tr.goal),'',cur==='goal')];
+    const walk=(pid,d,free)=>{for(const x of tr.nodes.filter(y=>(y.parentId||null)===pid&&(pid!==null||!!y.free===free))){if(ex.has(x.id))continue;rows.push(mi(x.id,`<i>${esc(nodeIcon(x))}</i>`,esc(x.name),'',cur===x.id,'',d));walk(x.id,d+1)}};
+    walk(null,1,false);walk(null,0,true);
+    return head+(rows.length>8?'<input type="text" class="mn-q" placeholder="Search…" aria-label="Search" autocomplete="off">':'')+`<div class="mn-list">${rows.join('')}</div>`};
+  popover(anchor,main(),(p,close,place)=>{
+    p.addEventListener('click',e=>{const b=e.target.closest('.mi');if(!b)return;const v=b.dataset.v;
+      if(v==='__pick'){p.innerHTML=pick();const q=p.querySelector('.mn-q');if(q){q.addEventListener('input',()=>{const t=q.value.trim().toLowerCase();p.querySelectorAll('.mi').forEach(m=>m.hidden=!!t&&!m.textContent.toLowerCase().includes(t))});q.focus()}place();return}
+      close();setParent(tr,n,v==='__free'?null:v)})},
+    {cls:'menu',label:`Line of ${n.name}`,onClose:()=>{if(anchor!==at)anchor.remove()}})}
 function treeStats(tr){const H=tr.nodes.reduce((a,n)=>a+n.hours,0),got=tr.nodes.reduce((a,n)=>a+(n.doneAt?n.hours:Math.min(n.hours,nodeMin(n)/60)),0);
   const sk=tr.nodes.filter(n=>!isTopic(n));return{H,got,done:sk.filter(n=>n.doneAt).length,n:sk.length,pct:H?got/H:0}}
 let celebQ=[],celebBusy=false;
@@ -1017,15 +1047,17 @@ function goalSheet(tr){const st=treeStats(tr),c=goalChain(tr),cc=chainCalc(c),ac
     box.querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===b))})})}
 function ringSVG(pct,r=28){const C=2*Math.PI*r,v=2*r+8;return`<svg viewBox="0 0 ${v} ${v}"><circle cx="${v/2}" cy="${v/2}" r="${r}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="5"/><circle cx="${v/2}" cy="${v/2}" r="${r}" fill="none" stroke="url(#tgr)" stroke-width="5" stroke-linecap="round" stroke-dasharray="${C.toFixed(1)}" stroke-dashoffset="${(C*(1-pct)).toFixed(1)}"/></svg>`}
 function treeView(tr){const st=treeStats(tr),roots=tr.nodes.filter(n=>!n.parentId),sel=selIds(tr);
+  // the connector dot where an item's line arrives: drag it to another skill/topic/the goal, onto empty space to disconnect, or tap it for options
+  const dot=n=>`<button type="button" class="tn-link" data-linkdot="${n.id}" title="${n.free?'Drag onto a skill, topic or the goal to connect':'Drag to connect elsewhere, or onto empty space to disconnect'}" aria-label="Line of ${esc(n.name)}: connect or disconnect"></button>`;
   const topic=n=>{const nm=esc(n.name),kids=descIds(tr,n.id).slice(1).map(id=>tr.nodes.find(x=>x.id===id)).filter(x=>x&&!isTopic(x)),dn=kids.filter(x=>x.doneAt).length;
-    return`<div class="tnode topic ${n.doneAt?'reached':'locked'}${sel.includes(n.id)?' sel':''}" data-node="${n.id}"><button type="button" class="tn-body" data-act="tp-edit" data-id="${n.id}" aria-label="Topic ${nm}: rename or change it">
-        <div class="tshape sh-${SHAPES[n.shape]?n.shape:'box'}" style="--tc:${n.color||'#ffb35c'}"><b>${nm}</b><small>${kids.length?`${dn}/${kids.length} skills`:'Topic'}</small></div></button>
+    return`<div class="tnode topic ${n.doneAt?'reached':'locked'}${n.free?' free':''}${sel.includes(n.id)?' sel':''}" data-node="${n.id}">${dot(n)}<button type="button" class="tn-body" data-act="tp-edit" data-id="${n.id}" aria-label="Topic ${nm}: rename or change it">
+        <div class="tshape sh-${SHAPES[n.shape]?n.shape:'box'}" style="--tc:${n.color||'#ffb35c'}"><b>${nm}</b><small>${kids.length?`${dn}/${kids.length} skills`:'Topic'}</small></div></button>${n.free?'<i class="tfree">Not connected</i>':''}
       <button type="button" class="tn-ed" data-act="tp-edit" data-id="${n.id}" title="Rename" aria-label="Rename ${nm}">✎</button>
       <button type="button" class="tn-del" data-act="tn-del" data-id="${n.id}" title="Remove topic" aria-label="Remove ${nm}">−</button>
       <button type="button" class="tn-add" data-act="tn-add" data-id="${n.id}" title="Add a skill under this topic" aria-label="Add a skill under ${nm}">+</button></div>`};
   const node=n=>{if(isTopic(n))return topic(n);const s=nodeState(n),nm=esc(n.name);
-    return`<div class="tnode ${s}${sel.includes(n.id)?' sel':''}" data-node="${n.id}"><button type="button" class="tn-body" data-act="tn-open" data-id="${n.id}"><div class="tring">${ringSVG(nodePct(n))}<span class="te">${esc(n.emoji)}</span>${s==='locked'?'<i class="tbadge">🔒</i>':s==='done'?'<i class="tbadge ok">✓</i>':s==='orphan'?'<i class="tbadge">⚠️</i>':''}</div>
-      <b>${nm}</b><small>${s==='orphan'?'<span class="broke">skill deleted</span>':s==='done'?fmtH(n.hours*60)+' · done':`${fmtH(Math.min(nodeMin(n),n.hours*60))} / ${fmtH(n.hours*60)}`}</small></button>
+    return`<div class="tnode ${s}${n.free?' free':''}${sel.includes(n.id)?' sel':''}" data-node="${n.id}">${dot(n)}<button type="button" class="tn-body" data-act="tn-open" data-id="${n.id}"><div class="tring">${ringSVG(nodePct(n))}<span class="te">${esc(n.emoji)}</span>${s==='locked'?'<i class="tbadge">🔒</i>':s==='done'?'<i class="tbadge ok">✓</i>':s==='orphan'?'<i class="tbadge">⚠️</i>':''}</div>
+      <b>${nm}</b><small>${s==='orphan'?'<span class="broke">skill deleted</span>':s==='done'?fmtH(n.hours*60)+' · done':`${fmtH(Math.min(nodeMin(n),n.hours*60))} / ${fmtH(n.hours*60)}`}</small></button>${n.free?'<i class="tfree">Not connected</i>':''}
       <button type="button" class="tn-ed" data-act="tn-edit" data-id="${n.id}" title="Rename" aria-label="Rename ${nm}">✎</button>
       <button type="button" class="tn-del" data-act="tn-del" data-id="${n.id}" title="Remove skill" aria-label="Remove ${nm}">−</button>
       <button type="button" class="tn-add" data-act="tn-add" data-id="${n.id}" title="Add a sub-skill" aria-label="Add a sub-skill under ${nm}">+</button></div>`};
@@ -1132,14 +1164,17 @@ function doImport(out,o){let sk=getSkill(o.sk),newSkill=null,tr=o.tree;const cre
 /* ---------- skill tree board: layout, lines, dragging ---------- */
 const TB={W:112,H:184};
 // Places skills that have no position yet (or all of them when full=true) in a tidy top-down tree.
-function layoutTree(tr,onlyMissing){const kids=pid=>tr.nodes.filter(n=>(n.parentId||null)===pid);
+function layoutTree(tr,onlyMissing){const free=n=>n.free&&!n.parentId,kids=pid=>tr.nodes.filter(n=>(n.parentId||null)===pid&&!(pid===null&&free(n)));
   if(!onlyMissing||tr.gx==null){let slot=0;
     const place=(n,depth)=>{const ch=kids(n?n.id:null);let x;if(!ch.length)x=(slot++)*TB.W;else{const xs=ch.map(c=>place(c,depth+1));x=(xs[0]+xs[xs.length-1])/2}
       if(n){n.x=x;n.y=depth*TB.H}else{tr.gx=x;tr.gy=0}return x};
-    place(null,0)}
+    place(null,0);
+    for(const f of tr.nodes.filter(free)){slot++;place(f,0)}}   // items that aren't connected: beside the goal's tree, each with its own branch
   const busy=(x,y)=>[[tr.gx,tr.gy],...tr.nodes.filter(n=>n.x!=null).map(n=>[n.x,n.y])].some(([a,b])=>Math.abs(a-x)<TB.W*.8&&Math.abs(b-y)<TB.H*.6);
   for(let pass=0,more=true;more&&pass<50;pass++){more=false;
-    for(const n of tr.nodes){if(n.x!=null)continue;const p=n.parentId?tr.nodes.find(x=>x.id===n.parentId):null;if(p&&p.x==null){more=true;continue}
+    for(const n of tr.nodes){if(n.x!=null)continue;
+      if(free(n)){n.x=Math.max(tr.gx,...tr.nodes.filter(m=>m.x!=null).map(m=>m.x))+TB.W;n.y=tr.gy;continue}   // new, not connected: to the right of everything
+      const p=n.parentId?tr.nodes.find(x=>x.id===n.parentId):null;if(p&&p.x==null){more=true;continue}
       const px=p?p.x:tr.gx,py=p?p.y:tr.gy,sib=kids(n.parentId||null).filter(c=>c!==n&&c.x!=null);
       let x=sib.length?Math.max(...sib.map(c=>c.x))+TB.W:px,y=sib.length?Math.round(sib.reduce((a,c)=>a+c.y,0)/sib.length):py+TB.H,guard=0;
       while(busy(x,y)&&guard++<300)x+=TB.W;n.x=x;n.y=y}}
@@ -1176,10 +1211,11 @@ function showNode(board,tr,el){const v=view(tr),W=board.clientWidth,H=board.clie
 function drawLinks(board,tr){const svg=board.querySelector('.tlinks'),cv=board.querySelector('.tcanvas');if(!svg)return;
   svg.setAttribute('width',cv.offsetWidth);svg.setAttribute('height',cv.offsetHeight);
   const el=id=>cv.querySelector(`.tnode[data-node="${id}"]`);let h='';
-  for(const n of tr.nodes){const pe=el(n.parentId&&tr.nodes.some(x=>x.id===n.parentId)?n.parentId:'goal'),ce=el(n.id);if(!pe||!ce)continue;
-    const x1=pe.offsetLeft+pe.offsetWidth/2,y1=pe.offsetTop+pe.offsetHeight-2,x2=ce.offsetLeft+ce.offsetWidth/2,y2=ce.offsetTop+3,k=Math.max(36,Math.abs(y2-y1)/2);
-    h+=`<path class="tlink ${n.unlockedAt!=null||n.doneAt?'lit':'dim'}" data-link="${n.id}" d="M${x1} ${y1} C${x1} ${y1+k} ${x2} ${y2-k} ${x2} ${y2}"/>`}
-  svg.innerHTML=h}
+  for(const n of tr.nodes){if(n.free&&!n.parentId)continue;   // not connected: no line
+    const pe=el(n.parentId&&tr.nodes.some(x=>x.id===n.parentId)?n.parentId:'goal'),ce=el(n.id);if(!pe||!ce)continue;
+    const x1=pe.offsetLeft+pe.offsetWidth/2,y1=pe.offsetTop+pe.offsetHeight-2,x2=ce.offsetLeft+ce.offsetWidth/2,y2=ce.offsetTop+3,k=Math.max(36,Math.abs(y2-y1)/2),d=`M${x1} ${y1} C${x1} ${y1+k} ${x2} ${y2-k} ${x2} ${y2}`;
+    h+=`<path class="tlink ${n.unlockedAt!=null||n.doneAt?'lit':'dim'}" data-link="${n.id}" d="${d}"/><path class="tlink-hit" data-hit="${n.id}" d="${d}"><title>${esc(n.name)}: tap to disconnect or connect elsewhere</title></path>`}
+  svg.innerHTML=h+'<path class="tlink-temp" d=""/>'}
 function mountTree(){const board=$('#tboard'),tr=S.trees.find(x=>x.id===UI.treeId);if(!board||!tr)return;
   if(tr.gx==null||tr.nodes.some(n=>n.x==null)){layoutTree(tr,tr.gx!=null);save()}
   placeBoard(board,tr);if(view(tr))applyView(board,tr);else fitView(board,tr,1,.6);   // opening a tree: fit it, but stay readable
@@ -1197,7 +1233,7 @@ function updateSel(tr){const b=$('#tboard'),s=selIds(tr);if(!b)return;b.querySel
 const selIds=tr=>UI.treeSel&&UI.treeSel.tree===tr.id?UI.treeSel.ids.filter(id=>tr.nodes.some(n=>n.id===id)):[];
 function setSel(tr,ids){UI.treeSel=ids.length?{tree:tr.id,ids:[...new Set(ids)]}:null}
 // Drag a skill (and its whole branch) anywhere. Mouse/pen: drag right away. Touch: press and hold, then drag.
-function bindTreeDrag(board,tr){if(board._drag)return;board._drag=true;let d=null,m=null,pan=null,pinch=null,raf=0;const touches=new Map();
+function bindTreeDrag(board,tr){if(board._drag)return;board._drag=true;let d=null,m=null,pan=null,pinch=null,raf=0,ld=null,lt=null;const touches=new Map();
   const posOf=id=>id==='goal'?{x:tr.gx,y:tr.gy}:(n=>({x:n.x,y:n.y}))(tr.nodes.find(n=>n.id===id));
   const setPos=(id,x,y)=>{if(id==='goal'){tr.gx=x;tr.gy=y}else{const n=tr.nodes.find(n=>n.id===id);if(n){n.x=x;n.y=y}}};
   const cv=()=>board.querySelector('.tcanvas');
@@ -1229,7 +1265,7 @@ function bindTreeDrag(board,tr){if(board._drag)return;board._drag=true;let d=nul
   const marqEnd=cancelled=>{const was=m;m=null;if(!was.moved){if(!cancelled&&!was.add&&selIds(tr).length){setSel(tr,[]);updateSel(tr)}return}
     was.box.remove();board.classList.remove('marquee');UI.treeDragging=false;swallow();
     setSel(tr,cancelled?was.base:was.ids);updateSel(tr);if(UI.renderPending){UI.renderPending=false;render()}};
-  const stopAll=()=>{if(d){clearTimeout(d.timer);if(d.lifted)finish(true);else d=null}if(m){if(m.box)m.box.remove();board.classList.remove('marquee');m=null;UI.treeDragging=false}pan=null;board.classList.remove('panning')};
+  const stopAll=()=>{if(ld&&ld.moved)linkEnd(true);ld=null;lt=null;if(d){clearTimeout(d.timer);if(d.lifted)finish(true);else d=null}if(m){if(m.box)m.box.remove();board.classList.remove('marquee');m=null;UI.treeDragging=false}pan=null;board.classList.remove('panning')};
   const startPan=(e)=>{const v=view(tr);pan={pid:e.pointerId,sx:e.clientX,sy:e.clientY,x0:v.x,y0:v.y,moved:false};board.classList.add('panning');try{board.setPointerCapture(e.pointerId)}catch(x){}};
   board.addEventListener('pointerdown',e=>{
     if(e.target.closest('.tzoom'))return;
@@ -1237,8 +1273,13 @@ function bindTreeDrag(board,tr){if(board._drag)return;board._drag=true;let d=nul
       if(touches.size===2){stopAll();const[a,b]=[...touches.values()],v=view(tr),r=board.getBoundingClientRect();   // two fingers: pinch to zoom
         pinch={d0:Math.hypot(a.x-b.x,a.y-b.y)||1,z0:v.z,c:{x:((a.x+b.x)/2-r.left-v.x)/v.z,y:((a.y+b.y)/2-r.top-v.y)/v.z}};return}
       if(touches.size>2)return}
-    if(d||m||pan)return;
+    if(d||m||pan||ld)return;
     if(e.button===1||(UI.hand&&e.button===0)){e.preventDefault();startPan(e);return}   // middle button, or Space held: hand tool
+    // a connector dot: drag its line to a new parent (or tap it for the line menu)
+    const dot=e.button===0&&e.target.closest('.tn-link');
+    if(dot){if(e.pointerType!=='touch')e.preventDefault();ld={pid:e.pointerId,id:dot.dataset.linkdot,sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,moved:false,dot};return}
+    // a line: a tap opens its menu (dragging from it still selects or moves around, like empty space)
+    const hit=e.button===0&&e.target.closest('.tlink-hit');lt=hit?{pid:e.pointerId,id:hit.dataset.hit,sx:e.clientX,sy:e.clientY}:null;
     if(e.button>0)return;const el=e.target.closest('.tnode');
     if(!el){const add=e.shiftKey||e.ctrlKey||e.metaKey;
       if(e.pointerType==='touch'&&!UI.selMode){startPan(e);return}   // a finger on empty space moves around
@@ -1252,6 +1293,9 @@ function bindTreeDrag(board,tr){if(board._drag)return;board._drag=true;let d=nul
     if(e.pointerType==='touch'&&touches.has(e.pointerId))touches.set(e.pointerId,{x:e.clientX,y:e.clientY});
     if(pinch){if(touches.size<2)return;const[a,b]=[...touches.values()],r=board.getBoundingClientRect(),v=view(tr),z=Math.max(ZMIN,Math.min(ZMAX,pinch.z0*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d0));
       v.z=z;v.x=(a.x+b.x)/2-r.left-pinch.c.x*z;v.y=(a.y+b.y)/2-r.top-pinch.c.y*z;applyView(board,tr);return}
+    if(ld&&e.pointerId===ld.pid){ld.lx=e.clientX;ld.ly=e.clientY;
+      if(!ld.moved){if(Math.abs(ld.lx-ld.sx)+Math.abs(ld.ly-ld.sy)<6)return;ld.moved=true;UI.treeDragging=true;board.classList.add('linking');try{board.setPointerCapture(ld.pid)}catch(x){}}
+      linkMove();return}
     if(pan&&e.pointerId===pan.pid){const v=view(tr);v.x=pan.x0+e.clientX-pan.sx;v.y=pan.y0+e.clientY-pan.sy;if(Math.abs(e.clientX-pan.sx)+Math.abs(e.clientY-pan.sy)>4)pan.moved=true;applyView(board,tr);return}
     if(m&&e.pointerId===m.pid){m.lx=e.clientX;m.ly=e.clientY;if(!m.moved){if(Math.abs(m.lx-m.sx)+Math.abs(m.ly-m.sy)<5)return;m.moved=true;UI.treeDragging=true;
         m.box=document.createElement('div');m.box.className='tmarq';cv().appendChild(m.box);board.classList.add('marquee');try{board.setPointerCapture(m.pid)}catch(x){}requestAnimationFrame(edgeScroll)}
@@ -1260,7 +1304,23 @@ function bindTreeDrag(board,tr){if(board._drag)return;board._drag=true;let d=nul
     if(!d.lifted){if(d.touch){if(dist>8){clearTimeout(d.timer);const v=view(tr);pan={pid:d.pid,sx:d.sx,sy:d.sy,x0:v.x,y0:v.y,moved:true};d=null;board.classList.add('panning')}return}   // finger moved before the hold: it's a pan
       if(dist<4)return;lift()}
     if(dist>2)d.moved=true;apply()});
+  // dragging a line: a dashed line follows the pointer; the item under it lights up (gold: OK, red: its own branch)
+  const linkTarget=g=>{const t=document.elementFromPoint(g.lx,g.ly),el=t&&board.contains(t)&&t.closest('.tnode');if(!el)return{el:null,id:null};
+    const id=el.dataset.node;return{el,id,bad:id===g.id||(id!=='goal'&&descIds(tr,g.id).includes(id))}};
+  const linkMove=()=>{const c=cv(),ce=c.querySelector(`.tnode[data-node="${ld.id}"]`),path=board.querySelector('.tlink-temp');if(!ce||!path)return;
+    const p=toC(ld.lx,ld.ly),x2=ce.offsetLeft+ce.offsetWidth/2,y2=ce.offsetTop+3,k=Math.max(30,Math.abs(y2-p.y)/2);
+    path.setAttribute('d',`M${p.x} ${p.y} C${p.x} ${p.y+k} ${x2} ${y2-k} ${x2} ${y2}`);
+    const t=linkTarget(ld);board.querySelectorAll('.link-ok,.link-bad').forEach(x=>x.classList.remove('link-ok','link-bad'));if(t.el)t.el.classList.add(t.bad?'link-bad':'link-ok')};
+  const linkEnd=cancelled=>{const was=ld;ld=null;if(!was.moved)return;const t=cancelled?null:linkTarget(was);
+    board.classList.remove('linking');board.querySelectorAll('.link-ok,.link-bad').forEach(x=>x.classList.remove('link-ok','link-bad'));const path=board.querySelector('.tlink-temp');if(path)path.setAttribute('d','');
+    UI.treeDragging=false;swallow();if(cancelled){if(UI.renderPending){UI.renderPending=false;render()}return}
+    const n=tr.nodes.find(x=>x.id===was.id);if(!n)return;
+    if(!t.el){if(n.free&&!n.parentId){toast('Drop it on a skill, topic or the goal to connect it');return}setParent(tr,n,null);return}   // empty space: disconnect
+    if(t.bad){if(t.id!==was.id)toast(`Can't connect ${n.name} under its own branch`,true);return}
+    setParent(tr,n,t.id)};
   const up=(e,cancelled)=>{touches.delete(e.pointerId);if(pinch){if(touches.size<2){pinch=null;swallow()}return}
+    if(ld&&e.pointerId===ld.pid){const was=ld;if(!was.moved&&!cancelled){ld=null;const n=tr.nodes.find(x=>x.id===was.id);if(n){swallow();linkMenu(tr,n,was.dot)}return}return linkEnd(cancelled)}
+    if(lt&&e.pointerId===lt.pid){const was=lt;lt=null;if(!cancelled&&Math.abs(e.clientX-was.sx)+Math.abs(e.clientY-was.sy)<8){const n=tr.nodes.find(x=>x.id===was.id);if(n)setTimeout(()=>linkMenu(tr,n,{x:e.clientX,y:e.clientY}),0)}}
     if(pan&&e.pointerId===pan.pid){if(pan.moved)swallow();else if(!cancelled&&!UI.hand&&selIds(tr).length&&!e.target.closest('.tnode')){setSel(tr,[]);updateSel(tr)}pan=null;board.classList.remove('panning');return}
     if(m&&e.pointerId===m.pid)return marqEnd(cancelled);if(d&&e.pointerId===d.pid)finish(cancelled)};
   board.addEventListener('pointerup',e=>up(e,false));board.addEventListener('pointercancel',e=>up(e,true));
@@ -1561,11 +1621,12 @@ const CMP={
     init(c,o){const tr=c.tree=o.tree,n=o.item,pid=n?n.parentId:o.parentId,par=tr.nodes.find(x=>x.id===pid)||null,lsk=n&&getSkill(n.skillId);
       c.skillId=lsk?lsk.id:!n&&par&&getSkill(par.skillId)?par.skillId:getSkill(UI.lastNodeSkill)?UI.lastNodeSkill:S.skills[0].id;
       c.emoji=n&&n.emoji&&!(lsk&&noVS(n.emoji)===noVS(lsk.emoji))?n.emoji:'';c.name=n?n.name:'';c.desc=n&&n.desc||'';
-      c.base={hours:n?n.hours:UI.lastNodeHours||5,parent:par?par.id:null}},
+      c.base={hours:n?n.hours:UI.lastNodeHours||5,parent:n&&n.free&&!n.parentId?'__free':par?par.id:null}},
     reset(c){c.emoji='';c.base.hours=UI.lastNodeHours||c.base.hours},
     commit(c,name){const tr=c.tree,v=cmpVals(c),sk=getSkill(c.skillId)||S.skills[0],emoji=c.emoji||sk.emoji;let n=c.item;
-      if(n){const relink=n.skillId!==sk.id;Object.assign(n,{name,emoji,hours:v.hours,skillId:sk.id});if(relink&&n.unlockedAt!=null&&!n.doneAt)n.startMin=sk.minutes}
-      else{const par=tr.nodes.find(x=>x.id===v.parent)||null;n={id:uid(),name,emoji,skillId:sk.id,hours:v.hours,parentId:par?par.id:null,unlockedAt:null,startMin:null,doneAt:null};tr.nodes.push(n);
+      if(n){const relink=n.skillId!==sk.id;Object.assign(n,{name,emoji,hours:v.hours,skillId:sk.id});if(relink&&n.unlockedAt!=null&&!n.doneAt)n.startMin=sk.minutes;
+        const want=v.parent==='__free'?null:(v.parent||'goal');if(want!==linkOf(n))setParent(tr,n,want,true)}   // "Where it goes" changed
+      else{const par=tr.nodes.find(x=>x.id===v.parent)||null;n={id:uid(),name,emoji,skillId:sk.id,hours:v.hours,parentId:par?par.id:null,unlockedAt:null,startMin:null,doneAt:null};if(v.parent==='__free')n.free=true;tr.nodes.push(n);
         if(!par||par.doneAt)unlockNode(tr,n,false);UI.lastNodeSkill=n.skillId;UI.lastNodeHours=v.hours;UI.freshNode=n.id;
         toast(n.unlockedAt?`🌳 ${name} added`:`🔒 ${name} added. Complete ${par.name} to unlock it`)}
       setOpt(n,'desc',c.desc.trim());checkTrees();return n},
@@ -1573,11 +1634,12 @@ const CMP={
     delLabel:c=>{const k=descIds(c.tree,c.item.id).length-1;return k?`Delete skill and ${k} sub-skill${k>1?'s':''}`:'Delete skill'}},
   topic:{noun:'topic',max:60,keep:60,where:true,chips:()=>['shape','color'],ph:()=>'Topic title, e.g. Chords or Theory',
     init(c,o){const tr=c.tree=o.tree,n=o.item;c.name=n?n.name:'';c.desc=n&&n.desc||'';c.color=n&&n.color||'#ffb35c';
-      c.base={shape:n&&SHAPES[n.shape]?n.shape:SHAPES[UI.lastShape]?UI.lastShape:'box',parent:n?n.parentId||null:o.parentId||null}},
+      // + Topic starts it not connected (it doesn't have to come from the goal); + under an item puts it there
+      c.base={shape:n&&SHAPES[n.shape]?n.shape:SHAPES[UI.lastShape]?UI.lastShape:'box',parent:n?(n.free&&!n.parentId?'__free':n.parentId||null):o.parentId!==undefined?o.parentId||null:'__free'}},
     reset(){},
     commit(c,name){const tr=c.tree,v=cmpVals(c);let n=c.item;
-      if(n)Object.assign(n,{name,shape:c.base.shape,color:c.color});
-      else{const par=tr.nodes.find(x=>x.id===v.parent)||null;n={id:uid(),kind:'topic',name,emoji:'',shape:c.base.shape,color:c.color,skillId:null,hours:0,parentId:par?par.id:null,unlockedAt:null,startMin:null,doneAt:null};
+      if(n){Object.assign(n,{name,shape:c.base.shape,color:c.color});const want=v.parent==='__free'?null:(v.parent||'goal');if(want!==linkOf(n))setParent(tr,n,want,true)}
+      else{const par=tr.nodes.find(x=>x.id===v.parent)||null;n={id:uid(),kind:'topic',name,emoji:'',shape:c.base.shape,color:c.color,skillId:null,hours:0,parentId:par?par.id:null,unlockedAt:null,startMin:null,doneAt:null};if(v.parent==='__free')n.free=true;
         tr.nodes.push(n);if(!par||par.doneAt)unlockNode(tr,n,false);UI.lastShape=n.shape;UI.freshNode=n.id;toast(`◆ ${name} added. Tap + under it to add skills`)}
       setOpt(n,'desc',c.desc.trim());checkTrees();return n},
     del:c=>{const tr=c.tree,n=c.item;closeComposer(false);deleteBranch(tr,n)},
@@ -1663,7 +1725,7 @@ function chipView(c,k,v){const ce=x=>`<i class="ce">${esc(x)}</i>`,cx=(w,l)=>`<s
     case'hours':return{h:ce('⏱️')+v.hours+'h',set:1,tip:`Completing pays +${Math.round(TREE_XP*v.hours)} XP · +${Math.round(TREE_GOLD*v.hours)} gold`};
     default:return{h:'⋯'}}}
 function whereView(c,v){if(c.kind==='quest'){const p=v.parent&&findNode(v.parent);return{h:(p?`<i class="ce">↳</i><span>${esc(p.node.title)}</span>`:'<i class="ce">📥</i><span>Quests</span>')+' <b>▾</b>'}}
-  const p=c.tree.nodes.find(n=>n.id===v.parent),l=p?`<i class="ce">↳</i><span>${esc(p.name)}</span>`:`<i class="ce">${esc(c.tree.emoji)}</i><span>${esc(c.tree.goal)}</span>`;return c.item?{h:l,off:1}:{h:l+' <b>▾</b>'}}
+  const p=c.tree.nodes.find(n=>n.id===v.parent),l=v.parent==='__free'?'<i class="ce">✂️</i><span>Not connected</span>':p?`<i class="ce">↳</i><span>${esc(p.name)}</span>`:`<i class="ce">${esc(c.tree.emoji)}</i><span>${esc(c.tree.goal)}</span>`;return{h:l+' <b>▾</b>'}}
 function cmpClick(c,e){const x=e.target.closest('[data-x]');
   if(x){const w=x.dataset.x;if(w==='date'){const d=c.toks.date;if(d)c.ign.add(d.txt.toLowerCase());c.base.due=null;c.base.rep=null}else if(w==='link')c.skillId='';else if(w==='remind')c.base.remind=null;else if(w==='color')c.color='';else c.emoji='';cmpUpdate(c);if(!isPhone())c.nameTa.focus();return}
   const b=e.target.closest('[data-c]');if(!b)return;const a=b.dataset.c;
@@ -1769,8 +1831,9 @@ function setTime(c,s,e,allDay){[c.toks.time,c.toks.dur].filter(Boolean).sort((a,
 function whereMenu(c,v){const rows=[];
   if(c.kind==='quest'){const ex=new Set(c.item?questIds(c.item):[]);rows.push(mi('','<i>📥</i>','Quests','',!v.parent));
     const walk=(l,d)=>{for(const n of l){if(ex.has(n.id)||n.done)continue;rows.push(mi(n.id,'<i>↳</i>',esc(n.title),'',v.parent===n.id,'',d));walk(n.children||[],d+1)}};walk(S.tasks,0)}
-  else{const tr=c.tree;rows.push(mi('',`<i>${esc(tr.emoji)}</i>`,esc(tr.goal),'',!v.parent));
-    const walk=(pid,d)=>{for(const n of tr.nodes.filter(x=>(x.parentId||null)===pid)){rows.push(mi(n.id,`<i>${esc(nodeIcon(n))}</i>`,esc(n.name),'',v.parent===n.id,'',d));walk(n.id,d+1)}};walk(null,1)}
+  else{const tr=c.tree,ex=new Set(c.item?descIds(tr,c.item.id):[]);
+    rows.push(mi('__free','<i>✂️</i>','Not connected','',v.parent==='__free'),mi('',`<i>${esc(tr.emoji)}</i>`,esc(tr.goal),'',!v.parent));
+    const walk=(pid,d)=>{for(const n of tr.nodes.filter(x=>(x.parentId||null)===pid)){if(ex.has(n.id))continue;rows.push(mi(n.id,`<i>${esc(nodeIcon(n))}</i>`,esc(n.name),'',v.parent===n.id,'',d));walk(n.id,d+1)}};walk(null,1)}
   return(rows.length>8?'<input type="text" class="mn-q" placeholder="Search…" aria-label="Search" autocomplete="off">':'')+`<div class="mn-list">${rows.join('')}</div>`}
 // A menu choice replaces the shortcut typed for it, so those words leave the name (the chip's × keeps them as plain words).
 function dropTok(c,k){if(!k)return;c.name=c.nameTa.value=(c.name.slice(0,k.s)+c.name.slice(k.e)).replace(/\s{2,}/g,' ').replace(/^\s+/,'')}

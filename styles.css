@@ -524,6 +524,19 @@ label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
 .tlink{fill:none;stroke-width:2.5;stroke-linecap:round}
 .tlink.lit{stroke:#b77bff;filter:drop-shadow(0 0 4px rgba(183,123,255,.55))}
 .tlink.dim{stroke:rgba(255,255,255,.22);stroke-dasharray:5 6}
+/* rewiring: tap a line (wide invisible hit path), drag a connector dot; items not connected have no line */
+.tlink-hit{fill:none;stroke:transparent;stroke-width:18;pointer-events:stroke;cursor:pointer}
+.tlink-hit:hover{stroke:rgba(255,210,90,.18)}
+.tlink-temp{fill:none;stroke:var(--gold);stroke-width:2.5;stroke-dasharray:6 6;pointer-events:none}
+.tn-link{position:absolute;top:-8px;left:50%;transform:translateX(-50%);z-index:3;width:14px;height:14px;padding:0;border-radius:50%;background:#1c0e3a;border:2px solid #b77bff;cursor:grab;touch-action:none}
+.tn-link::before{content:"";position:absolute;inset:-10px}
+.tn-link:hover,.tn-link:focus-visible{background:#b77bff;outline:none}
+.tnode.free .tn-link{border-color:var(--gold);border-style:dashed}
+.tboard.linking,.tboard.linking *{cursor:crosshair!important}
+.tnode.link-ok>.tn-body{outline:3px solid var(--gold);outline-offset:4px;border-radius:14px}
+.tnode.link-bad>.tn-body{outline:3px solid var(--danger);outline-offset:4px;border-radius:14px}
+.tnode.free>.tn-body{outline:1.5px dashed rgba(255,210,90,.45);outline-offset:5px;border-radius:14px}
+.tfree{display:block;margin-top:2px;font-style:normal;font-size:.62rem;color:var(--gold);opacity:.8;text-align:center;white-space:nowrap}
 .tnode{position:absolute;z-index:1;width:96px;display:flex;flex-direction:column;align-items:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .tn-body{display:flex;flex-direction:column;align-items:center;gap:3px;width:100%;padding:0;text-align:center;color:var(--text);cursor:grab;transition:transform .15s}
 .tn-body:active{transform:scale(.95)}
