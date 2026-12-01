@@ -58,7 +58,7 @@ kbd{font:inherit;background:rgba(255,255,255,.1);padding:0 5px}
   <p class="foot">Prefer no install? <a href="./">Open XP Life in your browser</a>, and add it to your Home Screen from there.</p>
 </main>
 <script>
-// The files and versions come from download/version.json, written by the "Build apps" workflow.
+// Versions come from download/version.json (written by the "Build apps" workflow); the files are on GitHub (info.base).
 const P={
   android:{name:'Android',sub:'Phones and tablets',file:'XP-Life.apk',btn:'Download for Android',
     steps:['Tap <b>Download for Android</b>.','Open the downloaded file. If your phone asks, allow your browser to install apps.','Tap <b>Install</b>, open XP Life and sign in.'],
@@ -71,22 +71,22 @@ const P={
   windows:{name:'Windows',sub:'Windows 10 and 11',file:'XP-Life-setup.exe',btn:'Download for Windows',
     steps:['Download and open <kbd>XP-Life-setup.exe</kbd>.','If Windows says “Windows protected your PC”, choose <b>More info → Run anyway</b>. (XP Life isn’t signed with a paid certificate.)','XP Life opens. Closing the window keeps it in the tray so reminders still come; quit from the tray icon.'],
     note:'Updates install themselves: XP Life asks, then restarts.'},
-  linux:{name:'Linux',sub:'.deb for Ubuntu and Debian, .rpm for Fedora',file:'XP-Life.deb',btn:'Download .deb',
-    steps:['Download the .deb (Ubuntu, Debian, Mint) or the .rpm (Fedora, openSUSE).','Open it to install with your software centre, or run <kbd>sudo apt install ./XP-Life.deb</kbd> (or <kbd>sudo dnf install ./XP-Life.rpm</kbd>).','Open XP Life from your apps and sign in.'],
-    note:'Updates: XP Life tells you when a new version is ready; install the new file over the old one.'}
+  linux:{name:'Linux',sub:'AppImage for any distribution, or .deb / .rpm',file:'XP-Life.AppImage',btn:'Download AppImage',
+    steps:['Download the AppImage.','Make it runnable: right-click → Properties → Allow executing, or <kbd>chmod +x XP-Life.AppImage</kbd>.','Open it and sign in. Prefer a package? Use the .deb (Ubuntu, Debian, Mint) or .rpm (Fedora, openSUSE) instead.'],
+    note:'The AppImage updates itself. The .deb and .rpm tell you when a new version is ready; install the new file over the old one.'}
 };
 const ua=navigator.userAgent,me=/Android/.test(ua)?'android':/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?'ios':/Windows/.test(ua)?'windows':/Linux|X11/.test(ua)?'linux':'';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function card(k,info){const p=P[k],mine=k===me,v=info&&info.platforms&&info.platforms[k];
-  const dl=v?`<a class="btn${mine?'':' ghost'}" href="download/${esc(v.file)}" download>${p.btn}</a>`:`<span class="btn ghost" aria-disabled="true">Not built yet</span>`;
-  const extra=v&&v.extra&&v.extra.length?v.extra.map(f=>`<a class="btn ghost" href="download/${esc(f)}" download>.${esc(f.split('.').pop())}</a>`).join(''):'';
+function card(k,info){const p=P[k],mine=k===me,base=info&&info.base,v=base&&info.platforms&&info.platforms[k];
+  const dl=v?`<a class="btn${mine?'':' ghost'}" href="${esc(base+v.file)}">${p.btn}</a>`:`<span class="btn ghost" aria-disabled="true">Not available yet</span>`;
+  const extra=v&&v.extra&&v.extra.length?v.extra.map(f=>`<a class="btn ghost" href="${esc(base+f)}">.${esc(f.split('.').pop())}</a>`).join(''):'';
   return `<section class="card${mine?' mine':''}" aria-labelledby="h-${k}">${mine?'<span class="mine-tag">This device</span>':''}
     <div class="head"><h2 id="h-${k}">${p.name}</h2><span class="ver">${v?`Version ${esc(v.version)}`:p.sub}</span></div>
     <div class="btns">${dl}${extra}</div>
     <details${mine?' open':''}><summary>How to install</summary><ol>${p.steps.map(s=>`<li>${s}</li>`).join('')}</ol><p class="note">${p.note}</p></details></section>`}
 (async()=>{let info=null;try{const r=await fetch('download/version.json?t='+Date.now(),{cache:'no-store'});if(r.ok)info=await r.json()}catch(e){}
   const order=Object.keys(P).sort((a,b)=>(b===me)-(a===me));
-  document.getElementById('list').innerHTML=(info?'':'<p class="note">The apps haven’t been built yet. Until then, use XP Life in your browser.</p>')+order.map(k=>card(k,info)).join('')})();
+  document.getElementById('list').innerHTML=(info&&info.base?'':'<p class="note">The apps aren’t available to download yet. Until then, use XP Life in your browser.</p>')+order.map(k=>card(k,info)).join('')})();
 </script>
 </body>
 </html>

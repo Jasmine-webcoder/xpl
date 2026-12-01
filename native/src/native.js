@@ -32,7 +32,7 @@ async function latest(platform) {
     const r = await fetch(SITE + 'download/version.json?t=' + Date.now(), { cache: 'no-store' });
     if (!r.ok) return null;
     const v = await r.json();
-    const p = v && v.platforms && v.platforms[platform];
+    const p = v && v.base && v.platforms && v.platforms[platform];   // base: the files are public (downloads repo)
     return p && +p.build > build() ? { build: +p.build, version: p.version || String(p.build), url: DOWNLOAD_PAGE } : null;
   } catch (e) { return null; }
 }

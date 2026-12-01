@@ -29,7 +29,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "deb", "rpm"],
+    "targets": ["nsis", "appimage", "deb", "rpm"],
     "category": "Productivity",
     "shortDescription": "A habit tracker that plays like a game",
     "longDescription": "Turn habits into a game: earn XP and gold, level up and rank up your skills.",

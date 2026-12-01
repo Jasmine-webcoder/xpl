@@ -1,5 +1,6 @@
 # Deploys XP Life to Firebase Hosting (https://xplife-81f80.web.app) on every push to main,
-# and after "Build apps" (apps.yml). App files (.apk, .exe…) are NOT put here: Firebase's free Spark plan refuses executables.
+# and after "Build apps" (apps.yml), with download/version.json. The app files (.apk, .exe…) are NOT put here
+# (Firebase's free Spark plan refuses them): they're in the public downloads repo, see apps.yml.
 # Needs the repository secret FIREBASE_SERVICE_ACCOUNT (a service-account JSON key; see README "Put it online").
 name: Deploy to Firebase Hosting
 on:
@@ -23,6 +24,13 @@ jobs:
         run: echo "::notice::Skipped. Add the FIREBASE_SERVICE_ACCOUNT secret (README, 'Put it online') to deploy to Firebase Hosting."
       - uses: actions/checkout@v4
         if: env.HAS_KEY == 'true'
+      - name: App versions (download/version.json from the newest "Build apps" release; the app files themselves stay on GitHub)
+        if: env.HAS_KEY == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName --jq '[.[].tagName | select(startswith("app-v"))][0] // ""')
+          if [ -n "$tag" ]; then mkdir -p download && gh release download "$tag" --repo "$GITHUB_REPOSITORY" -p version.json -D download && cat download/version.json; else echo "No app release yet"; fi
       - uses: FirebaseExtended/action-hosting-deploy@v0
         if: env.HAS_KEY == 'true'
         with:

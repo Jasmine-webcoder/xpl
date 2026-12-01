@@ -85,9 +85,24 @@ XP Life also comes as real apps, built from the same files as the website, so ev
 ### Make a new build
 1. Bump `version.js` as usual (`xplife-v31` becomes app version 1.31.0, build 31) and push.
 2. GitHub → **Actions** → **Build apps** → **Run workflow**. Tick the platforms you want, then run. It takes about 15–25 minutes.
-3. The files go to a GitHub Release `app-v31` and to the download page. Apps that are already installed then say **XP Life 1.31.0 is ready**: Windows offers **Update** (it installs and restarts itself), and phones and Linux offer **Download**.
+3. The files go to a release `app-v31` in this repo and in the public downloads repo, and the download page and the apps pick them up. Apps that are already installed then say **XP Life 1.31.0 is ready**:
+   - Windows and the Linux AppImage offer **Update**: they install it and restart themselves.
+   - Phones and the .deb/.rpm offer **Download**.
 
 Builds only run when you ask. Private repos get about 2,000 free GitHub minutes a month, and Mac minutes count 10×, so a full build uses about 140 (roughly 14 full builds a month). Untick iPhone when you don't need it.
+
+### Downloads repo (do this once)
+Firebase's free plan refuses app files (.apk, .exe), so the built apps go to a second, **public** GitHub repo that holds nothing but them. Your code stays private.
+1. Create a new repository named `xplife-downloads`. Make it **Public** and tick **Add a README file**, because releases need at least one commit.
+2. Create a token: GitHub → your photo → **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained tokens** → **Generate new token**.
+   - Name: `XP Life downloads`.
+   - Expiration: the longest you're comfortable with.
+   - **Repository access:** Only select repositories → `xplife-downloads`.
+   - **Permissions:** Repository permissions → **Contents: Read and write**.
+3. Generate it and copy it. In **this** repo (Habit-Tracker): **Settings** → **Secrets and variables** → **Actions** → **New repository secret**, name it `DOWNLOADS_TOKEN`, paste and add.
+4. Run **Build apps**. The page https://xplife-81f80.web.app/download.html then links to `github.com/<you>/xplife-downloads/releases`.
+
+A different repo name works too: set a repository **variable** (not a secret) `DOWNLOADS_REPO` to `owner/name`. When the token expires, builds still work but stop publishing (the run shows a warning); make a new token and replace the secret.
 
 ### Signing keys (do this once)
 The keys let updates install over the old app (Android) and let Windows update itself.
@@ -96,7 +111,7 @@ The keys let updates install over the old app (Android) and let Windows update i
 3. Open `app-keys.txt` and copy all of its text. Then go to **Settings** → **Secrets and variables** → **Actions** → **New repository secret**, name it `APP_KEYS`, paste and add.
 4. Delete the downloaded file, but keep a copy somewhere safe, like a password manager. Don't run it again: new keys mean everyone reinstalls once.
 
-Without `APP_KEYS` the apps still build, but each build has a different key: Android needs an uninstall before an update (sign in again afterwards), and Windows can't update itself.
+Without `APP_KEYS` the apps still build, but each build has a different key: Android needs an uninstall before an update (sign in again afterwards), and Windows and Linux can't update themselves.
 
 ### iPhone and iPad without a Mac (free)
 GitHub's Mac machines build an unsigned `.ipa`. **Sideloadly** (Windows or Mac) signs it with your own free Apple ID while installing it over a cable. The steps are on the download page. The limits:
@@ -115,7 +130,7 @@ The App Store needs an Apple Developer account ($99 a year).
   - iPhone and iPad: the floating video player.
   - Android: not available.
 - **Export backup** opens the share sheet on phones and a Save dialog on computers.
-- **No Linux AppImage.** It's ~80 MB, and Firebase's free plan serves only ~360 MB a day for the whole site, downloads included. Linux gets `.deb` and `.rpm` (~4 MB each).
+- **Linux** comes as an AppImage (any distribution, updates itself, ~80 MB) and as `.deb` / `.rpm` packages (~4 MB).
 
 ### Working on the apps
 Everything lives in `native/`:
@@ -164,7 +179,7 @@ Total hours logged on a skill when it reaches each rank. Moving from a 3 rank to
 | `reminders/`, `wrangler.jsonc` | The reminders sender: the Cloudflare Worker `habit-tracker`, which pushes due reminders every minute (see Reminders) |
 | `firebase.json`, `.firebaserc`, `.github/workflows/firebase-hosting.yml` | Firebase Hosting settings and the GitHub Action that deploys every push to `main` |
 | `manifest.json`, `icon*` | App name, colours and home-screen icons |
-| `download.html` | The app download page (reads `download/version.json`, which "Build apps" puts on the site) |
+| `download.html` | The app download page. It reads `download/version.json`, which "Build apps" puts on the site, and links to the files in the public downloads repo |
 | `native/` | The phone and desktop apps (see **Apps**) |
 | `.github/workflows/apps.yml`, `app-keys.yml`, `.github/app-release.mjs` | "Build apps", "Make app signing keys", and the release step that writes `version.json` and `latest.json` |
 

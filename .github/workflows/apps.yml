@@ -1,8 +1,9 @@
 # Builds the XP Life apps from the same code as the website (see README, "Apps"):
-#   Android .apk and iPhone/iPad .ipa (Capacitor), Windows setup .exe and Linux .deb/.rpm (Tauri).
-# (No Linux AppImage: it's ~80 MB, and the free Firebase plan serves only ~360 MB a day for the whole site.)
+#   Android .apk and iPhone/iPad .ipa (Capacitor), Windows setup .exe and Linux AppImage/.deb/.rpm (Tauri).
 # Run it from Actions → Build apps → Run workflow (or push a tag app-v<number>).
-# The files go to a GitHub Release "app-v<build>" and to https://xplife-81f80.web.app/download.html.
+# The files go to a release "app-v<build>" here (private) and, with the DOWNLOADS_TOKEN secret, to the public
+# downloads repo below, which is where https://xplife-81f80.web.app/download.html and the apps' updates point.
+# (Not on Firebase Hosting: its free Spark plan refuses app files.)
 # Signing: the APP_KEYS secret (made once by Actions → "Make app signing keys"). Without it the apps still build,
 # but with a temporary key: updates need an uninstall, and the desktop apps can't update themselves.
 name: Build apps
@@ -22,13 +23,16 @@ on:
         type: boolean
         default: true
       linux:
-        description: Linux (.deb and .rpm)
+        description: Linux (AppImage, .deb and .rpm)
         type: boolean
         default: true
   push:
     tags: ['app-v*']
 permissions:
   contents: write
+env:
+  # the public repo that holds only the built apps (change it with a repository variable DOWNLOADS_REPO)
+  DL_REPO: ${{ vars.DOWNLOADS_REPO || format('{0}/xplife-downloads', github.repository_owner) }}
 concurrency:
   group: build-apps
   cancel-in-progress: false
@@ -121,7 +125,7 @@ jobs:
       matrix:
         include:
           - { os: windows, runner: windows-latest, bundles: nsis }
-          - { os: linux, runner: ubuntu-22.04, bundles: 'deb,rpm' }
+          - { os: linux, runner: ubuntu-22.04, bundles: 'appimage,deb,rpm' }
     name: ${{ matrix.os }}
     runs-on: ${{ matrix.runner }}
     env:
@@ -161,8 +165,8 @@ jobs:
             key=$(echo "$APP_KEYS" | jq -r .tauriKey); pass=$(echo "$APP_KEYS" | jq -r .password); pub=$(echo "$APP_KEYS" | jq -r .tauriPubkey)
             echo "::add-mask::$pass"
             { echo "TAURI_SIGNING_PRIVATE_KEY<<KEYEOF"; echo "$key"; echo "KEYEOF"; echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=$pass"; } >> "$GITHUB_ENV"
-            jq -n --arg v "$V" --arg pub "$pub" '{version:$v, bundle:{createUpdaterArtifacts:true},
-              plugins:{updater:{pubkey:$pub, endpoints:["https://xplife-81f80.web.app/download/latest.json"], windows:{installMode:"passive"}}}}' > native/src-tauri/ci.conf.json
+            jq -n --arg v "$V" --arg pub "$pub" --arg repo "$DL_REPO" '{version:$v, bundle:{createUpdaterArtifacts:true},
+              plugins:{updater:{pubkey:$pub, endpoints:["https://github.com/\($repo)/releases/latest/download/latest.json"], windows:{installMode:"passive"}}}}' > native/src-tauri/ci.conf.json
           else
             jq -n --arg v "$V" '{version:$v}' > native/src-tauri/ci.conf.json
           fi
@@ -179,6 +183,7 @@ jobs:
           if [ "${{ matrix.os }}" = windows ]; then
             f=$(ls $b/nsis/*-setup.exe | head -1); cp "$f" out/XP-Life-setup.exe; [ -f "$f.sig" ] && cp "$f.sig" out/XP-Life-setup.exe.sig || true
           else
+            f=$(ls $b/appimage/*.AppImage | head -1); cp "$f" out/XP-Life.AppImage; [ -f "$f.sig" ] && cp "$f.sig" out/XP-Life.AppImage.sig || true
             cp "$(ls $b/deb/*.deb | head -1)" out/XP-Life.deb; cp "$(ls $b/rpm/*.rpm | head -1)" out/XP-Life.rpm
           fi
           ls -la out
@@ -192,6 +197,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
+      DL_TOKEN: ${{ secrets.DOWNLOADS_TOKEN }}
       B: ${{ needs.version.outputs.build }}
       V: ${{ needs.version.outputs.version }}
     steps:
@@ -207,9 +213,19 @@ jobs:
           # the newest app release (this same build, when a platform is being re-run) supplies the platforms not built now
           prev=$(gh release list --limit 50 --json tagName --jq '[.[].tagName | select(startswith("app-v"))][0] // ""')
           if [ -n "$prev" ]; then mkdir -p prev; gh release download "$prev" -D prev || true; fi
-          node .github/app-release.mjs out prev "$B" "$V"
+          base=""; [ -n "$DL_TOKEN" ] && base="https://github.com/$DL_REPO/releases/download/$tag/"
+          node .github/app-release.mjs out prev "$B" "$V" "$base"
+          notes="XP Life $V (build $B). Install: https://xplife-81f80.web.app/download.html"
           gh release delete "$tag" --cleanup-tag -y 2>/dev/null || true
-          gh release create "$tag" out/* --title "XP Life $V" --notes "XP Life $V (build $B). Install: https://xplife-81f80.web.app/download.html"
+          gh release create "$tag" out/* --title "XP Life $V" --notes "$notes"
+          # the public copy (what the download page and the apps' updates use)
+          if [ -n "$DL_TOKEN" ]; then
+            GH_TOKEN="$DL_TOKEN" gh release delete "$tag" --repo "$DL_REPO" --cleanup-tag -y 2>/dev/null || true
+            GH_TOKEN="$DL_TOKEN" gh release create "$tag" out/* --repo "$DL_REPO" --latest --title "XP Life $V" --notes "$notes"
+            echo "::notice::Published to https://github.com/$DL_REPO/releases/tag/$tag"
+          else
+            echo "::warning::No DOWNLOADS_TOKEN secret: the apps are only in this private repo's Releases (README → Apps → Downloads)."
+          fi
 
   website:
     needs: release
