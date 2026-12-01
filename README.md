@@ -114,12 +114,19 @@ The keys let updates install over the old app (Android) and let Windows update i
 Without `APP_KEYS` the apps still build, but each build has a different key: Android needs an uninstall before an update (sign in again afterwards), and Windows and Linux can't update themselves.
 
 ### iPhone and iPad without a Mac (free)
-GitHub's Mac machines build an unsigned `.ipa`. **Sideloadly** (Windows or Mac) signs it with your own free Apple ID while installing it over a cable. The steps are on the download page. The limits:
-- The app must be renewed every 7 days (same steps; your progress stays). AltStore can renew it over Wi-Fi.
-- A free Apple ID can hold 3 apps like this.
-- **Developer Mode** must be on.
+GitHub's Mac machines build an unsigned `.ipa`, and **AltStore** installs it with your own free Apple ID. Each build also publishes an AltStore **source**, https://xplife-81f80.web.app/download/altstore.json. The download page's **Copy AltStore source** button copies it; add it in AltStore → **Sources** → **+**.
 
-The App Store needs an Apple Developer account ($99 a year).
+From then on:
+- XP Life installs with **Get**.
+- New versions show as **Update** in AltStore → My Apps.
+- AltServer on your PC renews the app over Wi-Fi every week, with **Launch at Login** in its tray menu. You don't do anything.
+
+The limits:
+- A free Apple ID holds 3 apps like this, and AltStore counts as one.
+- **Developer Mode** must be on.
+- The PC must be on and on the same Wi-Fi at least once a week.
+
+Sideloadly also works, but then you renew it yourself every 7 days. The App Store needs an Apple Developer account ($99 a year).
 
 ### What's different in the apps
 - **Reminders** are scheduled on the device itself. They need no server, work offline, and work even when signed out. Turn them on in **Settings** → **Reminders**.

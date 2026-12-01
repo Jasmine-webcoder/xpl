@@ -63,11 +63,13 @@ const P={
   android:{name:'Android',sub:'Phones and tablets',file:'XP-Life.apk',btn:'Download for Android',
     steps:['Tap <b>Download for Android</b>.','Open the downloaded file. If your phone asks, allow your browser to install apps.','Tap <b>Install</b>, open XP Life and sign in.'],
     note:'Updates: XP Life tells you when a new version is ready; download it here and install it over the old one.'},
-  ios:{name:'iPhone and iPad',sub:'Free, with your own Apple ID',file:'XP-Life-unsigned.ipa',btn:'Download the .ipa',
-    steps:['On a Windows PC or Mac, install <a href="https://sideloadly.io" target="_blank" rel="noopener">Sideloadly</a>. On Windows, also install iTunes and iCloud from apple.com (not from the Microsoft Store).',
-      'Download the .ipa above to that computer.','Connect your iPhone or iPad with a cable and unlock it. Drag the .ipa into Sideloadly, type your Apple ID and press <b>Start</b>.',
-      'On the iPhone: Settings → Privacy &amp; Security → <b>Developer Mode</b> → On, and restart when asked.','Settings → General → VPN &amp; Device Management → your Apple ID → <b>Trust</b>. Then open XP Life and sign in.'],
-    note:'With a free Apple ID the app works for 7 days at a time: repeat step 3 every week to renew it (your progress stays). <a href="https://altstore.io" target="_blank" rel="noopener">AltStore</a> can renew it for you over Wi-Fi. A free Apple ID can hold 3 apps like this.'},
+  ios:{name:'iPhone and iPad',sub:'Free, with AltStore and your own Apple ID',file:'XP-Life-unsigned.ipa',btn:'Download the .ipa',source:true,
+    steps:['On your Windows PC or Mac, set up AltServer and install AltStore on your iPhone: follow <a href="https://faq.altstore.io/altstore-classic/how-to-install-altstore-windows" target="_blank" rel="noopener">AltStore’s guide</a> (Windows needs iTunes and iCloud from apple.com, not the Microsoft Store).',
+      'On the iPhone: Settings → Privacy &amp; Security → <b>Developer Mode</b> → On (restart when asked), and Settings → General → VPN &amp; Device Management → your Apple ID → <b>Trust</b>.',
+      'On the iPhone, tap <b>Copy AltStore source</b> above. In AltStore open <b>Sources</b> → <b>+</b>, paste it and add it.',
+      'Open the XP Life source and tap <b>Get</b>. Then open XP Life and sign in.',
+      'Keep AltServer running on the PC (its tray menu → <b>Launch at Login</b>): AltStore renews XP Life over Wi-Fi every week by itself, and new versions show as <b>Update</b> in AltStore → My Apps.'],
+    note:'A free Apple ID holds 3 apps like this (AltStore counts as one). Prefer Sideloadly? Download the .ipa and install it with <a href="https://sideloadly.io" target="_blank" rel="noopener">Sideloadly</a>; then you renew it yourself every 7 days.'},
   windows:{name:'Windows',sub:'Windows 10 and 11',file:'XP-Life-setup.exe',btn:'Download for Windows',
     steps:['Download and open <kbd>XP-Life-setup.exe</kbd>.','If Windows says “Windows protected your PC”, choose <b>More info → Run anyway</b>. (XP Life isn’t signed with a paid certificate.)','XP Life opens. Closing the window keeps it in the tray so reminders still come; quit from the tray icon.'],
     note:'Updates install themselves: XP Life asks, then restarts.'},
@@ -75,15 +77,21 @@ const P={
     steps:['Download the AppImage.','Make it runnable: right-click → Properties → Allow executing, or <kbd>chmod +x XP-Life.AppImage</kbd>.','Open it and sign in. Prefer a package? Use the .deb (Ubuntu, Debian, Mint) or .rpm (Fedora, openSUSE) instead.'],
     note:'The AppImage updates itself. The .deb and .rpm tell you when a new version is ready; install the new file over the old one.'}
 };
+// the AltStore source (download/altstore.json, made by "Build apps"): AltStore installs, renews and updates XP Life from it
+const SOURCE=new URL('download/altstore.json',location.href).href;
 const ua=navigator.userAgent,me=/Android/.test(ua)?'android':/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?'ios':/Windows/.test(ua)?'windows':/Linux|X11/.test(ua)?'linux':'';
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function card(k,info){const p=P[k],mine=k===me,base=info&&info.base,v=base&&info.platforms&&info.platforms[k];
   const dl=v?`<a class="btn${mine?'':' ghost'}" href="${esc(base+v.file)}">${p.btn}</a>`:`<span class="btn ghost" aria-disabled="true">Not available yet</span>`;
   const extra=v&&v.extra&&v.extra.length?v.extra.map(f=>`<a class="btn ghost" href="${esc(base+f)}">.${esc(f.split('.').pop())}</a>`).join(''):'';
+  const src=v&&p.source?`<button type="button" class="btn${mine?'':' ghost'}" data-copy="${esc(SOURCE)}">Copy AltStore source</button>`:'';
   return `<section class="card${mine?' mine':''}" aria-labelledby="h-${k}">${mine?'<span class="mine-tag">This device</span>':''}
     <div class="head"><h2 id="h-${k}">${p.name}</h2><span class="ver">${v?`Version ${esc(v.version)}`:p.sub}</span></div>
-    <div class="btns">${dl}${extra}</div>
+    <div class="btns">${p.source?src+dl.replace('class="btn"','class="btn ghost"'):dl}${extra}</div>
     <details${mine?' open':''}><summary>How to install</summary><ol>${p.steps.map(s=>`<li>${s}</li>`).join('')}</ol><p class="note">${p.note}</p></details></section>`}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-copy]');if(!b)return;const t=b.dataset.copy,label=b.textContent;
+  try{await navigator.clipboard.writeText(t);b.textContent='Copied ✓'}catch(x){prompt('Copy this link, then paste it in AltStore → Sources → +',t);return}
+  setTimeout(()=>{b.textContent=label},2500)});
 (async()=>{let info=null;try{const r=await fetch('download/version.json?t='+Date.now(),{cache:'no-store'});if(r.ok)info=await r.json()}catch(e){}
   const order=Object.keys(P).sort((a,b)=>(b===me)-(a===me));
   document.getElementById('list').innerHTML=(info&&info.base?'':'<p class="note">The apps aren’t available to download yet. Until then, use XP Life in your browser.</p>')+order.map(k=>card(k,info)).join('')})();
