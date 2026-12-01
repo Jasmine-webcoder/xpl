@@ -129,7 +129,7 @@ function defaultState(){const t=dkey(),attributes=defAttrs();return{
   tasks:[],
   rewards:[{id:uid(),name:'Watch an episode',emoji:'📺',cost:40},{id:uid(),name:'Fancy coffee',emoji:'☕',cost:60},{id:uid(),name:'Gaming hour',emoji:'🎮',cost:100}],
   purchases:[],log:{},events:[],habits:[],
-  settings:{work:25,short:5,long:15,penalty:5,sound:true,remind:{on:false,blocks:'0',quests:'480',timer:true}},
+  settings:{work:25,short:5,long:15,penalty:5,sound:true,alarmWork:'arcade',alarmBreak:'chime',volume:70,remind:{on:false,blocks:'0',quests:'480',timer:true}},
   timer:null}}
 let S=null;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -217,9 +217,43 @@ function toast(msg,bad){const t=document.createElement('div');t.className='toast
 function showCeleb(big,sub){const c=document.createElement('div');c.className='celebrate';c.innerHTML=`<div><div class="big">${esc(big)}</div><div class="sub">${esc(sub)}</div></div>`;document.body.appendChild(c);beep([523,659,784,1046]);vibrate([30,40,60]);setTimeout(()=>{c.style.transition='opacity .5s';c.style.opacity=0;setTimeout(()=>c.remove(),500)},2200)}
 function vibrate(p){try{if(NATIVE)NATIVE.vibrate(p);else navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 let actx=null;
-function beep(notes=[880,660,880]){if(!S.settings.sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const t0=actx.currentTime;
+const vol=()=>{const v=S&&S.settings&&S.settings.volume;return v==null?.7:Math.max(0,Math.min(100,+v))/100};
+function audio(){actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume().catch(()=>{});return actx}
+function beep(notes=[880,660,880]){if(!S.settings.sound)return;try{audio();const t0=actx.currentTime;
   notes.forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(actx.destination);
-    const t=t0+i*.14;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.18,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.start(t);o.stop(t+.4)})}catch(e){}}
+    const t=t0+i*.14;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.18*vol()+.0001,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.start(t);o.stop(t+.4)})}catch(e){}}
+/* ---------- timer alarms ----------
+   Five sounds, from aggressive to soft, made on the fly (no sound files, so they work offline). Settings → Timer alarms
+   picks one for "focus / countdown done" and one for "break over", plus the volume. The loud ones keep ringing until you
+   tap anywhere (at most a minute); the gentle ones play once. */
+const ALARMS=[['klaxon','🚨 Klaxon','Aggressive: rings until you tap'],['alarm','⏰ Alarm clock','Loud: rings until you tap'],
+  ['arcade','👾 Level up','A bright 8-bit tune'],['chime','🔔 Chime','Gentle bells'],['bells','🎐 Soft bells','Soft and calm'],['none','🔕 None','Silent']];
+let alarmStop=null;
+function tone(ctx,out,type,f,t,dur,peak,o={}){const os=ctx.createOscillator(),g=ctx.createGain();os.type=type;os.frequency.setValueAtTime(f,t);
+  if(o.to)os.frequency.linearRampToValueAtTime(o.to,t+dur);os.connect(g);g.connect(out);const a=o.attack||.008;
+  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(peak,t+a);
+  if(o.hold)g.gain.setValueAtTime(peak,t+dur-.01),g.gain.linearRampToValueAtTime(0,t+dur);else g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+  os.start(t);os.stop(t+dur+.05)}
+// one round of a sound; returns its length in seconds
+function alarmRound(id,ctx,out,t){
+  if(id==='klaxon'){for(let i=0;i<8;i++)tone(ctx,out,'sawtooth',i%2?640:960,t+i*.2,.19,.5,{hold:1,to:i%2?600:1000});return 1.75}
+  if(id==='alarm'){for(let g=0;g<2;g++)for(let i=0;i<4;i++)tone(ctx,out,'square',1046,t+g*.75+i*.12,.07,.35,{hold:1});return 1.6}
+  if(id==='arcade'){[523,659,784,1046,1318].forEach((f,i)=>tone(ctx,out,'square',f,t+i*.08,.09,.22,{hold:1}));tone(ctx,out,'square',1568,t+.42,.42,.22,{hold:1});
+    [784,1046,1568].forEach((f,i)=>tone(ctx,out,'square',f,t+1.05+i*.09,.1,.2,{hold:1}));return 1.5}
+  if(id==='chime'){[880,1109,1319].forEach((f,i)=>{tone(ctx,out,'sine',f,t+i*.22,1.8,.34);tone(ctx,out,'sine',f*2,t+i*.22,.9,.07)});return 2.3}
+  if(id==='bells'){[392,494,587].forEach((f,i)=>tone(ctx,out,'triangle',f,t+i*.5,2.6,.16,{attack:.09}));return 3.4}
+  return 0}
+function stopAlarm(){if(alarmStop){const s=alarmStop;alarmStop=null;s()}}
+// play a timer alarm (preview: once, at the given volume 0..1)
+function playAlarm(id,o={}){stopAlarm();if(!id||id==='none')return;let ctx;try{ctx=audio()}catch(e){return}
+  const out=ctx.createGain();out.gain.value=o.volume!=null?o.volume:vol();out.connect(ctx.destination);
+  const loops=!o.preview&&(id==='klaxon'||id==='alarm'),t0=ctx.currentTime+.05,end=Date.now()+60000;let timer=0;
+  const round=t=>{const len=alarmRound(id,ctx,out,t);if(loops&&Date.now()<end)timer=setTimeout(()=>round(ctx.currentTime+.05),(len+.45)*1000)};
+  round(t0);
+  alarmStop=()=>{clearTimeout(timer);try{out.gain.cancelScheduledValues(ctx.currentTime);out.gain.setValueAtTime(out.gain.value,ctx.currentTime);out.gain.linearRampToValueAtTime(0,ctx.currentTime+.08);setTimeout(()=>out.disconnect(),200)}catch(e){}};
+  if(loops){const off=()=>{document.removeEventListener('pointerdown',off,true);document.removeEventListener('keydown',off,true);stopAlarm()};
+    setTimeout(()=>{document.addEventListener('pointerdown',off,true);document.addEventListener('keydown',off,true)},300)}}
+const alarmFor=kind=>kind==='break'?(S.settings.alarmBreak||'chime'):(S.settings.alarmWork||'arcade');
 function notify(title,body){try{if(NATIVE||!('Notification' in window)||Notification.permission!=='granted'||!document.hidden)return;const o={body,icon:'icon-192.png',tag:'timer'};
   if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.ready.then(r=>r.showNotification(title,o)).catch(()=>{});else new Notification(title,o)}catch(e){}}
 
@@ -227,7 +261,7 @@ function notify(title,body){try{if(NATIVE||!('Notification' in window)||Notifica
 /* ---------- timer ---------- */
 function T(){if(!S.timer)S.timer={mode:'pomo',skillId:S.skills[0]?.id||'',running:false,startedAt:0,acc:0,duration:S.settings.work*60000,phase:'work',cycles:0,cdMin:25};return S.timer}
 const elapsed=()=>{const t=T();return t.acc+(t.running?Date.now()-t.startedAt:0)};
-function timerStart(){const t=T();if(t.running)return;t.running=true;t.startedAt=Date.now();save();pushSyncSoon();render();
+function timerStart(){const t=T();if(t.running)return;try{audio()}catch(e){}t.running=true;t.startedAt=Date.now();save();pushSyncSoon();render();
   try{if(!NATIVE&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}
   // Android 13+: the running timer is a notification, so ask once (then show it straight away)
   try{if(NATIVE&&NATIVE.live&&NATIVE.platform==='android'&&!localStorage.getItem('xplife.liveAsked')){localStorage.setItem('xplife.liveAsked','1');
@@ -307,7 +341,7 @@ function popUpdate(){if(!POP||!S||!SY.uid)return;const s=timerState(),txt=fmtClo
   x.textAlign='center';x.textBaseline='middle';x.fillStyle='#ffffff';x.font=`${s.shown>=3600000?40:56}px ArcadeClassic, "Pixelify Sans", monospace`;x.fillText(txt,130,134);
   x.fillStyle='#b9a8e6';x.font='15px DotGothic16, sans-serif';x.fillText(s.label,130,88);if(s.sk)x.fillText(s.sk.name.slice(0,22),130,180)}
 const label=m=>({pomo:'Pomodoro',stopwatch:'Stopwatch',countdown:'Countdown'}[m]);
-function timerFinish(){const t=T();beep();vibrate([200,100,200]);
+function timerFinish(){const t=T();playAlarm(alarmFor(t.mode==='pomo'&&t.phase!=='work'?'break':'work'));vibrate([200,100,200]);
   const logged=()=>{const e=[...(S.log[dkey()]||[])].reverse().find(x=>x.type==='time');const sk=e&&getSkill(e.skillId);return e&&sk&&Date.now()-e.t<5000?`${e.minutes} min of ${sk.name} logged · +${e.xp} XP · +${e.gold} 🪙`:''};
   if(t.mode==='countdown'){notify('Countdown finished','Nice work!');const min=t.duration/60000;t.running=false;t.acc=0;
     if(t.skillId)logTime(t.skillId,min,'Countdown');const info=t.skillId?logged():'Pick a skill next time to earn XP.';timerReset();
@@ -2027,7 +2061,12 @@ function settingsSheet(){
     ${hasBackup()?`<button type="button" class="btn sm ghost mt-8" data-x="restore">Restore data from before the last cloud download</button>`:''}
     <div class="faint fs-80 mt-6">Focus and break lengths are set on the timer on Home.</div>
     <label class="f">Gold lost per skill day with no time logged</label><input type="number" name="penalty" value="${st.penalty}" min="0" max="1000">
-    <label class="f">Sounds</label><div class="seg"><button type="button" data-s="1" class="${st.sound?'on':''}">On</button><button type="button" data-s="0" class="${st.sound?'':'on'}">Off</button></div><input type="hidden" name="sound" value="${st.sound?1:0}">
+    <label class="f">Timer alarms</label><div class="rem alarms">
+      <div class="rem-row"><span>Focus or countdown done</span><div class="row-g"><select name="aw">${ALARMS.map(([v,l])=>`<option value="${v}"${(st.alarmWork||'arcade')===v?' selected':''}>${l}</option>`).join('')}</select><button type="button" class="btn sm ghost" data-play="aw" aria-label="Play the focus-done sound">▶</button></div></div>
+      <div class="rem-row"><span>Break over</span><div class="row-g"><select name="ab">${ALARMS.map(([v,l])=>`<option value="${v}"${(st.alarmBreak||'chime')===v?' selected':''}>${l}</option>`).join('')}</select><button type="button" class="btn sm ghost" data-play="ab" aria-label="Play the break-over sound">▶</button></div></div>
+      <div class="rem-row"><span>Volume</span><div class="vol"><input type="range" name="vol" min="0" max="100" step="5" value="${st.volume==null?70:st.volume}" aria-label="Alarm volume"><output>${st.volume==null?70:st.volume}%</output></div></div>
+      <div class="faint fs-78" id="alarm-note">${esc((ALARMS.find(a=>a[0]===(st.alarmWork||'arcade'))||[])[2]||'')}. When XP Life is closed, your device's notification sound plays instead.</div></div>
+    <label class="f">Sound effects</label><div class="seg"><button type="button" data-s="1" class="${st.sound?'on':''}">On</button><button type="button" data-s="0" class="${st.sound?'':'on'}">Off</button></div><input type="hidden" name="sound" value="${st.sound?1:0}">
     <label class="f">Reminders</label><div class="rem">
       <div class="rem-row"><span>Notifications on this device</span><button type="button" class="btn sm ${pushOn()?'ghost':''}" data-x="push">${pushOn()?'Turn off':'Turn on'}</button></div>
       <div class="faint fs-78" id="push-note">${pushOn()?`On for this ${devName()}.`:NATIVE&&NATIVE.desktop?'Reminders show while XP Life is open or in the tray.':'Reminders arrive even when XP Life is closed.'}</div>
@@ -2043,7 +2082,8 @@ function settingsSheet(){
     ${NATIVE?`<div class="faint fs-75 mt-6 t-center">XP Life app ${esc(String(NATIVE.build||''))} · ${esc(NATIVE.platform)}</div>`:`<div class="faint fs-75 mt-6 t-center">Want XP Life as an app on Android, iPhone, Windows or Linux? <a href="download.html" target="_blank" rel="noopener">Get the app</a></div>`}`,
   (fd,sub)=>{if(sub&&sub.value==='reset'){if(!confirm('Erase ALL progress, skills, quests and rewards?'))return false;S=defaultState();save();render();return}
     const n=(k,lo,hi,d)=>Math.min(hi,Math.max(lo,Math.round(Number(fd.get(k)))||d));
-    st.penalty=Math.min(1000,Math.max(0,Math.round(Number(fd.get('penalty'))||0)));st.sound=fd.get('sound')==='1';
+    st.penalty=Math.min(1000,Math.max(0,Math.round(Number(fd.get('penalty'))||0)));st.sound=fd.get('sound')==='1';stopAlarm();
+    st.alarmWork=fd.get('aw')||'arcade';st.alarmBreak=fd.get('ab')||'chime';st.volume=Math.max(0,Math.min(100,Math.round(Number(fd.get('vol')))));
     st.remind={...st.remind,blocks:fd.get('rblk')||'0',quests:fd.get('rq')||'off',timer:fd.get('rt')!=='0'};lastSched='';
     save();render();toast('Settings saved')},
   (f,close)=>{
@@ -2052,6 +2092,12 @@ function settingsSheet(){
     const pn=f.querySelector('#push-note'),pb=f.querySelector('[data-x=push]'),say=t=>{pn.textContent=t};
     pb.onclick=async()=>{pb.disabled=true;if(pushOn())await pushDisable(say);else await pushEnable(say);pb.disabled=false;pb.textContent=pushOn()?'Turn off':'Turn on';pb.classList.toggle('ghost',pushOn())};
     f.querySelector('[data-x=pushtest]').onclick=()=>pushTestFlow(say);
+    // alarms: hear a sound when you pick it, ▶ plays it again, the slider sets the volume (heard when you let go)
+    const vr=f.querySelector('[name=vol]'),vo=f.querySelector('.vol output'),an=f.querySelector('#alarm-note');
+    const hear=k=>{const id=f.querySelector(`[name=${k}]`).value;an.textContent=`${(ALARMS.find(a=>a[0]===id)||[])[2]||''}. When XP Life is closed, your device's notification sound plays instead.`;playAlarm(id,{preview:true,volume:vr.value/100})};
+    f.querySelectorAll('select[name=aw],select[name=ab]').forEach(sel=>sel.addEventListener('change',()=>hear(sel.name)));
+    f.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>hear(b.dataset.play));
+    vr.addEventListener('input',()=>{vo.textContent=vr.value+'%'});vr.addEventListener('change',()=>hear('aw'));
     const ab=f.querySelector('[data-x=auto]');if(ab){const show=on=>{ab.textContent=on?'Turn off':'Turn on';ab.classList.toggle('ghost',on);ab.dataset.on=on?'1':''};
       NATIVE.autostart.get().then(show);ab.onclick=async()=>{ab.disabled=true;const on=!ab.dataset.on;try{await NATIVE.autostart.set(on);show(on)}catch(e){toast('Couldn’t change this setting',true)}ab.disabled=false}}
     if(pushOn())pushDeviceStatus(say);

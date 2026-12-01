@@ -109,6 +109,8 @@ jobs:
         working-directory: native/ios/App
         run: |
           set -o pipefail
+          # Capacitor's iOS framework downloads from GitHub; that can fail now and then, so try a few times
+          for i in 1 2 3 4; do xcodebuild -resolvePackageDependencies -project App.xcodeproj -scheme App && break; [ $i = 4 ] && exit 1; echo "retrying in $((i*20))s"; sleep $((i*20)); done
           xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphoneos \
             -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" archive \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
