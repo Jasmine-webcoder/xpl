@@ -2,6 +2,7 @@
 // starts, pauses, resumes or changes phase, and Native.live.end() when it stops (native/src/native.js).
 // iOS 16.2 or newer; on older iPhones these calls do nothing.
 import Foundation
+import UIKit
 import Capacitor
 import ActivityKit
 
@@ -15,19 +16,23 @@ public class LiveTimerPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "end", returnType: CAPPluginReturnPromise)
     ]
 
-    /// Whether Live Activities can be shown (iOS 16.2+, and not turned off in Settings → XP Life).
+    /// Whether Live Activities can be shown (iOS 16.2+, and not turned off in Settings → XP Life), with details
+    /// for the status line in XP Life's Settings.
     @objc func available(_ call: CAPPluginCall) {
+        let os = UIDevice.current.systemVersion
         if #available(iOS 16.2, *) {
-            call.resolve(["value": ActivityAuthorizationInfo().areActivitiesEnabled])
+            let enabled = ActivityAuthorizationInfo().areActivitiesEnabled
+            call.resolve(["value": enabled, "enabled": enabled, "supported": true, "os": os,
+                          "count": Activity<TimerActivityAttributes>.activities.count])
         } else {
-            call.resolve(["value": false])
+            call.resolve(["value": false, "enabled": false, "supported": false, "os": os, "count": 0])
         }
     }
 
     /// Show the timer, or update the one already showing.
     @objc func sync(_ call: CAPPluginCall) {
         guard #available(iOS 16.2, *) else {
-            call.resolve(["shown": false])
+            call.resolve(["shown": false, "reason": "old-ios", "count": 0])
             return
         }
         func date(_ key: String) -> Date? {
@@ -55,18 +60,21 @@ public class LiveTimerPlugin: CAPPlugin, CAPBridgedPlugin {
                 for extra in current.dropFirst() {
                     await extra.end(nil, dismissalPolicy: .immediate)
                 }
-                call.resolve(["shown": true])
+                call.resolve(["shown": true, "reason": "updated", "count": Activity<TimerActivityAttributes>.activities.count,
+                              "state": String(describing: first.activityState)])
                 return
             }
             guard ActivityAuthorizationInfo().areActivitiesEnabled else {
-                call.resolve(["shown": false])
+                call.resolve(["shown": false, "reason": "disabled", "count": 0])
                 return
             }
             do {
-                _ = try Activity.request(attributes: TimerActivityAttributes(), content: content, pushType: nil)
-                call.resolve(["shown": true])
+                let activity = try Activity.request(attributes: TimerActivityAttributes(), content: content, pushType: nil)
+                // read back what iOS holds now, so the app can say whether it really took it
+                call.resolve(["shown": true, "reason": "started", "count": Activity<TimerActivityAttributes>.activities.count,
+                              "state": String(describing: activity.activityState)])
             } catch {
-                call.reject("Couldn't show the timer on the Lock Screen: \(error.localizedDescription)")
+                call.reject("iOS refused the Live Activity: \(String(describing: error))")
             }
         }
     }

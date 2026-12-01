@@ -84,7 +84,7 @@ function capacitorBridge() {
     update: { check: () => latest(platform), canInstall: false },
     onBack(cb) { backCb = cb; },
     // show / update the running timer on the Lock Screen (state: see liveState() in index.html), or remove it
-    live: { sync: state => LiveTimer.sync(state), end: () => LiveTimer.end(), available: () => LiveTimer.available().then(r => !!(r && r.value)) },
+    live: { sync: state => LiveTimer.sync(state), end: () => LiveTimer.end(), available: () => LiveTimer.available() },
     pop: null
   };
 }

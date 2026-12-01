@@ -34,7 +34,11 @@ public class LiveTimerPlugin extends Plugin {
     @PluginMethod
     public void available(PluginCall call) {
         JSObject r = new JSObject();
-        r.put("value", canNotify());
+        boolean ok = canNotify();
+        r.put("value", ok);
+        r.put("enabled", ok);
+        r.put("supported", true);
+        r.put("os", Build.VERSION.RELEASE);
         call.resolve(r);
     }
 
@@ -45,6 +49,7 @@ public class LiveTimerPlugin extends Plugin {
         JSObject r = new JSObject();
         if (!canNotify()) {
             r.put("shown", false);
+            r.put("reason", "no-permission");
             call.resolve(r);
             return;
         }
@@ -90,6 +95,7 @@ public class LiveTimerPlugin extends Plugin {
             // already over: nothing to show until the app catches up
             NotificationManagerCompat.from(ctx).cancel(ID);
             r.put("shown", false);
+            r.put("reason", "over");
             call.resolve(r);
             return;
         } else {
@@ -98,6 +104,7 @@ public class LiveTimerPlugin extends Plugin {
         }
         NotificationManagerCompat.from(ctx).notify(ID, b.build());
         r.put("shown", true);
+        r.put("reason", "shown");
         call.resolve(r);
     }
 

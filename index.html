@@ -377,7 +377,16 @@ function liveTick(){if(!NATIVE||!NATIVE.live||!S)return;const t=S.timer,active=!
   const sig=active?[t.running,t.startedAt,t.acc,t.duration,t.phase,t.mode,t.skillId,sk&&sk.name,sk&&sk.emoji].join('|'):'';
   if(sig===liveSig)return;liveSig=sig;
   if(!active){NATIVE.live.end().catch(()=>{});return}
-  NATIVE.live.sync(liveState()).catch(e=>console.warn('live timer',e))}
+  NATIVE.live.sync(liveState()).then(r=>liveResult(r)).catch(e=>liveResult(null,e))}
+// what the phone answered (shown in Settings → Lock Screen timer); if it didn't show, try again a little later
+function liveText(r,e){if(e)return'Last try failed: '+String(e&&(e.message||e.errorMessage)||e).slice(0,200);
+  if(r&&r.shown)return`Showing ✓${r.count!=null?` (${r.count} active${r.state?', '+r.state:''})`:''}`;
+  return({disabled:'Not shown: Live Activities are off for XP Life','old-ios':'Not shown: needs iOS 16.2 or newer','no-permission':'Not shown: notifications are off for XP Life',over:'Not shown: that round was already over'})[r&&r.reason]||'Not shown'}
+let liveRetryT=0;
+function liveResult(r,e){const ok=!e&&!!(r&&r.shown);UI.live={at:Date.now(),ok,text:liveText(r,e)};if(e)console.warn('live timer',e);
+  const n=$('#live-note');if(n)n.textContent=UI.live.text;
+  clearTimeout(liveRetryT);if(!ok&&!(r&&r.reason==='over'))liveRetryT=setTimeout(()=>{liveSig=null},20000)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&UI.live&&!UI.live.ok)liveSig=null});
 function updateTimerUI(){const t=S.timer;const pill=$('#tpill');popUpdate();liveTick();
   if(t&&(t.running||t.acc>0)){const v=t.mode==='stopwatch'?elapsed():t.duration-elapsed();if(pill){pill.classList.remove('hidden');pill.textContent=(t.running?'⏱ ':'⏸ ')+fmtClock(v)}}
   else if(pill)pill.classList.add('hidden');
@@ -2061,6 +2070,9 @@ function settingsSheet(){
     ${hasBackup()?`<button type="button" class="btn sm ghost mt-8" data-x="restore">Restore data from before the last cloud download</button>`:''}
     <div class="faint fs-80 mt-6">Focus and break lengths are set on the timer on Home.</div>
     <label class="f">Gold lost per skill day with no time logged</label><input type="number" name="penalty" value="${st.penalty}" min="0" max="1000">
+    ${NATIVE&&NATIVE.live?`<label class="f">${NATIVE.platform==='ios'?'Lock Screen timer':'Timer in notifications'}</label><div class="rem">
+      <div class="rem-row"><span id="live-status" class="fs-80">Checking…</span><button type="button" class="btn sm ghost" data-x="livetest">Test</button></div>
+      <div class="faint fs-78" id="live-note">${esc(UI.live?UI.live.text:NATIVE.platform==='ios'?'Start a timer and lock your phone to see it on the Lock Screen and in the Dynamic Island.':'Start a timer to see it in your notifications and on the lock screen.')}</div></div>`:''}
     <label class="f">Timer alarms</label><div class="rem alarms">
       <div class="rem-row"><span>Focus or countdown done</span><div class="row-g"><select name="aw">${ALARMS.map(([v,l])=>`<option value="${v}"${(st.alarmWork||'arcade')===v?' selected':''}>${l}</option>`).join('')}</select><button type="button" class="btn sm ghost" data-play="aw" aria-label="Play the focus-done sound">▶</button></div></div>
       <div class="rem-row"><span>Break over</span><div class="row-g"><select name="ab">${ALARMS.map(([v,l])=>`<option value="${v}"${(st.alarmBreak||'chime')===v?' selected':''}>${l}</option>`).join('')}</select><button type="button" class="btn sm ghost" data-play="ab" aria-label="Play the break-over sound">▶</button></div></div>
@@ -2092,6 +2104,19 @@ function settingsSheet(){
     const pn=f.querySelector('#push-note'),pb=f.querySelector('[data-x=push]'),say=t=>{pn.textContent=t};
     pb.onclick=async()=>{pb.disabled=true;if(pushOn())await pushDisable(say);else await pushEnable(say);pb.disabled=false;pb.textContent=pushOn()?'Turn off':'Turn on';pb.classList.toggle('ghost',pushOn())};
     f.querySelector('[data-x=pushtest]').onclick=()=>pushTestFlow(say);
+    // Lock Screen timer: what the phone says, and a 1-minute test
+    const ls=f.querySelector('#live-status'),lt=f.querySelector('[data-x=livetest]');
+    if(ls){const ios=NATIVE.platform==='ios';
+      NATIVE.live.available().then(a=>{a=a||{};ls.textContent=ios?(!a.supported?`Needs iOS 16.2 or newer (this iPhone: iOS ${a.os||'?'})`:!a.enabled?'Off: turn on iPhone Settings → XP Life → Live Activities':`Ready ✓ (iOS ${a.os}${a.count?`, ${a.count} showing`:''})`)
+        :(a.value?`Ready ✓ (Android ${a.os||''})`:'Off: allow notifications for XP Life in Android Settings → Apps → XP Life')}).catch(e=>{ls.textContent='Not available: '+String(e&&e.message||e).slice(0,160)});
+      lt.onclick=async()=>{lt.disabled=true;const note=f.querySelector('#live-note');note.textContent='Testing…';
+        try{if(!ios)await NATIVE.notify.allow();const t=S.timer,active=t&&(t.running||t.acc>0);let r;
+          if(active)r=await NATIVE.live.sync(liveState());
+          else{const now=Date.now();r=await NATIVE.live.sync({title:'XP Life',emoji:'⏱',label:'Test',mode:'countdown',running:true,endsAt:now+60000,startedAt:now,shown:60,total:60,progress:0});
+            setTimeout(()=>{const x=S.timer;if(!(x&&(x.running||x.acc>0)))NATIVE.live.end().catch(()=>{})},60000)}
+          liveResult(r);note.textContent=UI.live.text+(UI.live.ok?(ios?'. Lock your phone to see it (it goes away after a minute).':'. Pull down your notifications to see it.'):'')}
+        catch(e){liveResult(null,e);note.textContent=UI.live.text}
+        lt.disabled=false}}
     // alarms: hear a sound when you pick it, ▶ plays it again, the slider sets the volume (heard when you let go)
     const vr=f.querySelector('[name=vol]'),vo=f.querySelector('.vol output'),an=f.querySelector('#alarm-note');
     const hear=k=>{const id=f.querySelector(`[name=${k}]`).value;an.textContent=`${(ALARMS.find(a=>a[0]===id)||[])[2]||''}. When XP Life is closed, your device's notification sound plays instead.`;playAlarm(id,{preview:true,volume:vr.value/100})};
