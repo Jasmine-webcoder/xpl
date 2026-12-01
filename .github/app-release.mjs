@@ -53,4 +53,6 @@ if (base && platforms.ios && has(out, P.ios.file)) {
   }, null, 2));
 }
 if (Object.keys(updater).length) writeFileSync(join(out, 'latest.json'), JSON.stringify({ version, notes: `XP Life ${version}`, pub_date: date, platforms: updater }, null, 2));
+// no desktop app built this time: the previous self-update list still describes the desktop files that were carried over
+else if (has(prev, 'latest.json')) copyFileSync(join(prev, 'latest.json'), join(out, 'latest.json'));
 console.log(JSON.stringify(platforms, null, 2));
