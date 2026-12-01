@@ -1059,3 +1059,49 @@ nav.tabs .more-b.on{color:var(--accent)}
 .rem-list{max-height:220px;overflow-y:auto;overscroll-behavior:contain;position:relative}
 .rem-row .btn{white-space:nowrap;flex:none}
 #push-note{min-height:1.2em;line-height:1.4}
+
+/* =====================================================================
+   23. Skill tree topics, file import, "Time's up" window, session editing
+   ===================================================================== */
+/* topics: a titled pixel shape in the tree */
+.tnode.topic .tn-body{cursor:grab}
+.tshape{position:relative;width:96px;min-height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:9px 8px;text-align:center;
+  background:color-mix(in srgb,var(--tc) 34%,#160d2a);box-shadow:inset 0 -4px 0 color-mix(in srgb,var(--tc) 60%,#000);clip-path:var(--cut)}
+.tshape b{font-size:.74rem;line-height:1.2;color:#fff;word-break:break-word;font-weight:600}
+.tshape small{font-size:.6rem;color:rgba(255,255,255,.72)}
+.tshape.sh-pill{clip-path:var(--round-l);padding:10px 12px}
+.tshape.sh-circle{width:88px;min-height:88px;height:88px;clip-path:var(--round-l);border-radius:0;padding:12px}
+.tshape.sh-circle{clip-path:polygon(30% 0,70% 0,70% 4%,82% 4%,82% 9%,91% 9%,91% 18%,96% 18%,96% 30%,100% 30%,100% 70%,96% 70%,96% 82%,91% 82%,91% 91%,82% 91%,82% 96%,70% 96%,70% 100%,30% 100%,30% 96%,18% 96%,18% 91%,9% 91%,9% 82%,4% 82%,4% 70%,0 70%,0 30%,4% 30%,4% 18%,9% 18%,9% 9%,18% 9%,18% 4%,30% 4%)}
+.tshape.sh-diamond{width:96px;min-height:96px;height:96px;padding:22px 18px;clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+.tshape.sh-diamond b{font-size:.66rem}
+.tnode.topic.locked .tshape{opacity:.55}
+.tnode.topic.sel .tshape{box-shadow:inset 0 0 0 3px var(--accent2)}
+.tnode.topic .tn-del{left:auto;right:-8px}
+.tn-ed{position:absolute;top:-6px;left:4px;z-index:2;width:24px;height:24px;display:grid;place-items:center;padding:0;font-size:.8rem;clip-path:var(--cut-s);background:#3a2470;color:#e9d8ff;opacity:.85}
+.tn-ed::before{content:'';position:absolute;inset:-6px}
+.tn-ed:hover{background:var(--lav);color:var(--ink);opacity:1}
+.tnode.topic .tn-ed{left:-8px}
+@media (hover:hover){.tnode:not(.topic) .tn-ed{opacity:0}.tnode:hover .tn-ed,.tn-ed:focus-visible{opacity:1}}
+/* import sheet */
+.imp-file{display:block;width:100%;margin:12px 0 4px;padding:12px;background:rgba(0,0,0,.3);border:2px dashed rgba(169,125,255,.45);color:var(--muted);font-size:.85rem}
+.imp-err{color:#ff9fb4;font-size:.85rem;min-height:1.1em;margin:4px 0}
+.imp-prev{max-height:260px;overflow-y:auto;margin:8px 0 4px;padding:8px 10px;background:rgba(0,0,0,.25);border-radius:8px}
+.imp-row{display:flex;align-items:center;gap:8px;padding:3px 0 3px calc(var(--d) * 16px);font-size:.84rem}
+.imp-row i{font-style:normal;color:var(--accent);width:12px;text-align:center}
+.imp-row.topic i{color:var(--amber)}
+.imp-row.topic span{color:var(--amber)}
+.imp-row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.imp-row small{color:var(--faint);font-size:.72rem}
+/* the "Time's up" window */
+.sheet.timeup{text-align:center;padding-top:28px;border:2px solid var(--amber)}
+.tu-big{font-family:var(--pxf);font-size:2.6rem;line-height:1;color:var(--amber);letter-spacing:.04em;word-spacing:.3em;text-shadow:4px 4px 0 #3b1f6e;animation:tu-pop .5s steps(5)}
+.tu-sub{margin-top:14px;font-size:.95rem;color:var(--text);line-height:1.45}
+.tu-note{margin-top:8px;font-size:.88rem;color:var(--accent)}
+.sheet.timeup .acts{justify-content:center}
+@keyframes tu-pop{0%{transform:scale(.6)}60%{transform:scale(1.12)}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.tu-big{animation:none}}
+/* session editing + skill history */
+.logsheet input[type=date],.logsheet input[type=time]{width:100%;border-radius:4px;border:2px solid rgba(255,255,255,.08);background:rgba(0,0,0,.35);padding:10px 12px;color:var(--text);color-scheme:dark}
+.slog{max-height:240px;overflow-y:auto;padding:0 4px;background:rgba(0,0,0,.18);border-radius:8px}
+.slog .sl-d{font-size:.8rem;min-width:64px}
+.slog .sl-d small{color:var(--faint)}
