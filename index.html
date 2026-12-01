@@ -218,7 +218,8 @@ function showCeleb(big,sub){const c=document.createElement('div');c.className='c
 function vibrate(p){try{if(NATIVE)NATIVE.vibrate(p);else navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 let actx=null;
 const vol=()=>{const v=S&&S.settings&&S.settings.volume;return v==null?.7:Math.max(0,Math.min(100,+v))/100};
-function audio(){actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume().catch(()=>{});return actx}
+function audio(){try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(e){}   // Safari 17+: play in Silent mode too
+  actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume().catch(()=>{});return actx}
 function beep(notes=[880,660,880]){if(!S.settings.sound)return;try{audio();const t0=actx.currentTime;
   notes.forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(actx.destination);
     const t=t0+i*.14;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.18*vol()+.0001,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.start(t);o.stop(t+.4)})}catch(e){}}
@@ -263,9 +264,9 @@ function T(){if(!S.timer)S.timer={mode:'pomo',skillId:S.skills[0]?.id||'',runnin
 const elapsed=()=>{const t=T();return t.acc+(t.running?Date.now()-t.startedAt:0)};
 function timerStart(){const t=T();if(t.running)return;try{audio()}catch(e){}t.running=true;t.startedAt=Date.now();save();pushSyncSoon();render();
   try{if(!NATIVE&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}
-  // Android 13+: the running timer is a notification, so ask once (then show it straight away)
-  try{if(NATIVE&&NATIVE.live&&NATIVE.platform==='android'&&!localStorage.getItem('xplife.liveAsked')){localStorage.setItem('xplife.liveAsked','1');
-    NATIVE.notify.allow().then(ok=>{if(ok)liveSig=null}).catch(()=>{})}}catch(e){}}
+  // phones: the "timer done" alarm is a notification (and on Android so is the running timer), so ask once
+  try{if(NATIVE&&NATIVE.mobile&&!localStorage.getItem('xplife.liveAsked')){localStorage.setItem('xplife.liveAsked','1');
+    NATIVE.notify.allow().then(ok=>{if(ok){liveSig=null;lastLocal='';localSync(true)}}).catch(()=>{})}}catch(e){}}
 function timerPause(){const t=T();if(!t.running)return;t.acc=elapsed();t.running=false;save();pushSyncSoon();render()}
 function timerReset(keepPhase){const t=T();t.running=false;t.acc=0;
   if(!keepPhase&&t.mode==='pomo'){t.phase='work'}
@@ -2077,7 +2078,7 @@ function settingsSheet(){
       <div class="rem-row"><span>Focus or countdown done</span><div class="row-g"><select name="aw">${ALARMS.map(([v,l])=>`<option value="${v}"${(st.alarmWork||'arcade')===v?' selected':''}>${l}</option>`).join('')}</select><button type="button" class="btn sm ghost" data-play="aw" aria-label="Play the focus-done sound">▶</button></div></div>
       <div class="rem-row"><span>Break over</span><div class="row-g"><select name="ab">${ALARMS.map(([v,l])=>`<option value="${v}"${(st.alarmBreak||'chime')===v?' selected':''}>${l}</option>`).join('')}</select><button type="button" class="btn sm ghost" data-play="ab" aria-label="Play the break-over sound">▶</button></div></div>
       <div class="rem-row"><span>Volume</span><div class="vol"><input type="range" name="vol" min="0" max="100" step="5" value="${st.volume==null?70:st.volume}" aria-label="Alarm volume"><output>${st.volume==null?70:st.volume}%</output></div></div>
-      <div class="faint fs-78" id="alarm-note">${esc((ALARMS.find(a=>a[0]===(st.alarmWork||'arcade'))||[])[2]||'')}. When XP Life is closed, your device's notification sound plays instead.</div></div>
+      <div class="faint fs-78" id="alarm-note">${esc((ALARMS.find(a=>a[0]===(st.alarmWork||'arcade'))||[])[2]||'')}. ${NATIVE&&NATIVE.mobile?'Plays even in Silent mode while XP Life is open. When it’s closed, the “timer done” notification plays this sound (on iPhone, Silent mode only vibrates).':'When XP Life is closed, your device’s notification sound plays instead.'}</div></div>
     <label class="f">Sound effects</label><div class="seg"><button type="button" data-s="1" class="${st.sound?'on':''}">On</button><button type="button" data-s="0" class="${st.sound?'':'on'}">Off</button></div><input type="hidden" name="sound" value="${st.sound?1:0}">
     <label class="f">Reminders</label><div class="rem">
       <div class="rem-row"><span>Notifications on this device</span><button type="button" class="btn sm ${pushOn()?'ghost':''}" data-x="push">${pushOn()?'Turn off':'Turn on'}</button></div>
@@ -2119,7 +2120,7 @@ function settingsSheet(){
         lt.disabled=false}}
     // alarms: hear a sound when you pick it, ▶ plays it again, the slider sets the volume (heard when you let go)
     const vr=f.querySelector('[name=vol]'),vo=f.querySelector('.vol output'),an=f.querySelector('#alarm-note');
-    const hear=k=>{const id=f.querySelector(`[name=${k}]`).value;an.textContent=`${(ALARMS.find(a=>a[0]===id)||[])[2]||''}. When XP Life is closed, your device's notification sound plays instead.`;playAlarm(id,{preview:true,volume:vr.value/100})};
+    const hear=k=>{const id=f.querySelector(`[name=${k}]`).value;an.textContent=`${(ALARMS.find(a=>a[0]===id)||[])[2]||''}. ${NATIVE&&NATIVE.mobile?'Plays even in Silent mode while XP Life is open. When it’s closed, the “timer done” notification plays this sound (on iPhone, Silent mode only vibrates).':'When XP Life is closed, your device’s notification sound plays instead.'}`;playAlarm(id,{preview:true,volume:vr.value/100})};
     f.querySelectorAll('select[name=aw],select[name=ab]').forEach(sel=>sel.addEventListener('change',()=>hear(sel.name)));
     f.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>hear(b.dataset.play));
     vr.addEventListener('input',()=>{vo.textContent=vr.value+'%'});vr.addEventListener('change',()=>hear('aw'));
@@ -2273,14 +2274,14 @@ const PUSH_TOK='xplife.pushTok';
 const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}},lsDel=k=>{try{localStorage.removeItem(k)}catch(e){}};
 const remindAt=(k,m)=>{const d=parseKey(k);d.setHours(0,m,0,0);return d.getTime()};
 function buildSchedule(now){const rs=S.settings.remind||{},t0=dkey(),end=now+7*864e5,out=[];
-  const add=(at,title,body,tag,url)=>{if(at>now-60000&&at<=end)out.push({at,title,body,tag,url})};
+  const add=(at,title,body,tag,url,x)=>{if(at>now-60000&&at<=end)out.push({at,title,body,tag,url,...(x||{})})};
   for(const h of S.habits||[])if(h.remind!=null)for(let i=0;i<7;i++){const k=addDays(t0,i);if(habitDue(h,k)&&!habitDone(h,k))add(remindAt(k,h.remind),`${h.emoji} ${h.name}`,'Time for your daily habit. Tap to tick it off.',`h-${h.id}-${k}`,'./?v=home')}
   if(rs.blocks!=null&&rs.blocks!=='off'){const off=+rs.blocks||0;
     for(const o of occurrences(t0,addDays(t0,7))){const e=o.e;if(e.allDay)continue;const sk=getSkill(e.skillId);
       add(remindAt(o.d,e.start)-off*60000,`${sk?sk.emoji+' ':''}${e.title}`,`${fmtRange(e.start,e.end)} · ${off?`starts in ${off} min`:'starting now'}`,`b-${e.id}-${o.d}`,'./?v=cal')}}
   if(rs.quests!=null&&rs.quests!=='off')for(let i=0;i<7;i++){const k=addDays(t0,i),q=questsDue(k,k);if(q.length)add(remindAt(k,+rs.quests),'⚔️ Quests due today',q.slice(0,3).map(n=>n.title).join(', ')+(q.length>3?` and ${q.length-3} more`:''),`q-${k}`,'./?v=tasks')}
   const t=S.timer;if(rs.timer!==false&&t&&t.running&&t.mode!=='stopwatch'){const w=t.mode==='pomo'&&t.phase==='work',br=t.mode==='pomo'&&!w;
-    add(t.startedAt+t.duration-t.acc,w?'⏱ Focus round done':br?'☕ Break over':'⏱ Countdown finished',w?'Nice work. Time for a break.':br?'Ready for the next focus round?':'Time is up.','timer','./?v=home')}
+    add(t.startedAt+t.duration-t.acc,w?'⏱ Focus round done':br?'☕ Break over':'⏱ Countdown finished',w?'Nice work. Time for a break.':br?'Ready for the next focus round?':'Time is up.','timer','./?v=home',{sound:alarmFor(br?'break':'work')})}
   if(UI.pushTest&&UI.pushTest>now-5*60000)out.push({at:UI.pushTest,title:'XP Life',body:'Test reminder: notifications work on this device 🎉',tag:'test',url:'./?v=home'});
   return out.sort((a,b)=>a.at-b.at).slice(0,200)}
 var pushSyncT=0,lastSched='';   // var: save() can run during start-up, before this line
@@ -2295,8 +2296,9 @@ function pushSyncSoon(){if(NATIVE)localSync();if(S.settings.remind&&S.settings.r
    (function declarations and var: save() can call schedulePushSync during start-up, before these lines run) */
 var localT=0,lastLocal='';
 function localSoon(){if(!NATIVE)return;clearTimeout(localT);localT=setTimeout(localSync,1500)}
-async function localSync(force){if(!NATIVE||!pushOn())return 0;clearTimeout(localT);localT=0;
-  const items=buildSchedule(Date.now()).filter(i=>i.tag!=='test');
+async function localSync(force){if(!NATIVE||!NATIVE.mobile&&!pushOn())return 0;clearTimeout(localT);localT=0;
+  // phones: "timer done" always rings with your alarm sound (unless Timer finished is Off); everything else needs Turn on
+  const items=buildSchedule(Date.now()).filter(i=>i.tag!=='test'&&(pushOn()||i.tag==='timer'));
   if(UI.localTest&&UI.localTest>Date.now())items.unshift({at:UI.localTest,title:'XP Life',body:'Test reminder: notifications work on this device 🎉',tag:'test',url:'./?v=home'});
   const j=JSON.stringify(items);if(!force&&j===lastLocal)return items.length;lastLocal=j;
   try{return await NATIVE.notify.set(items)}catch(e){lastLocal='';console.warn('reminders',e);return 0}}

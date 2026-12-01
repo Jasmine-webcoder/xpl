@@ -37,6 +37,9 @@ async function latest(platform) {
   } catch (e) { return null; }
 }
 
+// the timer alarm sounds bundled with the phone apps (tools/make-sounds.mjs); same ids as ALARMS in index.html
+const TIMER_SOUNDS = [['klaxon', 'Klaxon'], ['alarm', 'Alarm clock'], ['arcade', 'Level up'], ['chime', 'Chime'], ['bells', 'Soft bells'], ['none', 'Silent']];
+
 // XP Life's own plugin: the running timer outside the app (iPhone Live Activity, Android ongoing notification)
 const LiveTimer = registerPlugin('LiveTimer');
 
@@ -49,7 +52,10 @@ function capacitorBridge() {
     if (!url) return; if (tapCb) tapCb(url); else pendingTap = url;
   });
   if (platform === 'android') {
-    LocalNotifications.createChannel({ id: 'reminders', name: 'Reminders', description: 'Habits, calendar blocks, quests and the timer', importance: 4, vibration: true }).catch(() => {});
+    LocalNotifications.createChannel({ id: 'reminders', name: 'Reminders', description: 'Habits, calendar blocks and quests', importance: 4, vibration: true }).catch(() => {});
+    // "timer done": Android ties a notification's sound to its channel, so one channel per alarm sound (files in res/raw)
+    for (const [id, name] of TIMER_SOUNDS) LocalNotifications.createChannel({ id: 'timer_' + id, name: 'Timer done: ' + name, description: 'Plays when your timer finishes',
+      importance: id === 'none' ? 2 : 4, vibration: id !== 'none', ...(id === 'none' ? {} : { sound: 'alarm_' + id + '.wav' }) }).catch(() => {});
     App.addListener('backButton', () => { if (!(backCb && backCb())) App.minimizeApp().catch(() => {}); });
   }
   return {
@@ -65,7 +71,9 @@ function capacitorBridge() {
         if (list.length) await LocalNotifications.schedule({
           notifications: list.map(i => ({
             id: idOf(i.tag), title: i.title, body: i.body, extra: { url: i.url || './' },
-            schedule: { at: new Date(i.at), allowWhileIdle: true }, channelId: 'reminders',
+            schedule: { at: new Date(i.at), allowWhileIdle: true },
+            // the timer's own alarm sound (iPhone: a file in the app; Android: its channel); other reminders: the usual channel
+            ...(i.sound ? { channelId: 'timer_' + i.sound, ...(i.sound !== 'none' ? { sound: 'alarm_' + i.sound + '.wav' } : {}) } : { channelId: 'reminders' }),
             smallIcon: 'ic_stat_xp', iconColor: '#a97dff'
           }))
         });

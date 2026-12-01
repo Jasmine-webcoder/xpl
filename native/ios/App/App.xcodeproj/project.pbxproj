@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		070F72020C655423F7047C1B /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DC2DB78E1DEFF51C3457463 /* MainViewController.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
+		3B5000385B1E0987DFEF2B5A /* alarm_chime.wav in Resources */ = {isa = PBXBuildFile; fileRef = EA7DE0909FB5D523ACF9AAEC /* alarm_chime.wav */; };
 		4D22ABE92AF431CB00220026 /* CapApp-SPM in Frameworks */ = {isa = PBXBuildFile; productRef = 4D22ABE82AF431CB00220026 /* CapApp-SPM */; };
 		50379B232058CBB4000EE86E /* capacitor.config.json in Resources */ = {isa = PBXBuildFile; fileRef = 50379B222058CBB4000EE86E /* capacitor.config.json */; };
 		504EC3081FED79650016851F /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 504EC3071FED79650016851F /* AppDelegate.swift */; };
@@ -18,9 +19,13 @@
 		50B271D11FEDC1A000F3C39B /* public in Resources */ = {isa = PBXBuildFile; fileRef = 50B271D01FEDC1A000F3C39B /* public */; };
 		56376EB43FDABA368BE927E7 /* LiveTimerPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 156E2841C8756D33D724EDCD /* LiveTimerPlugin.swift */; };
 		6CD8096B06C6EF2BF2B22C80 /* TimerActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = F053E711D65BC5C2BD7A4530 /* TimerActivityAttributes.swift */; };
+		6D72FCB78D98FCF0D8F6C8F2 /* alarm_bells.wav in Resources */ = {isa = PBXBuildFile; fileRef = B579CA9CD5FAA288CF6B0136 /* alarm_bells.wav */; };
+		7DA0D3CAC9478A5ADBA09B3D /* alarm_alarm.wav in Resources */ = {isa = PBXBuildFile; fileRef = AC2EF46A16A3CE0CB0D000C7 /* alarm_alarm.wav */; };
 		9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9582B6822FE993A50072D4E8 /* SceneDelegate.swift */; };
 		998ABDB84E7296B9CC904C6C /* LiveTimerWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 294E16BBA27ADB53D044B292 /* LiveTimerWidget.swift */; };
+		A105C60CD805ACE55168257B /* alarm_klaxon.wav in Resources */ = {isa = PBXBuildFile; fileRef = 5C482618502467DC0452EF3E /* alarm_klaxon.wav */; };
 		CD30F59690DF9B13FF387BC3 /* TimerActivityAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = F053E711D65BC5C2BD7A4530 /* TimerActivityAttributes.swift */; };
+		E75A8C0EE7C9FA2040147FCF /* alarm_arcade.wav in Resources */ = {isa = PBXBuildFile; fileRef = D145E95EE00273EC667361F4 /* alarm_arcade.wav */; };
 		FE9BADDFE7A40328FE1C95D5 /* LiveTimer.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4742E8EBFB09625E30DC7951 /* LiveTimer.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
@@ -63,8 +68,13 @@
 		504EC3111FED79650016851F /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		504EC3131FED79650016851F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		50B271D01FEDC1A000F3C39B /* public */ = {isa = PBXFileReference; lastKnownFileType = folder; path = public; sourceTree = "<group>"; };
+		5C482618502467DC0452EF3E /* alarm_klaxon.wav */ = {isa = PBXFileReference; includeInIndex = 1; path = alarm_klaxon.wav; sourceTree = "<group>"; };
 		9582B6822FE993A50072D4E8 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
+		AC2EF46A16A3CE0CB0D000C7 /* alarm_alarm.wav */ = {isa = PBXFileReference; includeInIndex = 1; path = alarm_alarm.wav; sourceTree = "<group>"; };
+		B579CA9CD5FAA288CF6B0136 /* alarm_bells.wav */ = {isa = PBXFileReference; includeInIndex = 1; path = alarm_bells.wav; sourceTree = "<group>"; };
+		D145E95EE00273EC667361F4 /* alarm_arcade.wav */ = {isa = PBXFileReference; includeInIndex = 1; path = alarm_arcade.wav; sourceTree = "<group>"; };
+		EA7DE0909FB5D523ACF9AAEC /* alarm_chime.wav */ = {isa = PBXFileReference; includeInIndex = 1; path = alarm_chime.wav; sourceTree = "<group>"; };
 		F053E711D65BC5C2BD7A4530 /* TimerActivityAttributes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimerActivityAttributes.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -122,6 +132,7 @@
 				F053E711D65BC5C2BD7A4530 /* TimerActivityAttributes.swift */,
 				156E2841C8756D33D724EDCD /* LiveTimerPlugin.swift */,
 				4DC2DB78E1DEFF51C3457463 /* MainViewController.swift */,
+				6D9B6707BF37837C9EE910EF /* sounds */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -134,6 +145,19 @@
 			);
 			name = LiveTimer;
 			path = LiveTimer;
+			sourceTree = "<group>";
+		};
+		6D9B6707BF37837C9EE910EF /* sounds */ = {
+			isa = PBXGroup;
+			children = (
+				AC2EF46A16A3CE0CB0D000C7 /* alarm_alarm.wav */,
+				D145E95EE00273EC667361F4 /* alarm_arcade.wav */,
+				B579CA9CD5FAA288CF6B0136 /* alarm_bells.wav */,
+				EA7DE0909FB5D523ACF9AAEC /* alarm_chime.wav */,
+				5C482618502467DC0452EF3E /* alarm_klaxon.wav */,
+			);
+			name = sounds;
+			path = sounds;
 			sourceTree = "<group>";
 		};
 		AD502A66FD74BCBAEA5DA05D /* iOS */ = {
@@ -242,6 +266,11 @@
 				50379B232058CBB4000EE86E /* capacitor.config.json in Resources */,
 				504EC30D1FED79650016851F /* Main.storyboard in Resources */,
 				2FAD9763203C412B000D30F8 /* config.xml in Resources */,
+				7DA0D3CAC9478A5ADBA09B3D /* alarm_alarm.wav in Resources */,
+				E75A8C0EE7C9FA2040147FCF /* alarm_arcade.wav in Resources */,
+				6D72FCB78D98FCF0D8F6C8F2 /* alarm_bells.wav in Resources */,
+				3B5000385B1E0987DFEF2B5A /* alarm_chime.wav in Resources */,
+				A105C60CD805ACE55168257B /* alarm_klaxon.wav in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

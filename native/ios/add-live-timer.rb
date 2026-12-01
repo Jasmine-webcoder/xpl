@@ -23,6 +23,13 @@ shared = file_in(app_group, 'TimerActivityAttributes.swift')
   add_source(app, file_in(app_group, name))
 end
 
+# timer alarm sounds for the "timer done" notification (made by tools/make-sounds.mjs); copied to the bundle's top level
+snd_group = app_group['sounds'] || app_group.new_group('sounds', 'sounds')
+Dir[File.join(__dir__, 'App', 'App', 'sounds', '*.wav')].sort.each do |path|
+  ref = file_in(snd_group, File.basename(path))
+  app.resources_build_phase.add_file_reference(ref, true)
+end
+
 # the extension
 ext = project.targets.find { |t| t.name == 'LiveTimer' }
 unless ext
