@@ -132,6 +132,14 @@ Sideloadly also works, but then you renew it yourself every 7 days. The App Stor
 - **Reminders** are scheduled on the device itself. They need no server, work offline, and work even when signed out. Turn them on in **Settings** → **Reminders**.
   - **Phones** keep the next ~60 reminders, so open the app at least once a week.
   - **Computers** show reminders while XP Life runs. Closing the window keeps it in the tray; **Quit** is in the tray icon's menu. **Settings** → **Start-up** opens it at sign-in.
+- **The running timer outside the app:**
+  - iPhone and iPad (iOS 16.2+): a **Live Activity** on the Lock Screen and in the Dynamic Island.
+  - Android: an ongoing notification.
+  - Both show the skill, the phase and a countdown that keeps going while XP Life is closed; "Time's up!" shows when it runs out.
+  - Pausing or stopping updates it the next time the app is open.
+  - On iPhone it can be turned off in Settings → XP Life → Live Activities.
+  - With a free Apple ID, its widget extension uses one extra App ID (the limit is 10 a week).
+  - The code is in `native/ios/App/LiveTimer/` and `LiveTimerPlugin` (iOS and Android). `native/ios/add-live-timer.rb` adds the extension to the Xcode project.
 - **Pop out** works differently on each device:
   - Windows and Linux: a small always-on-top window.
   - iPhone and iPad: the floating video player.

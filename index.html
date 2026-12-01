@@ -228,7 +228,10 @@ function notify(title,body){try{if(NATIVE||!('Notification' in window)||Notifica
 function T(){if(!S.timer)S.timer={mode:'pomo',skillId:S.skills[0]?.id||'',running:false,startedAt:0,acc:0,duration:S.settings.work*60000,phase:'work',cycles:0,cdMin:25};return S.timer}
 const elapsed=()=>{const t=T();return t.acc+(t.running?Date.now()-t.startedAt:0)};
 function timerStart(){const t=T();if(t.running)return;t.running=true;t.startedAt=Date.now();save();pushSyncSoon();render();
-  try{if(!NATIVE&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}}
+  try{if(!NATIVE&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}
+  // Android 13+: the running timer is a notification, so ask once (then show it straight away)
+  try{if(NATIVE&&NATIVE.live&&NATIVE.platform==='android'&&!localStorage.getItem('xplife.liveAsked')){localStorage.setItem('xplife.liveAsked','1');
+    NATIVE.notify.allow().then(ok=>{if(ok)liveSig=null}).catch(()=>{})}}catch(e){}}
 function timerPause(){const t=T();if(!t.running)return;t.acc=elapsed();t.running=false;save();pushSyncSoon();render()}
 function timerReset(keepPhase){const t=T();t.running=false;t.acc=0;
   if(!keepPhase&&t.mode==='pomo'){t.phase='work'}
@@ -326,7 +329,22 @@ function timeUp(o){document.querySelectorAll('.sheet.timeup').forEach(f=>f.paren
     setTimeout(()=>{const b=f.querySelector('[data-tu]');if(b)b.focus()},50)})}
 setInterval(()=>{const t=S.timer;if(t&&t.running&&t.mode!=='stopwatch'&&elapsed()>=t.duration)timerFinish();updateTimerUI();
   if(dkey()!==UI.today){UI.today=dkey();applyPenalties();render()}},250);
-function updateTimerUI(){const t=S.timer;const pill=$('#tpill');popUpdate();
+/* Phone apps: the running timer outside the app (iPhone Lock Screen + Dynamic Island Live Activity, Android
+   notification). Their clocks count by themselves, so this only sends a change: start, pause, resume, a new phase, stop. */
+var liveSig=null;   // var: updateTimerUI can run during start-up
+function liveState(){const t=T(),now=Date.now(),e=elapsed(),sw=t.mode==='stopwatch',sk=getSkill(t.skillId);
+  const phase=t.mode==='pomo'?({work:'Focus',short:'Short break',long:'Long break'}[t.phase]||'Focus'):label(t.mode);
+  const ends=t.running&&!sw?now+Math.max(0,t.duration-e):0;
+  return{title:sk?sk.name:phase,emoji:sk?sk.emoji:(t.mode==='pomo'&&t.phase!=='work'?'☕':'⏱'),label:phase,mode:t.mode,running:!!t.running,
+    endsAt:ends||null,startedAt:t.running?(sw?now-e:ends-t.duration):null,
+    shown:Math.round((sw?e:Math.max(0,t.duration-e))/1000),total:sw?0:Math.round(t.duration/1000),
+    progress:sw?(e%3600000)/3600000:(t.duration?Math.min(1,e/t.duration):0)}}
+function liveTick(){if(!NATIVE||!NATIVE.live||!S)return;const t=S.timer,active=!!t&&!!(t.running||t.acc>0),sk=active&&getSkill(t.skillId);
+  const sig=active?[t.running,t.startedAt,t.acc,t.duration,t.phase,t.mode,t.skillId,sk&&sk.name,sk&&sk.emoji].join('|'):'';
+  if(sig===liveSig)return;liveSig=sig;
+  if(!active){NATIVE.live.end().catch(()=>{});return}
+  NATIVE.live.sync(liveState()).catch(e=>console.warn('live timer',e))}
+function updateTimerUI(){const t=S.timer;const pill=$('#tpill');popUpdate();liveTick();
   if(t&&(t.running||t.acc>0)){const v=t.mode==='stopwatch'?elapsed():t.duration-elapsed();if(pill){pill.classList.remove('hidden');pill.textContent=(t.running?'⏱ ':'⏸ ')+fmtClock(v)}}
   else if(pill)pill.classList.add('hidden');
   const el=$('#tm-time');if(!el||!t)return;

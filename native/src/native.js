@@ -1,7 +1,7 @@
 // XP Life app bridge: gives index.html one small API (window.Native) for the things a plain web page can't do
 // inside the phone apps (Capacitor: Android, iOS) and the desktop apps (Tauri: Windows, Linux).
 // On the website none of this loads, and index.html works exactly as before.
-import { Capacitor, SystemBars, SystemBarsStyle } from '@capacitor/core';
+import { Capacitor, SystemBars, SystemBarsStyle, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Haptics } from '@capacitor/haptics';
 import { App } from '@capacitor/app';
@@ -36,6 +36,9 @@ async function latest(platform) {
     return p && +p.build > build() ? { build: +p.build, version: p.version || String(p.build), url: DOWNLOAD_PAGE } : null;
   } catch (e) { return null; }
 }
+
+// XP Life's own plugin: the running timer outside the app (iPhone Live Activity, Android ongoing notification)
+const LiveTimer = registerPlugin('LiveTimer');
 
 function capacitorBridge() {
   const platform = Capacitor.getPlatform();   // 'android' | 'ios'
@@ -80,6 +83,8 @@ function capacitorBridge() {
     openUrl(url) { location.href = url; },
     update: { check: () => latest(platform), canInstall: false },
     onBack(cb) { backCb = cb; },
+    // show / update the running timer on the Lock Screen (state: see liveState() in index.html), or remove it
+    live: { sync: state => LiveTimer.sync(state), end: () => LiveTimer.end(), available: () => LiveTimer.available().then(r => !!(r && r.value)) },
     pop: null
   };
 }

@@ -114,6 +114,10 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             MARKETING_VERSION=$V CURRENT_PROJECT_VERSION=$B | tail -40
           cd "$RUNNER_TEMP" && mkdir -p Payload && cp -R App.xcarchive/Products/Applications/App.app Payload/
+          # the timer's Live Activity lives in an extension inside the app: make sure it's there, with the app's version
+          x=Payload/App.app/PlugIns/LiveTimer.appex/Info.plist
+          [ -f "$x" ] || { echo "::error::LiveTimer.appex is missing from the app"; exit 1; }
+          echo "LiveTimer.appex $(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$x") ($(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$x"))"
           mkdir -p "$GITHUB_WORKSPACE/out" && zip -qry "$GITHUB_WORKSPACE/out/XP-Life-unsigned.ipa" Payload
       - uses: actions/upload-artifact@v6
         with: { name: ios, path: out/, retention-days: 3 }
