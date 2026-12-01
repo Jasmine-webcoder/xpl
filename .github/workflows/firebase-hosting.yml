@@ -22,7 +22,7 @@ jobs:
       - name: Waiting for the deploy key
         if: env.HAS_KEY != 'true'
         run: echo "::notice::Skipped. Add the FIREBASE_SERVICE_ACCOUNT secret (README, 'Put it online') to deploy to Firebase Hosting."
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         if: env.HAS_KEY == 'true'
       - name: App versions (download/version.json from the newest "Build apps" release; the app files themselves stay on GitHub)
         if: env.HAS_KEY == 'true'

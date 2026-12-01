@@ -13,7 +13,7 @@ jobs:
   keys:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with: { node-version: '22' }
       - name: Make the keys
         run: |
@@ -26,6 +26,6 @@ jobs:
           jq -n --arg ks "$(base64 -w0 xpl.jks)" --arg pass "$pass" --arg tk "$(cat tauri.key)" --arg tp "$(cat tauri.key.pub)" \
             '{note:"XP Life app signing keys. Paste ALL of this as the APP_KEYS repository secret.", androidKeystore:$ks, password:$pass, tauriKey:$tk, tauriPubkey:$tp}' > app-keys.txt
           rm -f xpl.jks tauri.key tauri.key.pub
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with: { name: app-keys, path: app-keys.txt, retention-days: 1 }
       - run: echo "::notice::Done. Download 'app-keys' below (Artifacts), then add app-keys.txt's text as the APP_KEYS secret. README → Apps → Signing keys."
