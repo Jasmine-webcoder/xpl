@@ -29,6 +29,8 @@
 'use strict';
 /* ---------- helpers ---------- */
 const $=(s,r=document)=>r.querySelector(s);
+// Inside the phone and desktop apps (native/), native.js gives us window.Native; on the website it's null.
+const NATIVE=window.Native||null;
 const uid=()=>Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad=n=>String(n).padStart(2,'0');
@@ -213,12 +215,12 @@ function applyPenalties(){
 /* ---------- feedback ---------- */
 function toast(msg,bad){const t=document.createElement('div');t.className='toast'+(bad?' bad':'');t.textContent=msg;$('#toasts').appendChild(t);setTimeout(()=>{t.style.transition='opacity .4s';t.style.opacity=0;setTimeout(()=>t.remove(),400)},2400)}
 function showCeleb(big,sub){const c=document.createElement('div');c.className='celebrate';c.innerHTML=`<div><div class="big">${esc(big)}</div><div class="sub">${esc(sub)}</div></div>`;document.body.appendChild(c);beep([523,659,784,1046]);vibrate([30,40,60]);setTimeout(()=>{c.style.transition='opacity .5s';c.style.opacity=0;setTimeout(()=>c.remove(),500)},2200)}
-function vibrate(p){try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
+function vibrate(p){try{if(NATIVE)NATIVE.vibrate(p);else navigator.vibrate&&navigator.vibrate(p)}catch(e){}}
 let actx=null;
 function beep(notes=[880,660,880]){if(!S.settings.sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const t0=actx.currentTime;
   notes.forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(actx.destination);
     const t=t0+i*.14;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.18,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.start(t);o.stop(t+.4)})}catch(e){}}
-function notify(title,body){try{if(!('Notification' in window)||Notification.permission!=='granted'||!document.hidden)return;const o={body,icon:'icon-192.png',tag:'timer'};
+function notify(title,body){try{if(NATIVE||!('Notification' in window)||Notification.permission!=='granted'||!document.hidden)return;const o={body,icon:'icon-192.png',tag:'timer'};
   if(navigator.serviceWorker&&navigator.serviceWorker.controller)navigator.serviceWorker.ready.then(r=>r.showNotification(title,o)).catch(()=>{});else new Notification(title,o)}catch(e){}}
 
 
@@ -226,7 +228,7 @@ function notify(title,body){try{if(!('Notification' in window)||Notification.per
 function T(){if(!S.timer)S.timer={mode:'pomo',skillId:S.skills[0]?.id||'',running:false,startedAt:0,acc:0,duration:S.settings.work*60000,phase:'work',cycles:0,cdMin:25};return S.timer}
 const elapsed=()=>{const t=T();return t.acc+(t.running?Date.now()-t.startedAt:0)};
 function timerStart(){const t=T();if(t.running)return;t.running=true;t.startedAt=Date.now();save();pushSyncSoon();render();
-  try{if('Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}}
+  try{if(!NATIVE&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}}
 function timerPause(){const t=T();if(!t.running)return;t.acc=elapsed();t.running=false;save();pushSyncSoon();render()}
 function timerReset(keepPhase){const t=T();t.running=false;t.acc=0;
   if(!keepPhase&&t.mode==='pomo'){t.phase='work'}
@@ -242,7 +244,8 @@ function timerStopOrSkip(){const t=T();if(t.mode==='pomo'&&t.phase!=='work'){t.p
 let POP=null;
 const canDocPip=()=>'documentPictureInPicture' in window;
 const canVidPip=()=>{const v=document.createElement('video');return!!((document.pictureInPictureEnabled&&v.requestPictureInPicture)||typeof v.webkitSetPresentationMode==='function')&&!!HTMLCanvasElement.prototype.captureStream};
-const canPop=()=>canDocPip()||canVidPip();
+// apps: the desktop app opens its own always-on-top window; iPhone/iPad can use the video player; Android can't
+const canPop=()=>NATIVE?(!!NATIVE.pop||(NATIVE.platform==='ios'&&canVidPip())):(canDocPip()||canVidPip());
 function timerState(){const t=T(),e=elapsed(),active=t.running||t.acc>0;let shown,pct;
   if(t.mode==='stopwatch'){shown=e;pct=(e%3600000)/3600000}else{shown=t.duration-e;pct=t.duration?Math.min(1,e/t.duration):0}
   const label=t.mode==='pomo'?({work:'Focus',short:'Short break',long:'Long break'}[t.phase]):t.mode==='stopwatch'?'Stopwatch':'Countdown';
@@ -260,10 +263,19 @@ const POP_CSS=()=>`@font-face{font-family:"ArcadeClassic";src:url(${popFont('Arc
   button.g{color:#efe9ff;background:linear-gradient(to top,rgba(0,0,0,.35) 3px,rgba(255,255,255,.1) 3px)}button[hidden]{display:none}`;
 async function popTimer(){
   if(POP&&POP.kind==='doc'&&POP.win&&!POP.win.closed){POP.win.focus();return}
+  if(NATIVE&&NATIVE.pop){popNative();return}
   if(POP&&POP.kind==='vid'&&document.pictureInPictureElement)return;
   if(canDocPip()){try{popDoc(await documentPictureInPicture.requestWindow({width:240,height:290}));return}catch(e){console.warn('doc pip',e)}}
   if(canVidPip()){try{await popVideo();return}catch(e){console.warn('video pip',e);popClear()}}
-  toast('This browser can’t pop the timer out. Try Chrome, Edge or Safari.',true)}
+  toast(NATIVE?'The timer can’t pop out on this device.':'This browser can’t pop the timer out. Try Chrome, Edge or Safari.',true)}
+// Desktop app: the mini window is a separate window we can't reach into, so popDoc draws into an off-screen copy
+// and each update is sent across; its buttons come back as clicks on that copy.
+async function popNative(){const d=document.implementation.createHTMLDocument('');let ivs=[];
+  const win={document:d,closed:false,setInterval:(fn,ms)=>{const i=setInterval(fn,ms);ivs.push(i);return i},addEventListener(){},focus:()=>NATIVE.pop.focus()};
+  popDoc(win);POP.mirror=true;let last='';
+  POP.send=()=>{const body=d.body.innerHTML;if(body===last)return;last=body;NATIVE.pop.send({body,title:d.title})};
+  try{await NATIVE.pop.open({head:{css:POP_CSS()},onCmd:id=>{const b=d.getElementById(id);if(b){b.click();last=''}},onClosed:()=>{win.closed=true;ivs.forEach(clearInterval);if(POP&&POP.win===win)POP=null}});POP&&POP.send&&POP.send()}
+  catch(e){console.warn('pop window',e);win.closed=true;ivs.forEach(clearInterval);POP=null;toast('Couldn’t open the timer window.',true)}}
 function popDoc(win){const d=win.document;d.head.innerHTML=`<meta charset="utf-8"><title>XP Life timer</title><style>${POP_CSS()}</style>`;
   d.body.innerHTML=`<div class="pp"><svg viewBox="0 0 260 260" shape-rendering="crispEdges" aria-hidden="true"><g id="pr">${TICKS}</g></svg><div class="pt"><span id="pl"></span><b id="pv"></b><small id="ps"></small></div></div>
     <div class="pb"><button id="pa"></button><button id="po" class="g"></button></div>`;
@@ -286,7 +298,7 @@ function popUpdate(){if(!POP||!S||!SY.uid)return;const s=timerState(),txt=fmtClo
     const pv=d.getElementById('pv');pv.textContent=txt;pv.classList.toggle('long',txt.length>5);d.getElementById('pl').textContent=s.label;d.getElementById('ps').textContent=s.sk?s.sk.emoji+' '+s.sk.name:'';
     const n=Math.round(s.pct*g.children.length);if(g._n!==n){g._n=n;[...g.children].forEach((r,i)=>r.classList.toggle('on',i<n))}
     d.getElementById('pa').textContent=s.t.running?'Pause':s.t.acc>0?'Resume':'Start';const o=d.getElementById('po');o.hidden=!s.active;o.textContent=s.t.mode==='pomo'&&s.t.phase!=='work'?'Skip break':'Stop & log';
-    d.title=txt+' · '+s.label;return}
+    d.title=txt+' · '+s.label;if(POP.mirror)POP.send();return}
   const x=POP.x,n=Math.round(s.pct*RING_CELLS.length);x.fillStyle='#140a2b';x.fillRect(0,0,260,260);
   RING_CELLS.forEach(([cx,cy],q)=>{x.fillStyle=q<n?'#a97dff':'#2b2244';x.fillRect(cx,cy,8,8)});
   x.textAlign='center';x.textBaseline='middle';x.fillStyle='#ffffff';x.font=`${s.shown>=3600000?40:56}px ArcadeClassic, "Pixelify Sans", monospace`;x.fillText(txt,130,134);
@@ -2000,15 +2012,17 @@ function settingsSheet(){
     <label class="f">Sounds</label><div class="seg"><button type="button" data-s="1" class="${st.sound?'on':''}">On</button><button type="button" data-s="0" class="${st.sound?'':'on'}">Off</button></div><input type="hidden" name="sound" value="${st.sound?1:0}">
     <label class="f">Reminders</label><div class="rem">
       <div class="rem-row"><span>Notifications on this device</span><button type="button" class="btn sm ${pushOn()?'ghost':''}" data-x="push">${pushOn()?'Turn off':'Turn on'}</button></div>
-      <div class="faint fs-78" id="push-note">${pushOn()?`On for this ${devName()}.`:'Reminders arrive even when XP Life is closed.'}</div>
+      <div class="faint fs-78" id="push-note">${pushOn()?`On for this ${devName()}.`:NATIVE&&NATIVE.desktop?'Reminders show while XP Life is open or in the tray.':'Reminders arrive even when XP Life is closed.'}</div>
       <div class="rem-row"><span>Calendar blocks</span><select name="rblk">${[['off','Off'],['0','At the start'],['10','10 min before']].map(([v,l])=>`<option value="${v}"${String(st.remind.blocks)===v?' selected':''}>${l}</option>`).join('')}</select></div>
       <div class="rem-row"><span>Quests due today</span><select name="rq"><option value="off"${st.remind.quests==='off'?' selected':''}>Off</option>${[360,420,450,480,510,540,600].map(m=>`<option value="${m}"${String(st.remind.quests)===String(m)?' selected':''}>${fmtT(m)}</option>`).join('')}</select></div>
       <div class="rem-row"><span>Timer finished</span><select name="rt"><option value="1"${st.remind.timer!==false?' selected':''}>On</option><option value="0"${st.remind.timer===false?' selected':''}>Off</option></select></div>
       <div class="rem-row"><span class="faint fs-78">Habit times are set on each habit (⏰ Remind).</span><button type="button" class="btn sm ghost" data-x="pushtest">Send a test</button></div></div>
+    ${NATIVE&&NATIVE.autostart?`<label class="f">Start-up</label><div class="rem"><div class="rem-row"><span>Open XP Life when I sign in to this computer</span><button type="button" class="btn sm ghost" data-x="auto">…</button></div><div class="faint fs-78">It starts in the tray, so your reminders keep coming.</div></div>`:''}
     <label class="f">Backup</label><div class="row-g"><button type="button" class="btn ghost grow" data-x="export">Export data</button><button type="button" class="btn ghost grow" data-x="import">Import data</button></div>
     <input type="file" accept="application/json" class="hidden" id="impf">
     <div class="acts"><button type="submit" class="btn danger" value="reset">Reset all</button><button class="btn" value="ok">Save</button></div>
-    <div class="faint fs-75 mt-14 t-center">Saved on this device and synced to your account. Export makes a backup file.</div>`,
+    <div class="faint fs-75 mt-14 t-center">Saved on this device and synced to your account. Export makes a backup file.</div>
+    ${NATIVE?`<div class="faint fs-75 mt-6 t-center">XP Life app ${esc(String(NATIVE.build||''))} · ${esc(NATIVE.platform)}</div>`:`<div class="faint fs-75 mt-6 t-center">Want XP Life as an app on Android, iPhone, Windows or Linux? <a href="download.html" target="_blank" rel="noopener">Get the app</a></div>`}`,
   (fd,sub)=>{if(sub&&sub.value==='reset'){if(!confirm('Erase ALL progress, skills, quests and rewards?'))return false;S=defaultState();save();render();return}
     const n=(k,lo,hi,d)=>Math.min(hi,Math.max(lo,Math.round(Number(fd.get(k)))||d));
     st.penalty=Math.min(1000,Math.max(0,Math.round(Number(fd.get('penalty'))||0)));st.sound=fd.get('sound')==='1';
@@ -2020,10 +2034,12 @@ function settingsSheet(){
     const pn=f.querySelector('#push-note'),pb=f.querySelector('[data-x=push]'),say=t=>{pn.textContent=t};
     pb.onclick=async()=>{pb.disabled=true;if(pushOn())await pushDisable(say);else await pushEnable(say);pb.disabled=false;pb.textContent=pushOn()?'Turn off':'Turn on';pb.classList.toggle('ghost',pushOn())};
     f.querySelector('[data-x=pushtest]').onclick=()=>pushTestFlow(say);
+    const ab=f.querySelector('[data-x=auto]');if(ab){const show=on=>{ab.textContent=on?'Turn off':'Turn on';ab.classList.toggle('ghost',on);ab.dataset.on=on?'1':''};
+      NATIVE.autostart.get().then(show);ab.onclick=async()=>{ab.disabled=true;const on=!ab.dataset.on;try{await NATIVE.autostart.set(on);show(on)}catch(e){toast('Couldn’t change this setting',true)}ab.disabled=false}}
     if(pushOn())pushDeviceStatus(say);
     f.querySelector('[data-x=signout]').onclick=()=>{close();doSignOut()};
     const rb=f.querySelector('[data-x=restore]');if(rb)rb.onclick=()=>{if(!confirm('Replace your current progress with the copy saved before the last cloud download? It will then sync to your other devices.'))return;try{const b=JSON.parse(localStorage.getItem(BACKUP_KEY));S={...defaultState(),...b.S};migrate();save();close();render();toast('Restored')}catch(e){toast('No backup found',true)}};
-    f.querySelector('[data-x=export]').onclick=()=>{const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`questly-backup-${dkey()}.json`;document.body.appendChild(a);a.click();a.remove()};
+    f.querySelector('[data-x=export]').onclick=()=>{if(NATIVE){NATIVE.saveFile(`questly-backup-${dkey()}.json`,JSON.stringify(S,null,1)).then(ok=>{if(ok)toast('Backup saved')}).catch(e=>{console.warn('export',e);toast('Couldn’t save the backup',true)});return}const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`questly-backup-${dkey()}.json`;document.body.appendChild(a);a.click();a.remove()};
     const inp=f.querySelector('#impf');f.querySelector('[data-x=import]').onclick=()=>inp.click();
     inp.onchange=()=>{const file=inp.files[0];if(!file)return;file.text().then(txt=>{try{const d=JSON.parse(txt);if(!Array.isArray(d.skills))throw 0;if(!confirm('Replace current progress with this backup?'))return;S={...defaultState(),...d};migrate();save();close();render();toast('Backup restored')}catch(e){toast('That file is not a Questly backup',true)}})};
   });
@@ -2179,18 +2195,34 @@ function buildSchedule(now){const rs=S.settings.remind||{},t0=dkey(),end=now+7*8
   if(UI.pushTest&&UI.pushTest>now-5*60000)out.push({at:UI.pushTest,title:'XP Life',body:'Test reminder: notifications work on this device 🎉',tag:'test',url:'./?v=home'});
   return out.sort((a,b)=>a.at-b.at).slice(0,200)}
 var pushSyncT=0,lastSched='';   // var: save() can run during start-up, before this line
-function schedulePushSync(){if(!S.settings.remind||!S.settings.remind.on)return;clearTimeout(pushSyncT);pushSyncT=setTimeout(pushSyncNow,2500)}
+function schedulePushSync(){localSoon();if(!S.settings.remind||!S.settings.remind.on)return;clearTimeout(pushSyncT);pushSyncT=setTimeout(pushSyncNow,2500)}
 async function pushSyncNow(){clearTimeout(pushSyncT);pushSyncT=0;if(!SY.uid||!cloudOK||!window.Cloud||!Cloud.saveSchedule||!S.settings.remind||!S.settings.remind.on)return{ok:false,err:'not signed in or reminders off'};
   const items=buildSchedule(Date.now()),j=JSON.stringify(items);if(j===lastSched)return{ok:true};lastSched=j;
   try{await Cloud.saveSchedule(SY.uid,{items,updated:Date.now(),tz:(Intl.DateTimeFormat().resolvedOptions()||{}).timeZone||''});return{ok:true}}catch(e){lastSched='';console.warn('reminders',e);return{ok:false,err:e&&(e.code||e.message)||String(e)}}}
 // timer changes are saved straight away: phones freeze the app moments after you switch away
-function pushSyncSoon(){if(S.settings.remind&&S.settings.remind.on)pushSyncNow()}
-const devName=()=>{const u=navigator.userAgent;return/iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?'Android':/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows PC':'Computer'};
-const pushOn=()=>!!lsGet(PUSH_TOK);
+function pushSyncSoon(){if(NATIVE)localSync();if(S.settings.remind&&S.settings.remind.on)pushSyncNow()}
+/* Apps: reminders are scheduled on the device itself from the same list (no server, works offline and signed out).
+   The website-push list above is still saved when signed in, so your browsers keep getting theirs.
+   (function declarations and var: save() can call schedulePushSync during start-up, before these lines run) */
+var localT=0,lastLocal='';
+function localSoon(){if(!NATIVE)return;clearTimeout(localT);localT=setTimeout(localSync,1500)}
+async function localSync(force){if(!NATIVE||!pushOn())return 0;clearTimeout(localT);localT=0;
+  const items=buildSchedule(Date.now()).filter(i=>i.tag!=='test');
+  if(UI.localTest&&UI.localTest>Date.now())items.unshift({at:UI.localTest,title:'XP Life',body:'Test reminder: notifications work on this device 🎉',tag:'test',url:'./?v=home'});
+  const j=JSON.stringify(items);if(!force&&j===lastLocal)return items.length;lastLocal=j;
+  try{return await NATIVE.notify.set(items)}catch(e){lastLocal='';console.warn('reminders',e);return 0}}
+function localNote(n){const where=`On for this ${devName()}.`;
+  if(NATIVE.desktop)return where+' Reminders show while XP Life is open or in the tray: closing the window keeps it running there.';
+  return where+(n?` ${n} reminder${n>1?'s':''} scheduled.`:'')+' They arrive even when XP Life is closed, no internet needed. Open the app now and then to keep the next days planned.'}
+const devName=()=>{const u=navigator.userAgent;if(NATIVE&&!/iPhone|iPad|Macintosh/.test(u))return{android:'Android device',windows:'Windows PC',linux:'Linux computer',macos:'Mac'}[NATIVE.platform]||'device';return/iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)?'iPad':/iPhone/.test(u)?'iPhone':/Android/.test(u)?'Android':/Mac/.test(u)?'Mac':/Windows/.test(u)?'Windows PC':'Computer'};
+function pushOn(){try{return NATIVE?localStorage.getItem('xplife.localRem')==='1':!!localStorage.getItem(PUSH_TOK)}catch(e){return false}}
 // the offline worker (sw.js) receives the pushes; don't wait forever if it can't start
 const swReady=(ms=10000)=>Promise.race([navigator.serviceWorker.ready,new Promise((_,r)=>setTimeout(()=>r(new Error('service worker not ready')),ms))]);
 // Turning notifications on for this device: permission, then a push address saved to the account.
 async function pushEnable(say){
+  if(NATIVE){say('Turning on…');let ok=false;try{ok=await NATIVE.notify.allow()}catch(e){console.warn('notify',e)}
+    if(!ok){say(NATIVE.desktop?'Notifications are blocked for XP Life. Allow them in your computer’s notification settings, then try again.':'Notifications are off for XP Life. Allow them in your phone’s Settings → Notifications → XP Life, then try again.');return false}
+    lsSet('xplife.localRem','1');if(!S.settings.remind.on){S.settings.remind.on=true;save()}const n=await localSync(true);lastSched='';pushSyncNow();say(localNote(n));return true}
   if(!FCM_VAPID){say('Almost ready: the push key still has to be added (README → Reminders, step 1).');return false}
   if(!('Notification' in window)||!('serviceWorker' in navigator)||!('PushManager' in window)){
     say(/iPhone|iPad/.test(navigator.userAgent)&&!navigator.standalone?'On iPhone and iPad, add XP Life to your Home Screen first, then turn this on from there.':'This browser can’t receive notifications.');return false}
@@ -2201,12 +2233,13 @@ async function pushEnable(say){
     lsSet(PUSH_TOK,tok);if(!S.settings.remind.on){S.settings.remind.on=true;save()}lastSched='';await pushSyncNow();say(`On for this ${devName()}.`);return true}
   catch(e){console.warn('push',e);say(e&&e.code==='unsupported'?'This browser can’t receive push notifications.':`Couldn’t turn notifications on (${e&&(e.code||e.name)||'error'}${e&&e.message?': '+String(e.message).slice(0,120):''}). Check your connection and try again.`);return false}}
 // Is this device's push address really in the account? (Settings → Reminders status line)
-async function pushDeviceStatus(say){const tok=lsGet(PUSH_TOK);if(!tok||!SY.uid||!window.Cloud||!Cloud.readSchedule)return;
+async function pushDeviceStatus(say){if(NATIVE){say(localNote(0));return}const tok=lsGet(PUSH_TOK);if(!tok||!SY.uid||!window.Cloud||!Cloud.readSchedule)return;
   try{const d=await Cloud.readSchedule(SY.uid),has=!!(d&&d.tokens&&d.tokens[tok]),ls=d&&d.lastSend;
     say(has?`On ✓ for this ${devName()}, saved to your account.${ls&&ls.at?` Last reminder sent ${fmtAgo(ls.at)}${ls.error?` (error: ${ls.error})`:''}.`:''}`:'On here, but not saved to your account. Tap Turn off, then Turn on again.')}catch(e){say(`On for this ${devName()}. (Couldn’t check the account: ${e.code||e.message||e})`)}}
 const fmtAgo=t=>{const m=Math.round((Date.now()-t)/60000);return m<1?'just now':m<60?`${m} min ago`:new Date(t).toLocaleString(undefined,{weekday:'short',hour:'numeric',minute:'2-digit'})};
 // Send a test: save it, then follow it through the sender and say where it got to.
 async function pushTestFlow(say){if(!pushOn()){say('Turn on notifications on this device first.');return}
+  if(NATIVE){UI.localTest=Date.now()+30000;await localSync(true);say(NATIVE.desktop?'Test set: it shows in about 30 seconds.':'Test set: it arrives in about 30 seconds. Lock your phone or switch apps to see it.');return}
   const at=Date.now();UI.pushTest=at;lastSched='';say('Saving the test…');const r=await pushSyncNow();
   if(!r.ok){say(`Couldn’t save the test to your account (${r.err}). Check your connection and try again.`);return}
   say('Saved. Now lock your phone or switch apps: it should arrive within a minute.');
@@ -2219,9 +2252,9 @@ async function pushTestFlow(say){if(!pushOn()){say('Turn on notifications on thi
     if(Date.now()-at>=max){say('The sender hasn’t picked it up after 2½ minutes. Check Cloudflare → habit-tracker → Logs (the Logs tab, not the build log), or tell Claude what it says.');return}
     setTimeout(poll,every)};
   setTimeout(poll,every)}
-async function pushDisable(say){const tok=lsGet(PUSH_TOK);lsDel(PUSH_TOK);if(tok&&SY.uid)try{await Cloud.removeToken(SY.uid,tok)}catch(e){}say('Off for this device.')}
+async function pushDisable(say){if(NATIVE){lsDel('xplife.localRem');lastLocal='';try{await NATIVE.notify.set([])}catch(e){}say('Off for this device.');return}const tok=lsGet(PUSH_TOK);lsDel(PUSH_TOK);if(tok&&SY.uid)try{await Cloud.removeToken(SY.uid,tok)}catch(e){}say('Off for this device.')}
 // The push address can change (browser updates); keep the account's copy current.
-async function pushRefresh(){const old=lsGet(PUSH_TOK);if(!old||!FCM_VAPID||!SY.uid||!cloudOK||!window.Cloud||!Cloud.pushToken||!('Notification' in window)||Notification.permission!=='granted')return;
+async function pushRefresh(){if(NATIVE)return;const old=lsGet(PUSH_TOK);if(!old||!FCM_VAPID||!SY.uid||!cloudOK||!window.Cloud||!Cloud.pushToken||!('Notification' in window)||Notification.permission!=='granted')return;
   try{const tok=await Cloud.pushToken(FCM_VAPID,await swReady());if(tok&&tok!==old){await Cloud.addToken(SY.uid,tok,{t:Date.now(),dev:devName()});lsSet(PUSH_TOK,tok);Cloud.removeToken(SY.uid,old).catch(()=>{})}}catch(e){}
   schedulePushSync()}
 setTimeout(pushRefresh,8000);setInterval(schedulePushSync,6*3600000);
@@ -2244,12 +2277,31 @@ const RUNNING=self.APP_VERSION||'';let swReg=null,updShown='';
 function offerUpdate(v){if(!v||updShown)return;updShown=v;
   toastAction('XP Life was updated','Reload',async()=>{flushPush();try{if(swReg)await swReg.update()}catch(e){}setTimeout(()=>location.reload(),300)},864e5)}
 let updT=0;
-async function checkUpdate(){if(!location.protocol.startsWith('http')||Date.now()-updT<5000)return;updT=Date.now();
+async function checkUpdate(){if(NATIVE){appUpdate();return}if(!location.protocol.startsWith('http')||Date.now()-updT<5000)return;updT=Date.now();
   try{const r=await fetch('version.js?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const m=(await r.text()).match(/APP_VERSION\s*=\s*['"]([^'"]+)['"]/);
     if(m&&RUNNING&&m[1]!==RUNNING){if(swReg)swReg.update().catch(()=>{});offerUpdate(m[1])}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 window.addEventListener('pageshow',checkUpdate);window.addEventListener('focus',checkUpdate);setInterval(checkUpdate,30*60000);setTimeout(checkUpdate,3000);
-if('serviceWorker' in navigator&&location.protocol.startsWith('http')){const had=!!navigator.serviceWorker.controller;
+// Apps: the files are inside the app; a newer build is announced by the website (download/version.json, made by "Build apps").
+// Computers can install it themselves (Update → restarts); phones get a link to the download page.
+let appUpdT=0;
+async function appUpdate(){if(Date.now()-appUpdT<10*60000)return;appUpdT=Date.now();let u=null;try{u=await NATIVE.update.check()}catch(e){}
+  if(!u||updShown===u.version)return;updShown=u.version;
+  if(u.canInstall)toastAction(`XP Life ${u.version} is ready`,'Update',async()=>{toast('Downloading the update… XP Life restarts when it’s done.');flushPush();
+    try{await NATIVE.update.install()}catch(e){console.warn('update',e);toast('Couldn’t install the update. Opening the download page.',true);NATIVE.openUrl(u.url)}},864e5);
+  else toastAction(`XP Life ${u.version} is ready`,'Download',()=>NATIVE.openUrl(u.url),864e5)}
+if(NATIVE){
+  // a tapped reminder opens its page
+  NATIVE.notify.onTap(url=>{try{const v=new URL(url,location.href).searchParams.get('v');if(v&&PAGES[v]){UI.view=v;render();window.scrollTo(0,0)}}catch(e){}});
+  // Android back button: close what's open, then go Home, then leave the app
+  NATIVE.onBack(()=>{if(popClose){popClose();return true}const bs=document.querySelectorAll('.backdrop');if(bs.length){bs[bs.length-1].click();return true}
+    if(document.querySelector('.cmp')&&typeof closeComposer==='function'){closeComposer(true);return true}
+    if(UI.view!=='home'){UI.view='home';render();window.scrollTo(0,0);return true}return false});
+  // links to other sites open in the browser, not inside the app
+  document.addEventListener('click',e=>{const a=e.target.closest&&e.target.closest('a[href]');if(!a)return;let u;try{u=new URL(a.getAttribute('href'),location.href)}catch(x){return}
+    if(u.origin!==location.origin||a.target==='_blank'){e.preventDefault();NATIVE.openUrl(u.origin===location.origin?NATIVE.downloadPage:u.href)}},true);
+  setTimeout(()=>localSync(true),4000)}
+if(!NATIVE&&'serviceWorker' in navigator&&location.protocol.startsWith('http')){const had=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then(reg=>{swReg=reg}).catch(()=>{});
   navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had)offerUpdate('sw')})}
 </script>

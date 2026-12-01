@@ -66,7 +66,7 @@ One-time setup:
 4. On each device: **Settings → Reminders → Turn on → Allow**, then **Send a test**. It arrives within a minute, even with the app closed.
 
 ## Install on PC, phones and tablets
-XP Life installs like a normal app (its own icon and window, works offline) straight from its web address. No app store is needed.
+XP Life installs like a normal app (its own icon and window, works offline) straight from its web address. No app store is needed. There are also real apps to download; see **Apps** below.
 - **PC or Mac (Chrome or Edge):** open https://xplife-81f80.web.app, then click the install icon at the right of the address bar (or ⋮ menu → **Install XP Life**). It gets a desktop/Start menu icon and its own window.
 - **iPhone / iPad:** open the site in Safari, tap Share, then **Add to Home Screen**.
 - **Android:** open the site in Chrome, open the ⋮ menu, then tap **Install app**.
@@ -77,24 +77,62 @@ The app has no public sign-up, so only people you add can use it. In the [Fireba
 ## Updates
 Every change pushed to `main` is deployed to Firebase Hosting by the GitHub Action (see the **Actions** tab) and is live about a minute later on every installed copy. An app that's already open shows **XP Life was updated · Reload**; it never reloads on its own, so nothing you're typing or timing is cut off. When you change app files, bump the version in `version.js`: open apps (including iPhone/iPad home-screen apps) check it whenever they come back on screen and offer **Reload**, and the offline copy refreshes.
 
-## Publish to the App Store and Google Play (optional)
-Wrap the app with [Capacitor](https://capacitorjs.com):
-```bash
-npm init -y && npm i @capacitor/core @capacitor/cli @capacitor/ios @capacitor/android
-```
-```bash
-mkdir www && cp -r index.html styles.css cloud.js emoji.json manifest.json sw.js icon* fonts www/
-```
-```bash
-npx cap init "XP Life" com.yourname.xplife --web-dir=www
-```
-```bash
-npx cap add ios && npx cap add android
-```
-```bash
-npx cap open ios
-```
-Building for iOS needs a Mac with Xcode and an Apple Developer account. Building for Android needs Android Studio.
+## Apps (Android, iPhone/iPad, Windows, Linux)
+XP Life also comes as real apps, built from the same files as the website, so every feature lands everywhere. Sign in with the same account and your progress comes with you.
+
+**Get them:** https://xplife-81f80.web.app/download.html shows the right file for each device first, with install steps. Share that link with friends.
+
+### Make a new build
+1. Bump `version.js` as usual (`xplife-v31` becomes app version 1.31.0, build 31) and push.
+2. GitHub → **Actions** → **Build apps** → **Run workflow**. Tick the platforms you want, then run. It takes about 15–25 minutes.
+3. The files go to a GitHub Release `app-v31` and to the download page. Apps that are already installed then say **XP Life 1.31.0 is ready**: Windows offers **Update** (it installs and restarts itself), and phones and Linux offer **Download**.
+
+Builds only run when you ask. Private repos get about 2,000 free GitHub minutes a month, and Mac minutes count 10×, so a full build uses about 140 (roughly 14 full builds a month). Untick iPhone when you don't need it.
+
+### Signing keys (do this once)
+The keys let updates install over the old app (Android) and let Windows update itself.
+1. **Actions** → **Make app signing keys** → **Run workflow**.
+2. Open the finished run, download **app-keys** under Artifacts, and unzip it.
+3. Open `app-keys.txt` and copy all of its text. Then go to **Settings** → **Secrets and variables** → **Actions** → **New repository secret**, name it `APP_KEYS`, paste and add.
+4. Delete the downloaded file, but keep a copy somewhere safe, like a password manager. Don't run it again: new keys mean everyone reinstalls once.
+
+Without `APP_KEYS` the apps still build, but each build has a different key: Android needs an uninstall before an update (sign in again afterwards), and Windows can't update itself.
+
+### iPhone and iPad without a Mac (free)
+GitHub's Mac machines build an unsigned `.ipa`. **Sideloadly** (Windows or Mac) signs it with your own free Apple ID while installing it over a cable. The steps are on the download page. The limits:
+- The app must be renewed every 7 days (same steps; your progress stays). AltStore can renew it over Wi-Fi.
+- A free Apple ID can hold 3 apps like this.
+- **Developer Mode** must be on.
+
+The App Store needs an Apple Developer account ($99 a year).
+
+### What's different in the apps
+- **Reminders** are scheduled on the device itself. They need no server, work offline, and work even when signed out. Turn them on in **Settings** → **Reminders**.
+  - **Phones** keep the next ~60 reminders, so open the app at least once a week.
+  - **Computers** show reminders while XP Life runs. Closing the window keeps it in the tray; **Quit** is in the tray icon's menu. **Settings** → **Start-up** opens it at sign-in.
+- **Pop out** works differently on each device:
+  - Windows and Linux: a small always-on-top window.
+  - iPhone and iPad: the floating video player.
+  - Android: not available.
+- **Export backup** opens the share sheet on phones and a Save dialog on computers.
+- **No Linux AppImage.** It's ~80 MB, and Firebase's free plan serves only ~360 MB a day for the whole site, downloads included. Linux gets `.deb` and `.rpm` (~4 MB each).
+
+### Working on the apps
+Everything lives in `native/`:
+
+| Path | What it is |
+|---|---|
+| `native/build.mjs` | Copies the website files into `native/www`. It bundles Firebase in from npm, so the apps start offline, and adds `native.js` and `pop.html` |
+| `native/src/native.js` | The bridge (`window.Native`) for notifications, haptics, saving files, updates, the tray window and the back button. `index.html` uses it only when it exists |
+| `native/android`, `native/ios` | The Capacitor phone projects |
+| `native/src-tauri` | The Tauri desktop app (Rust): tray, reminder clock, single window, start-up and self-update |
+| `native/assets`, `native/make-icons.mjs` | Icon and splash sources, made from `icon.svg` |
+
+Commands, run from `native/` after `npm install`:
+- `npm run build`: refreshes `native/www` after you change app files. The workflow does this itself.
+- `npm run android` / `npm run ios`: build, then copy into the phone projects (`npx cap open android` opens Android Studio).
+- `npm run desktop:dev`: opens the desktop app with Rust installed (on Linux it also needs `libwebkit2gtk-4.1-dev`).
+- New icons: `node make-icons.mjs`, then `npx @capacitor/assets generate --android --ios`, then `npx tauri icon assets/app-icon.png`.
 
 ## Rank table
 Total hours logged on a skill when it reaches each rank. Moving from a 3 rank to the next tier also needs that tier's Ascension quest.
@@ -126,6 +164,9 @@ Total hours logged on a skill when it reaches each rank. Moving from a 3 rank to
 | `reminders/`, `wrangler.jsonc` | The reminders sender: the Cloudflare Worker `habit-tracker`, which pushes due reminders every minute (see Reminders) |
 | `firebase.json`, `.firebaserc`, `.github/workflows/firebase-hosting.yml` | Firebase Hosting settings and the GitHub Action that deploys every push to `main` |
 | `manifest.json`, `icon*` | App name, colours and home-screen icons |
+| `download.html` | The app download page (reads `download/version.json`, which "Build apps" puts on the site) |
+| `native/` | The phone and desktop apps (see **Apps**) |
+| `.github/workflows/apps.yml`, `app-keys.yml`, `.github/app-release.mjs` | "Build apps", "Make app signing keys", and the release step that writes `version.json` and `latest.json` |
 
 ## Tuning
 The game rules are constants near the top of the `<script>` in `index.html`:

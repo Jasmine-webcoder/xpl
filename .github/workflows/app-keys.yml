@@ -1,0 +1,31 @@
+# Run this ONCE: Actions → "Make app signing keys" → Run workflow.
+# It makes the keys that sign the apps (so updates install over the old version, and the desktop apps can update
+# themselves) and saves them as a private download, "app-keys", kept for 1 day.
+# Then: download it, unzip, open app-keys.txt, copy ALL of its text, and add it as a repository secret named APP_KEYS
+# (Settings → Secrets and variables → Actions → New repository secret). Keep a copy somewhere safe, like a password manager.
+# Don't run it again once APP_KEYS is set: new keys mean everyone has to reinstall the apps once.
+name: Make app signing keys
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  keys:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - name: Make the keys
+        run: |
+          set -euo pipefail
+          umask 077
+          pass=$(openssl rand -hex 24); echo "::add-mask::$pass"
+          keytool -genkeypair -keystore xpl.jks -storetype PKCS12 -alias xplife -keyalg RSA -keysize 4096 -validity 36500 \
+            -storepass "$pass" -keypass "$pass" -dname "CN=XP Life" >/dev/null 2>&1
+          npx -y @tauri-apps/cli@2 signer generate --ci -w tauri.key -p "$pass" >/dev/null
+          jq -n --arg ks "$(base64 -w0 xpl.jks)" --arg pass "$pass" --arg tk "$(cat tauri.key)" --arg tp "$(cat tauri.key.pub)" \
+            '{note:"XP Life app signing keys. Paste ALL of this as the APP_KEYS repository secret.", androidKeystore:$ks, password:$pass, tauriKey:$tk, tauriPubkey:$tp}' > app-keys.txt
+          rm -f xpl.jks tauri.key tauri.key.pub
+      - uses: actions/upload-artifact@v4
+        with: { name: app-keys, path: app-keys.txt, retention-days: 1 }
+      - run: echo "::notice::Done. Download 'app-keys' below (Artifacts), then add app-keys.txt's text as the APP_KEYS secret. README → Apps → Signing keys."

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1c0e3a">
+<meta name="description" content="Install XP Life on Android, iPhone, iPad, Windows or Linux.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<title>Get XP Life</title>
+<style>
+@font-face{font-family:"DotGothic16";src:url(fonts/DotGothic16.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Pixelify Sans";src:url(fonts/PixelifySans-600.woff2) format("woff2");font-weight:600;font-display:swap}
+:root{--bg1:#100a20;--bg2:#1a1132;--card:#1b1332;--line:rgba(255,255,255,.1);--text:#efe9ff;--muted:#a99cd0;--faint:#73679c;--accent:#a97dff;--deep:#6a45c0;--gold:#ffd25a}
+*{box-sizing:border-box}
+html{background:var(--bg1)}
+body{margin:0;min-height:100vh;color:var(--text);font:15px/1.6 "DotGothic16",system-ui,sans-serif;
+  background:var(--bg1) radial-gradient(ellipse at 50% -10%,#2a1650 0,var(--bg1) 60%) no-repeat;
+  padding:max(28px,env(safe-area-inset-top)) 16px max(40px,env(safe-area-inset-bottom))}
+main{max-width:640px;margin:0 auto}
+h1,h2{font-family:"Pixelify Sans","DotGothic16",sans-serif;font-weight:600;line-height:1.15;margin:0}
+h1{font-size:clamp(30px,8vw,42px)}
+h2{font-size:21px}
+a{color:var(--accent)}
+.top{display:flex;gap:16px;align-items:center;margin-bottom:10px}
+.top img{width:72px;height:72px;image-rendering:auto;flex:none}
+.lead{color:var(--muted);margin:6px 0 26px;max-width:52ch}
+.card{background:var(--card);border:2px solid var(--line);padding:18px 18px 16px;margin:0 0 14px;
+  clip-path:polygon(0 6px,6px 6px,6px 0,calc(100% - 6px) 0,calc(100% - 6px) 6px,100% 6px,100% calc(100% - 6px),calc(100% - 6px) calc(100% - 6px),calc(100% - 6px) 100%,6px 100%,6px calc(100% - 6px),0 calc(100% - 6px))}
+.card.mine{border-color:var(--accent);background:#221848}
+.mine-tag{display:inline-block;font-size:12px;color:#160d2a;background:var(--gold);padding:1px 8px;margin-bottom:8px}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.ver{color:var(--faint);font-size:13px}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 4px}
+.btn{display:inline-block;font:inherit;text-decoration:none;color:#160d2a;padding:9px 16px 11px;border:0;cursor:pointer;
+  background:linear-gradient(to top,var(--deep) 3px,var(--accent) 3px)}
+.btn:hover{filter:brightness(1.08)}
+.btn:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.btn.ghost{color:var(--text);background:linear-gradient(to top,rgba(0,0,0,.35) 3px,rgba(255,255,255,.1) 3px)}
+.btn[aria-disabled=true]{opacity:.45;pointer-events:none}
+details{margin-top:8px}
+summary{cursor:pointer;color:var(--muted);padding:4px 0}
+summary:focus-visible{outline:2px solid var(--gold)}
+ol{margin:6px 0 0;padding-left:22px}
+li{margin:4px 0}
+li::marker{color:var(--accent)}
+.note{color:var(--muted);font-size:13px;margin:8px 0 0}
+.mine details{margin-top:4px}
+.foot{color:var(--faint);font-size:13px;margin-top:26px}
+kbd{font:inherit;background:rgba(255,255,255,.1);padding:0 5px}
+@media (prefers-reduced-motion:no-preference){.card.mine{animation:in .35s steps(4) both}@keyframes in{from{transform:translateY(8px);opacity:0}}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><img src="icon.svg" alt=""><h1>Get XP Life</h1></div>
+  <p class="lead">XP Life as a real app on your phone, tablet or computer. Sign in with the same account and all your progress comes with you.</p>
+  <div id="list"><p class="note">Loading…</p></div>
+  <p class="foot">Prefer no install? <a href="./">Open XP Life in your browser</a>, and add it to your Home Screen from there.</p>
+</main>
+<script>
+// The files and versions come from download/version.json, written by the "Build apps" workflow.
+const P={
+  android:{name:'Android',sub:'Phones and tablets',file:'XP-Life.apk',btn:'Download for Android',
+    steps:['Tap <b>Download for Android</b>.','Open the downloaded file. If your phone asks, allow your browser to install apps.','Tap <b>Install</b>, open XP Life and sign in.'],
+    note:'Updates: XP Life tells you when a new version is ready; download it here and install it over the old one.'},
+  ios:{name:'iPhone and iPad',sub:'Free, with your own Apple ID',file:'XP-Life-unsigned.ipa',btn:'Download the .ipa',
+    steps:['On a Windows PC or Mac, install <a href="https://sideloadly.io" target="_blank" rel="noopener">Sideloadly</a>. On Windows, also install iTunes and iCloud from apple.com (not from the Microsoft Store).',
+      'Download the .ipa above to that computer.','Connect your iPhone or iPad with a cable and unlock it. Drag the .ipa into Sideloadly, type your Apple ID and press <b>Start</b>.',
+      'On the iPhone: Settings → Privacy &amp; Security → <b>Developer Mode</b> → On, and restart when asked.','Settings → General → VPN &amp; Device Management → your Apple ID → <b>Trust</b>. Then open XP Life and sign in.'],
+    note:'With a free Apple ID the app works for 7 days at a time: repeat step 3 every week to renew it (your progress stays). <a href="https://altstore.io" target="_blank" rel="noopener">AltStore</a> can renew it for you over Wi-Fi. A free Apple ID can hold 3 apps like this.'},
+  windows:{name:'Windows',sub:'Windows 10 and 11',file:'XP-Life-setup.exe',btn:'Download for Windows',
+    steps:['Download and open <kbd>XP-Life-setup.exe</kbd>.','If Windows says “Windows protected your PC”, choose <b>More info → Run anyway</b>. (XP Life isn’t signed with a paid certificate.)','XP Life opens. Closing the window keeps it in the tray so reminders still come; quit from the tray icon.'],
+    note:'Updates install themselves: XP Life asks, then restarts.'},
+  linux:{name:'Linux',sub:'.deb for Ubuntu and Debian, .rpm for Fedora',file:'XP-Life.deb',btn:'Download .deb',
+    steps:['Download the .deb (Ubuntu, Debian, Mint) or the .rpm (Fedora, openSUSE).','Open it to install with your software centre, or run <kbd>sudo apt install ./XP-Life.deb</kbd> (or <kbd>sudo dnf install ./XP-Life.rpm</kbd>).','Open XP Life from your apps and sign in.'],
+    note:'Updates: XP Life tells you when a new version is ready; install the new file over the old one.'}
+};
+const ua=navigator.userAgent,me=/Android/.test(ua)?'android':/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1)?'ios':/Windows/.test(ua)?'windows':/Linux|X11/.test(ua)?'linux':'';
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function card(k,info){const p=P[k],mine=k===me,v=info&&info.platforms&&info.platforms[k];
+  const dl=v?`<a class="btn${mine?'':' ghost'}" href="download/${esc(v.file)}" download>${p.btn}</a>`:`<span class="btn ghost" aria-disabled="true">Not built yet</span>`;
+  const extra=v&&v.extra&&v.extra.length?v.extra.map(f=>`<a class="btn ghost" href="download/${esc(f)}" download>.${esc(f.split('.').pop())}</a>`).join(''):'';
+  return `<section class="card${mine?' mine':''}" aria-labelledby="h-${k}">${mine?'<span class="mine-tag">This device</span>':''}
+    <div class="head"><h2 id="h-${k}">${p.name}</h2><span class="ver">${v?`Version ${esc(v.version)}`:p.sub}</span></div>
+    <div class="btns">${dl}${extra}</div>
+    <details${mine?' open':''}><summary>How to install</summary><ol>${p.steps.map(s=>`<li>${s}</li>`).join('')}</ol><p class="note">${p.note}</p></details></section>`}
+(async()=>{let info=null;try{const r=await fetch('download/version.json?t='+Date.now(),{cache:'no-store'});if(r.ok)info=await r.json()}catch(e){}
+  const order=Object.keys(P).sort((a,b)=>(b===me)-(a===me));
+  document.getElementById('list').innerHTML=(info?'':'<p class="note">The apps haven’t been built yet. Until then, use XP Life in your browser.</p>')+order.map(k=>card(k,info)).join('')})();
+</script>
+</body>
+</html>

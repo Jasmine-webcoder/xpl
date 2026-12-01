@@ -1,0 +1,38 @@
+{
+  "name": "xplife-apps",
+  "private": true,
+  "description": "XP Life as phone, tablet and desktop apps: Capacitor (Android, iOS) and Tauri (Windows, Linux). See README, 'Apps'.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "android": "node build.mjs && cap sync android",
+    "ios": "node build.mjs && cap sync ios",
+    "desktop": "tauri build",
+    "desktop:dev": "node build.mjs && tauri dev"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.3.7",
+    "@capacitor/app": "^8.1.2",
+    "@capacitor/core": "^8.3.7",
+    "@capacitor/filesystem": "^8.1.6",
+    "@capacitor/haptics": "^8.0.2",
+    "@capacitor/ios": "^8.3.7",
+    "@capacitor/local-notifications": "^8.3.1",
+    "@capacitor/share": "^8.0.3",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-autostart": "^2.7.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-fs": "^2.8.0",
+    "@tauri-apps/plugin-notification": "^2.8.1",
+    "@tauri-apps/plugin-opener": "^2.7.3",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
+    "firebase": "11.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^8.3.7",
+    "@tauri-apps/cli": "^2.13.0",
+    "esbuild": "^0.28.2"
+  }
+}

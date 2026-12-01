@@ -1,0 +1,49 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "XP Life",
+  "mainBinaryName": "xp-life",
+  "version": "1.0.0",
+  "identifier": "app.xplife.habits",
+  "build": {
+    "frontendDist": "../www",
+    "beforeBuildCommand": "node build.mjs"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "XP Life",
+        "width": 1100,
+        "height": 700,
+        "minWidth": 360,
+        "minHeight": 520,
+        "center": true,
+        "resizable": true,
+        "backgroundColor": "#120828"
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "deb", "rpm"],
+    "category": "Productivity",
+    "shortDescription": "A habit tracker that plays like a game",
+    "longDescription": "Turn habits into a game: earn XP and gold, level up and rank up your skills.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>XP Life timer</title>
+<style>html,body{margin:0;height:100%;background:#140a2b;color:#efe9ff}</style>
+<style id="ps-css"></style>
+</head>
+<body>
+<script>
+// The desktop app's pop-out timer. The main XP Life window draws the dial and sends it here;
+// the buttons send Pause / Stop back. (window.__TAURI__ comes from "withGlobalTauri" in tauri.conf.json.)
+(async () => {
+  const ev = window.__TAURI__ && window.__TAURI__.event;
+  if (!ev) return;
+  let last = '';
+  await ev.listen('pop-head', e => { document.getElementById('ps-css').textContent = (e.payload && e.payload.css) || ''; });
+  await ev.listen('pop-state', e => {
+    const s = e.payload || {};
+    if (typeof s.body === 'string' && s.body !== last) { last = s.body; document.body.innerHTML = s.body; }
+    if (s.title) document.title = s.title;
+  });
+  document.addEventListener('click', e => { const b = e.target.closest('button[id]'); if (b) ev.emit('pop-cmd', b.id); });
+  ev.emit('pop-cmd', 'ready');
+})();
+</script>
+</body>
+</html>
