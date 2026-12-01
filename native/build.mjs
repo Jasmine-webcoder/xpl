@@ -20,7 +20,7 @@ cpSync(join(root, 'fonts'), join(out, 'fonts'), { recursive: true });
 cpSync(join(here, 'src', 'pop.html'), join(out, 'pop.html'));
 
 // index.html: no web manifest or gstatic preconnect (no service worker in the apps); load the bridge after version.js
-let html = readFileSync(join(root, 'index.html'), 'utf8');
+let html = readFileSync(join(root, 'index.html'), 'utf8').replace(/\r\n/g, '\n');   // Windows checkouts use CRLF
 const swap = (from, to) => { if (!html.includes(from)) throw new Error('build.mjs: index.html no longer contains ' + JSON.stringify(from)); html = html.replace(from, to); };
 swap('<link rel="manifest" href="manifest.json">\n', '');
 swap('<link rel="preconnect" href="https://www.gstatic.com" crossorigin>\n', '');

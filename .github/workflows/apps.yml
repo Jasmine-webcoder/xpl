@@ -204,7 +204,8 @@ jobs:
           mkdir -p out; find built -type f -exec cp {} out/ \; 2>/dev/null || true
           ls out | grep -q . || { echo "::error::No app was built."; exit 1; }
           tag="app-v$B"
-          prev=$(gh release list --limit 50 --json tagName --jq "[.[].tagName | select(startswith(\"app-v\")) | select(. != \"$tag\")][0] // \"\"")
+          # the newest app release (this same build, when a platform is being re-run) supplies the platforms not built now
+          prev=$(gh release list --limit 50 --json tagName --jq '[.[].tagName | select(startswith("app-v"))][0] // ""')
           if [ -n "$prev" ]; then mkdir -p prev; gh release download "$prev" -D prev || true; fi
           node .github/app-release.mjs out prev "$B" "$V"
           gh release delete "$tag" --cleanup-tag -y 2>/dev/null || true
