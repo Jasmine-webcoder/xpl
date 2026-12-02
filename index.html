@@ -101,7 +101,7 @@ const RANK_T=[0,8,18,29,41,55,71,89,109,131,157,186,219,256,298,346,400,461,531,
 const RANKS=RANK_T.map((h,i)=>{const t=Math.min(11,Math.floor(i/3)),legend=i===33;
   return{i,tier:t,tierName:TIERS[t][0],name:legend?'Legend':`${TIERS[t][0]} ${i%3+1}`,h,c:TIERS[t][1],mult:Math.round((1+i*.06)*100)/100,gate:!legend&&i%3===2}});
 const ASC_XP_PER_H=6,ASC_GOLD_PER_H=.5;   // Ascension quest reward per hour of the gate
-const DIFF={easy:{label:'Easy',xp:10,gold:5},medium:{label:'Medium',xp:25,gold:12},hard:{label:'Hard',xp:50,gold:25},epic:{label:'Epic',xp:100,gold:50}};
+const DIFF={easy:{label:'Easy',xp:10,gold:5},medium:{label:'Medium',xp:25,gold:12},hard:{label:'Hard',xp:50,gold:25},epic:{label:'Tiring',xp:100,gold:50}};
 const COLORS=['#a66bff','#e46bff','#ff6b9a','#ffa96b','#ffd86b','#6fe3b4','#6bc8ff','#7d7bff'];
 const XP_PER_MIN=2, HABIT_XP=15, HABIT_GOLD=3, MIN_PER_GOLD=5, DAILY_XP=5, DAILY_GOLD=1;
 const xpForLevel=l=>Math.round(80*Math.pow(l,1.5));
@@ -420,14 +420,16 @@ function render(){
   if(!SY.uid){renderGate();return}
   const cf=cmpFocusSnap();
   const li=levelInfo(S.xp);
-  $('#hdr').innerHTML=`<div class="brand"><i>✦</i><span class="bt">XP Life</span></div>
+  // phones/tablets: ☰ (Progress, Shop, Settings) · XP Life (→ Home) · … Lv and coins at the right; computers keep the gear here
+  $('#hdr').innerHTML=`<button type="button" class="icon-btn hdr-menu" data-act="menu" aria-label="Menu: Progress, Shop and Settings">${IC.menu}</button>
+    <button type="button" class="brand" data-act="tab" data-v="home" aria-label="XP Life: go to Home"><i>✦</i><span class="bt">XP Life</span></button>
     <span class="pill timer hidden" id="tpill" data-act="tab" data-v="home"></span>
     <span class="pill">Lv ${li.level}</span><span class="pill gold">🪙 ${S.gold}</span>
-    <button class="icon-btn" data-act="settings" aria-label="Settings" ${SY.uid?`data-sync="${syncState}"`:''}>${IC.gear}</button>`;
+    <button class="icon-btn hdr-gear" data-act="settings" aria-label="Settings" ${SY.uid?`data-sync="${syncState}"`:''}>${IC.gear}</button>`;
   if(UI.view==='stats'||UI.view==='radar'){UI.progTab=UI.view==='radar'?'radar':'overview';UI.view='progress'}
   const navOn=k=>UI.view===k||(k==='tasks'&&UI.view==='decide');
   $('#tabs').innerHTML=Object.entries(PAGES).map(([k,l])=>`<button class="${navOn(k)?'on':''} ${BAR.includes(k)?'':'x'}" data-act="tab" data-v="${k}">${IC[k]}<span>${l}</span></button>`).join('')
-    +`<button class="more-b ${MENU.includes(UI.view)?'on':''}" data-act="menu" aria-label="More">${IC.more}<span>More</span></button>`;
+    +`<button class="set-b" data-act="settings" aria-label="Settings" ${SY.uid?`data-sync="${syncState}"`:''}>${IC.gear}<span>Settings</span></button>`;
   const v=$('#view'),wy=window.scrollY;
   if(UI.view!=='cal')UI.cvTop=null;
   if(UI.view==='timer')UI.view='home';
@@ -447,8 +449,12 @@ function measureBars(){const h=$('#hdr'),t=$('#tabs'),r=document.documentElement
   if(t){const b=t.getBoundingClientRect(),bottom=b.width>=innerWidth-2&&b.bottom>=innerHeight-2;r.setProperty('--tabs-h',(bottom?Math.round(b.height):0)+'px')}}
 if(window.ResizeObserver){const ro=new ResizeObserver(measureBars);ro.observe($('#hdr'));ro.observe($('#tabs'))}
 window.addEventListener('resize',measureBars);
-function openMenu(){const w=document.createElement('div');w.className='drawer-wrap';
-  w.innerHTML=`<div class="drawer-bd"></div><nav class="drawer"><div class="brand drawer-brand"><i>✦</i>XP Life</div>${MENU.map(k=>`<button class="${UI.view===k?'on':''}" data-act="tab" data-v="${k}">${IC[k]}<span>${PAGES[k]}</span></button>`).join('')}<button data-act="settings">${IC.gear}<span>Settings</span></button></nav>`;
+// The ☰ menu (phones and tablets): Progress, Shop and Settings as big rows, and your level and gold at the bottom.
+const MENU_SUB={progress:'Stats, chains and radar',shop:'Spend your gold on rewards',settings:'Sound, alarms, reminders, account'};
+function openMenu(){const w=document.createElement('div');w.className='drawer-wrap';const li=levelInfo(S.xp),row=(k,act,label,on)=>`<button class="dr-item${on?' on':''}" data-act="${act}"${act==='tab'?` data-v="${k}"`:''}>${IC[k==='settings'?'gear':k]}<span class="dr-t"><b>${label}</b><small>${MENU_SUB[k]}</small></span></button>`;
+  w.innerHTML=`<div class="drawer-bd"></div><nav class="drawer" aria-label="Menu"><button type="button" class="brand drawer-brand" data-act="tab" data-v="home" aria-label="XP Life: go to Home"><i>✦</i>XP Life</button>
+    <div class="dr-items">${MENU.map(k=>row(k,'tab',PAGES[k],UI.view===k)).join('')}${row('settings','settings','Settings',false)}</div>
+    <div class="dr-foot"><div class="dr-lv"><b>Level ${li.level}</b><span>🪙 ${S.gold}</span></div><div class="bar"><i style="width:${(li.pct*100).toFixed(1)}%"></i></div><small>${li.into} / ${li.need} XP to level ${li.level+1}</small></div></nav>`;
   w.addEventListener('click',e=>{if(e.target.closest('[data-act=settings]'))w.remove()});
   document.body.appendChild(w);w.querySelector('.drawer-bd').onclick=()=>w.remove()}
 
@@ -504,7 +510,7 @@ function taskHTML(n){
     <button class="tadd" data-act="t-sub" data-id="${n.id}" aria-label="Add subtask">＋</button></div>`;
   return `<li>${row}${(kids.length&&n.open!==false)||sub?`<ul>${kids.map(taskHTML).join('')}${sub?`<li class="cmp-li">${slotHTML('q:sub:'+n.id)}</li>`:''}</ul>`:''}</li>`}
 const hasDone=l=>l.some(n=>n.done||hasDone(n.children||[]));
-function vTasks(){
+function vTasks(){sortQuests();   // also covers lists synced from another device
   return `<div class="sec-h"><h2>Quests</h2><span class="row-g"><button class="btn sm ghost" data-act="tab" data-v="decide" title="Let a dice or coin pick your next quest">🎲 Decide</button>${hasDone(S.tasks)?'<button class="btn sm ghost" data-act="t-clear">Clear done</button>':''}</span></div>
   <div class="card tasks-card">${S.tasks.length?`<ul class="tree">${S.tasks.map(taskHTML).join('')}</ul>`:isSlot('q:add')?'':'<div class="empty">No quests yet. Add one below, then tap ＋ on a quest to give it subtasks, as deep as you like.</div>'}
     ${slotOr('q:add',addRow('q:add'))}</div>`;
@@ -883,8 +889,10 @@ function bindDrag(el){let st=null;
 /* ---------- decide: dice + coin ---------- */
 const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+// Decide picks among your open quests (top level, not their sub-quests)
+const openQuests=()=>S.tasks.filter(n=>!n.done);
 function leafOpenTasks(list=S.tasks,out=[]){for(const n of list){if(n.done)continue;const kids=n.children||[];if(kids.some(c=>!c.done))leafOpenTasks(kids,out);else out.push(n)}return out}
-function diceFaces(force){const pool=leafOpenTasks(),sig=pool.map(n=>n.id).join();
+function diceFaces(force){const pool=openQuests(),sig=pool.map(n=>n.id).join();
   if(force||!UI.dice||UI.dice.sig!==sig){const pick=pool.length>20?shuffle(pool.slice()).slice(0,20):pool;
     const faces=pick.map(n=>({id:n.id,title:n.title})),fill=[{title:'🎲 Roll again',filler:1},{title:'✨ Free choice',filler:1}];let i=0;
     while(faces.length<3)faces.push({...fill[i++%2]});UI.dice={sig,faces,result:null}}
@@ -898,7 +906,7 @@ function dieSVG(n,label){const c=100,R=88,P=[];for(let i=0;i<n;i++){const a=-Mat
     <text id="die-num" x="100" y="${n===3?114:116}" text-anchor="middle" font-size="${n===3?32:44}" font-weight="800" fill="#fff" stroke="rgba(60,20,120,.35)" stroke-width="3">${label}</text></svg>`}
 function resultCard(task,head){if(!task)return'';
   return`<div class="res"><div class="muted fs-85">${head}</div><b>${esc(task.title)}</b>${task.filler?'':`<div class="row-g"><button class="btn sm" data-act="dec-focus" data-id="${task.id}">▶ Start focus</button><button class="btn sm ghost" data-act="dec-done" data-id="${task.id}">✓ Mark done</button></div>`}</div>`}
-function vDecide(){const m=UI.decide,pool=leafOpenTasks();
+function vDecide(){const m=UI.decide,pool=openQuests();
   const head=`<div class="sec-h"><span class="row-g"><button class="btn sm ghost" data-act="tab" data-v="tasks">‹ Quests</button><h2>Decide</h2></span></div><div class="seg mb-12"><button class="${m==='dice'?'on':''}" data-act="dec-mode" data-v="dice">🎲 Roll a dice</button><button class="${m==='coin'?'on':''}" data-act="dec-mode" data-v="coin">🪙 Flip a coin</button></div>`;
   if(!pool.length)return head+`<div class="card empty">Add some quests first, then let fate pick one.<br><br><button class="btn sm" data-act="tab" data-v="tasks">Go to Quests</button></div>`;
   return head+(m==='dice'?diceView(pool):coinView(pool))}
@@ -908,7 +916,7 @@ function diceView(pool){const d=diceFaces(),n=d.faces.length,r=d.result;
     <button class="btn minw-170" data-act="dice-roll" ${UI.rolling?'disabled':''}>🎲 Roll the d${n}</button>
     <div id="dec-result">${r!=null?resultCard(d.faces[r],`You rolled a ${r+1}`):''}</div></div>
   <div class="card faces">${d.faces.map((f,i)=>`<div class="face ${r===i?'on':''}"><span>${i+1}</span>${esc(f.title)}</div>`).join('')}</div>`}
-function rollDice(){if(UI.rolling)return;const d=diceFaces(leafOpenTasks().length>20),n=d.faces.length,res=Math.floor(Math.random()*n);
+function rollDice(){if(UI.rolling)return;const d=diceFaces(openQuests().length>20),n=d.faces.length,res=Math.floor(Math.random()*n);
   d.result=null;UI.rolling=true;render();
   const el=$('#die'),num=$('#die-num'),D=reduced()?0:2600,t0=performance.now();let lastSwap=0;
   const step=now=>{const p=D?Math.min(1,(now-t0)/D):1,e=1-Math.pow(1-p,3);
@@ -1512,7 +1520,7 @@ const shortDay=k=>{const d=parseKey(k);return d.toLocaleDateString(undefined,d.g
 function dueInfo(k){const d=Math.round((parseKey(k)-parseKey(dkey()))/864e5);
   if(d<0)return{l:d===-1?'Yesterday':shortDay(k),c:'late'};if(d===0)return{l:'Today',c:'today'};if(d===1)return{l:'Tomorrow',c:'tmr'};
   return d<7?{l:parseKey(k).toLocaleDateString(undefined,{weekday:'long'}),c:'week'}:{l:shortDay(k),c:'later'}}
-const DUEC={today:'#6fe3b4',tmr:'#ffae6b',week:'#c9a6ff',late:'#ff6b8b',later:''},DIFFC={easy:'#6fe3b4',medium:'#8cc9ff',hard:'#ffae6b',epic:'#f08cff'};
+const DUEC={today:'#6fe3b4',tmr:'#ffae6b',week:'#c9a6ff',late:'#ff6b8b',later:''},DIFFC={easy:'#6fe3b4',medium:'#d9e46b',hard:'#ffae6b',epic:'#ff6b8b'};
 function mdDate(mo,day,yr,t){const m=MO3.indexOf(mo.slice(0,3).toLowerCase()),d=Number(day);let y=yr?Number(yr):parseKey(t).getFullYear();
   if(m<0||d<1||d>daysIn(y,m))return null;let k=dkey(new Date(y,m,d));if(!yr&&k<t){y++;if(d>daysIn(y,m))return null;k=dkey(new Date(y,m,d))}return{due:k}}
 const repTok=(r,t)=>({rep:r,due:repFirst(r,t)});
@@ -1540,14 +1548,14 @@ function toMin(h,mm,ap){h=+h;mm=mm?+mm:0;if(mm>59)return null;if(ap){if(h<1||h>1
 function timeRange(g){const[,h1,m1,a1,h2,m2,a2]=g;if(!a1&&!a2&&!m1&&!m2)return null;
   let s=toMin(h1,m1,a1||a2),e=toMin(h2,m2,a2||a1);if(s==null||e==null)return null;
   if(!a1&&a2&&s>=e&&/^p/i.test(a2))s=toMin(h1,m1,'am');if(e===0&&s>0)e=1440;return e>s?{s,e}:null}
-const DIFFW={easy:'easy',medium:'medium',med:'medium',hard:'hard',epic:'epic',p1:'epic',p2:'hard',p3:'medium',p4:'easy'};
+const DIFFW={easy:'easy',medium:'medium',med:'medium',hard:'hard',epic:'epic',tiring:'epic',p1:'epic',p2:'hard',p3:'medium',p4:'easy'};
 const TOK_RX={};
 const tokRx=src=>TOK_RX[src]||(TOK_RX[src]=new RegExp('(^|\\s)('+src+')(?=$|[\\s.,!?;:)])','gi'));
 // Every shortcut phrase in a text: dates and repeats, difficulty (!hard, p1) and hours (20h).
 function findTokens(text,kinds){const out=[],t=dkey();
   const run=(src,type,fn)=>{const re=tokRx(src);re.lastIndex=0;let m;while((m=re.exec(text))){const s=m.index+m[1].length,v=fn(m.slice(2),t);if(v!=null)out.push({s,e:s+m[2].length,t:type,v,txt:m[2]})}};
   if(kinds.includes('date'))for(const[src,fn]of DATE_RULES)run(src,'date',fn);
-  if(kinds.includes('diff'))run('!(?:easy|medium|med|hard|epic)|p[1-4]','diff',g=>DIFFW[g[0].replace('!','').toLowerCase()]);
+  if(kinds.includes('diff'))run('!(?:easy|medium|med|hard|epic|tiring)|p[1-4]','diff',g=>DIFFW[g[0].replace('!','').toLowerCase()]);
   if(kinds.includes('time')){const T12='(\\d{1,2})(?::(\\d{2}))?\\s?(am|pm)?';
     run(`(?:from\\s+|at\\s+|@\\s?)?${T12}\\s?(?:-|–|to|until|till)\\s?${T12}`,'time',timeRange);
     run('(?:at\\s+|@\\s?)?(\\d{1,2})(?::(\\d{2}))?\\s?(am|pm)','time',g=>{const s=toMin(g[1],g[2],g[3]);return s==null||s>=1440?null:{s}});
@@ -1590,7 +1598,7 @@ const CMP={
     commit(c,name){const v=cmpVals(c);let n=c.item;
       if(n){n.title=name;if(!n.done)n.diff=v.diff;const f=findNode(n.id),cur=f&&f.parent?f.parent.id:null;if(v.parent!==cur&&!questIds(n).includes(v.parent))moveQuest(n,v.parent)}
       else{n={id:uid(),title:name,diff:v.diff,done:false,open:true,children:[]};const p=v.parent&&findNode(v.parent);if(p){p.node.children.push(n);p.node.open=true}else S.tasks.push(n);flash(n.id)}
-      setOpt(n,'desc',c.desc.trim());setOpt(n,'due',v.due);setOpt(n,'rep',v.due?v.rep:null);return n},
+      setOpt(n,'desc',c.desc.trim());setOpt(n,'due',v.due);setOpt(n,'rep',v.due?v.rep:null);sortQuests();return n},
     del:c=>deleteQuest(c.item),delLabel:c=>{const k=countNodes(c.item.children||[]);return k?`Delete quest and ${k} subtask${k>1?'s':''}`:'Delete quest'}},
   habit:{noun:'skill',max:40,keep:40,ph:()=>'Skill name, e.g. Guitar or Coding',chips:()=>['icon','color','attrs'],autoIcon:()=>'✨',
     init(c,o){const s=o.item;c.name=s?s.name:'';c.desc=s&&s.desc||'';c.emoji=s?s.emoji:'';c.color=s?s.color:COLORS[S.skills.length%COLORS.length];c.attrs=s?[...(s.attrs||[])]:[]},
@@ -1788,7 +1796,7 @@ function menuHTML(c,k){const v=cmpVals(c);
   switch(k){
     case'date':return dateMenu(c,v);
     case'time':return timeMenu(c,v);
-    case'diff':return['epic','hard','medium','easy'].map(d=>mi(d,`<i class="flag dc-${d}">⚑</i>`,DIFF[d].label,`+${DIFF[d].xp} XP · +${DIFF[d].gold} 🪙`,v.diff===d)).join('')+'<div class="mn-foot">Tip: type !easy, !hard, !epic or p1–p4 in the name.</div>';
+    case'diff':return['easy','medium','hard','epic'].map(d=>mi(d,`<i class="flag dc-${d}">⚑</i>`,DIFF[d].label,`+${DIFF[d].xp} XP · +${DIFF[d].gold} 🪙`,v.diff===d)).join('')+'<div class="mn-foot">Tip: type !easy, !hard, !epic or p1–p4 in the name.</div>';
     case'color':return`<div class="sw-grid">${COLORS.map(x=>`<button type="button" data-v="${x}" class="${x===c.color?'on':''}" style="background:${x}" aria-label="Colour ${x}"></button>`).join('')}</div>`;
     case'shape':return Object.entries(SHAPES).map(([k,[ic,l]])=>mi(k,`<i style="color:${c.color}">${ic}</i>`,l,'',c.base.shape===k)).join('');
     case'remind':{const ts=[];for(let m=300;m<1440;m+=30)ts.push(m);
@@ -1909,7 +1917,11 @@ function acClose(c){c.ac=null;if(c.acClose){const f=c.acClose;c.acClose=null;f()
 function needHabit(anchor){if(!anchor||!anchor.isConnected){toast('Add a skill on Home first',true);return}
   popover(anchor,`<div class="pt">Skills in a tree are linked to a skill you track on Home. Add one there first.</div><div class="pa"><button type="button" class="btn sm" data-p="home">Go to Home</button></div>`,
     (el,close)=>{el.querySelector('[data-p=home]').onclick=()=>{close();UI.view='home';render();window.scrollTo(0,0)}})}
-function moveQuest(n,pid){removeNode(n.id);const p=pid&&findNode(pid);if(p){p.node.children.push(n);p.node.open=true}else S.tasks.push(n)}
+function moveQuest(n,pid){removeNode(n.id);const p=pid&&findNode(pid);if(p){p.node.children.push(n);p.node.open=true}else S.tasks.push(n);sortQuests()}
+// Quests and sub-quests always run Easy → Medium → Hard → Tiring, top to bottom (same difficulty: order kept).
+const DIFF_RANK={easy:0,medium:1,hard:2,epic:3};
+function sortQuests(list=S.tasks){const r=n=>DIFF_RANK[n.diff]??1;
+  list.splice(0,list.length,...list.map((n,i)=>[n,i]).sort((a,b)=>r(a[0])-r(b[0])||a[1]-b[1]).map(x=>x[0]));for(const n of list)if(n.children&&n.children.length)sortQuests(n.children);return list}
 // Deleting happens straight away; the toast offers Undo.
 function deleteQuest(n){const r=findNode(n.id);if(!r)return;const pid=r.parent?r.parent.id:null,at=r.list.indexOf(n),k=countNodes(n.children||[]);
   r.list.splice(at,1);save();closeComposer(false);render();
