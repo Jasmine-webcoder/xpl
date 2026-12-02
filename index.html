@@ -129,7 +129,48 @@ function bindThemeGrid(f){f.querySelector('.th-grid').addEventListener('click',e
 function themeWelcome(){S.settings.themePicked=true;save();
   sheet(`<h3>Choose your theme</h3><p class="muted fs-85 m-0 mb-10">Tap one to try it. You can change it any time in Settings.</p>
     <div class="th-grid th-welcome" role="group" aria-label="Colour theme">${themeTiles(THEME_ON||'xp')}</div>
-    <div class="acts"><button class="btn" value="ok">Start</button></div>`,null,f=>bindThemeGrid(f))}
+    <div class="acts"><button class="btn" value="ok">Next</button></div>`,null,f=>{bindThemeGrid(f);onSheetGone(f,habitsWelcome)})}
+// runs cb once the sheet holding f is gone, however it was closed
+function onSheetGone(f,cb){const bd=f.closest('.backdrop');new MutationObserver((m,o)=>{if(!bd.isConnected){o.disconnect();setTimeout(cb,250)}}).observe(document.body,{childList:true})}
+/* ---------- first sign-in, step 2: three daily habits, then a short tour ---------- */
+const HABIT_IDEAS=[['💧','Drink water'],['📖','Read 10 pages'],['🧘','Stretch'],['🚶','Go for a walk'],['💊','Take vitamins'],['📝','Journal'],['🛏️','Make the bed'],['🦷','Floss']];
+function habitsWelcome(){if(S.habits.length){startTour();return}
+  const row=i=>`<div class="hw-row"><span class="hw-ic" data-i="${i}">✅</span><input type="text" name="h${i}" maxlength="60" autocomplete="off" placeholder="Habit ${i+1}" aria-label="Habit ${i+1}"></div>`;
+  sheet(`<h3>Start with 3 habits</h3><p class="muted fs-85 m-0 mb-10">Small things to do every day. Tick them off on Home.</p>
+    ${row(0)}${row(1)}${row(2)}
+    <div class="hw-ideas" aria-label="Ideas">${HABIT_IDEAS.map(([e,n])=>`<button type="button" class="chip" data-e="${e}" data-n="${esc(n)}">${e} ${esc(n)}</button>`).join('')}</div>
+    <div class="acts"><button type="button" class="btn ghost" data-close>Skip</button><button class="btn" value="ok" disabled>Add habits</button></div>`,
+  fd=>{const t=dkey(),f=document.querySelector('.hw-row')?.closest('form');
+    [0,1,2].forEach(i=>{const n=String(fd.get('h'+i)||'').trim();if(!n)return;const e=f&&f.querySelector(`.hw-ic[data-i="${i}"]`).textContent||'✅';S.habits.push({id:uid(),name:n.slice(0,60),emoji:e,createdAt:t})});
+    save();render();toast('✅ 3 habits added. Find them on Home')},
+  f=>{const ins=[...f.querySelectorAll('.hw-row input')],go=f.querySelector('.btn[value=ok]'),chk=()=>{go.disabled=ins.some(x=>!x.value.trim())};
+    ins.forEach((x,i)=>x.addEventListener('input',()=>{const ic=f.querySelector(`.hw-ic[data-i="${i}"]`),m=HABIT_IDEAS.find(h=>h[1].toLowerCase()===x.value.trim().toLowerCase());ic.textContent=m?m[0]:'✅';chk()}));
+    f.querySelector('.hw-ideas').addEventListener('click',e=>{const c=e.target.closest('.chip');if(!c)return;const i=ins.findIndex(x=>!x.value.trim());if(i<0)return;
+      ins[i].value=c.dataset.n;f.querySelector(`.hw-ic[data-i="${i}"]`).textContent=c.dataset.e;c.disabled=true;chk();(ins.find(x=>!x.value.trim())||go).focus()});
+    onSheetGone(f,startTour)})}
+// The tour: one small bubble per section, pointing at its button. No dimming; Next, or Skip to stop.
+const TOUR=[
+  {at:['#tabs [data-v=home]'],t:'Home',d:'Your focus timer, today’s habits and your skills.'},
+  {at:['#tabs [data-v=tasks]'],t:'Quests',d:'Your to-do list. Finishing one earns XP and gold.'},
+  {at:['#tabs [data-v=cal]'],t:'Calendar',d:'Block out time for your day, week or month.'},
+  {at:['#tabs [data-v=tree]'],t:'Goals',d:'Break a big goal into skills, step by step.'},
+  {at:['.hdr-menu','#tabs [data-v=progress]'],t:'More',d:'Progress shows your stats. Shop turns gold into rewards you choose.'}];
+function startTour(){if(S.settings.tourDone||document.querySelector('.tour'))return;S.settings.tourDone=true;save();
+  if(UI.view!=='home'){UI.view='home';render()}
+  let i=0;const b=document.createElement('div'),ring=document.createElement('div');b.className='tour';b.setAttribute('role','dialog');b.setAttribute('aria-live','polite');ring.className='tour-ring';
+  document.body.append(ring,b);
+  const vis=sel=>{for(const q of sel){const e=document.querySelector(q);if(e){const r=e.getBoundingClientRect();if(r.width&&r.height)return e}}return null};
+  const place=()=>{const st=TOUR[i],e=vis(st.at);if(!e){ring.style.display='none';b.style.cssText='left:50%;top:50%;transform:translate(-50%,-50%)';return}
+    const r=e.getBoundingClientRect(),bw=b.offsetWidth,bh=b.offsetHeight,W=innerWidth,Hh=innerHeight,below=r.top<Hh/2;
+    ring.style.cssText=`display:block;left:${r.left-4}px;top:${r.top-4}px;width:${r.width+8}px;height:${r.height+8}px`;
+    const tb=e.closest('#tabs'),tr=tb&&tb.getBoundingClientRect(),side=!!tr&&tr.height>tr.width&&r.right+14+bw<=W;   // sidebar on wide screens: bubble to the right
+    let x=side?r.right+14:Math.min(W-bw-10,Math.max(10,r.left+r.width/2-bw/2)),y=side?r.top+r.height/2-bh/2:below?r.bottom+14:r.top-bh-14;y=Math.min(Hh-bh-10,Math.max(10,y));
+    b.style.cssText=`left:${x}px;top:${y}px`;b.dataset.side=side?'l':below?'t':'b';b.style.setProperty('--ax',`${Math.round(r.left+r.width/2-x)}px`)};
+  const show=()=>{const st=TOUR[i];b.innerHTML=`<b>${st.t}</b><p>${st.d}</p><div class="tour-f"><span class="faint">${i+1} of ${TOUR.length}</span><button type="button" class="lnk" data-t="skip">Skip</button><button type="button" class="btn sm" data-t="next">${i<TOUR.length-1?'Next':'Got it'}</button></div>`;place();b.querySelector('[data-t=next]').focus({preventScroll:true})};
+  const end=()=>{clearInterval(iv);removeEventListener('resize',place);document.removeEventListener('keydown',key);b.remove();ring.remove()};
+  const key=e=>{if(e.key==='Escape')end()};
+  b.addEventListener('click',e=>{const t=e.target.closest('[data-t]');if(!t)return;if(t.dataset.t==='skip'||i>=TOUR.length-1)return end();i++;show()});
+  const iv=setInterval(()=>{if(!b.isConnected)return clearInterval(iv);place()},400);addEventListener('resize',place);document.addEventListener('keydown',key);show()}
 const themeTiles=cur=>Object.entries(THEMES).map(([id,t])=>`<button type="button" class="th-tile${id===cur?' on':''}" data-theme="${id}" aria-pressed="${id===cur}" style="background:${t.bg};color:${t.fg};border-color:${id===cur?t.accent:t.border}">
   <span class="th-name">${t.name}</span><span class="th-sw">${[t.bg,t.panel,t.fg,t.accent].map(c=>`<i style="background:${c}"></i>`).join('')}</span></button>`).join('');
 
@@ -466,7 +507,7 @@ function updateTimerUI(){const t=S.timer;const pill=$('#tpill');popUpdate();live
   const el=$('#tm-time');if(!el||!t)return;
   const e=elapsed();let shown,pct;
   if(t.mode==='stopwatch'){shown=e;pct=(e%3600000)/3600000}else{shown=t.duration-e;pct=t.duration?Math.min(1,e/t.duration):0}
-  {const tp=$('#tt-pet');if(tp&&S.pet&&!S.pet.hatched){const cr=Math.min(4,Math.floor(e/75000));if(tp.dataset.cr!==String(cr)){tp.dataset.cr=cr;tp.innerHTML=petFig(S.pet,{size:44,crack:cr})}}}
+  {const tp=$('#tt-pet');if(tp&&S.pet&&!S.pet.hatched){const cr=Math.min(4,Math.floor(e/75000));if(tp.dataset.cr!==String(cr)){tp.dataset.cr=cr;tp.innerHTML=petFig(S.pet,{size:48,crack:cr})}}}
   const txt=fmtClock(shown);if(el.textContent!==txt){el.textContent=txt;el.classList.toggle('long',txt.length>5)}const ring=$('#tm-ring');if(ring){const n=Math.round(pct*ring.children.length);if(ring._n!==n){ring._n=n;[...ring.children].forEach((r,i)=>r.classList.toggle('on',i<n))}}}
 
 /* ---------- icons ---------- */
@@ -502,7 +543,8 @@ function render(){applyTheme();petTick();
     <button class="icon-btn hdr-gear" data-act="settings" aria-label="Settings" ${SY.uid?`data-sync="${syncState}"`:''}>${IC.gear}</button>`;
   if(UI.view==='stats'||UI.view==='radar'){UI.progTab=UI.view==='radar'?'radar':'overview';UI.view='progress'}
   const navOn=k=>UI.view===k||(k==='tasks'&&UI.view==='decide');
-  $('#tabs').innerHTML=Object.entries(PAGES).map(([k,l])=>`<button class="${navOn(k)?'on':''} ${BAR.includes(k)?'':'x'}" data-act="tab" data-v="${k}">${IC[k]}<span>${l}</span></button>`).join('')
+  if(!petUnlocked()&&UI.view==='pet')UI.view='home';
+  $('#tabs').innerHTML=Object.entries(PAGES).filter(([k])=>k!=='pet'||petUnlocked()).map(([k,l])=>`<button class="${navOn(k)?'on':''} ${BAR.includes(k)?'':'x'}" data-act="tab" data-v="${k}">${IC[k]}<span>${l}</span></button>`).join('')
     +`<button class="set-b" data-act="settings" aria-label="Settings" ${SY.uid?`data-sync="${syncState}"`:''}>${IC.gear}<span>Settings</span></button>`;
   const v=$('#view'),wy=window.scrollY;
   if(UI.view!=='cal')UI.cvTop=null;
@@ -517,6 +559,7 @@ function render(){applyTheme();petTick();
   updateTimerUI();
   renderFloat();
   cmpMount(cf);fabUpdate();
+  if(!petUnlocked()&&loggedMin()>=PET_UNLOCK_MIN&&!UI.surpT)UI.surpT=setTimeout(()=>{UI.surpT=0;petSurprise()},1600);
 }
 // The header and the bottom tab bar's real heights (CSS uses them so pages end inside the window).
 function measureBars(){const h=$('#hdr'),t=$('#tabs'),r=document.documentElement.style;if(h)r.setProperty('--hdr-h',h.offsetHeight+'px');
@@ -527,7 +570,7 @@ window.addEventListener('resize',measureBars);
 const MENU_SUB={pet:'Feed, play and see your focus stars',progress:'Stats, chains and radar',shop:'Spend your gold on rewards',settings:'Sound, alarms, reminders, account'};
 function openMenu(){const w=document.createElement('div');w.className='drawer-wrap';const li=levelInfo(S.xp),row=(k,act,label,on)=>`<button class="dr-item${on?' on':''}" data-act="${act}"${act==='tab'?` data-v="${k}"`:''}>${IC[k==='settings'?'gear':k]}<span class="dr-t"><b>${label}</b><small>${MENU_SUB[k]}</small></span></button>`;
   w.innerHTML=`<div class="drawer-bd"></div><nav class="drawer" aria-label="Menu"><button type="button" class="brand drawer-brand" data-act="tab" data-v="home" aria-label="XP Life: go to Home"><i>✦</i>XP Life</button>
-    <div class="dr-items">${MENU.map(k=>row(k,'tab',PAGES[k],UI.view===k)).join('')}${row('settings','settings','Settings',false)}</div>
+    <div class="dr-items">${MENU.filter(k=>k!=='pet'||petUnlocked()).map(k=>row(k,'tab',PAGES[k],UI.view===k)).join('')}${row('settings','settings','Settings',false)}</div>
     <div class="dr-foot"><div class="dr-lv"><b>Level ${li.level}</b><span>🪙 ${S.gold}</span></div><div class="bar"><i style="width:${(li.pct*100).toFixed(1)}%"></i></div><small>${li.into} / ${li.need} XP to level ${li.level+1}</small></div></nav>`;
   w.addEventListener('click',e=>{if(e.target.closest('[data-act=settings]'))w.remove()});
   document.body.appendChild(w);w.querySelector('.drawer-bd').onclick=()=>w.remove()}
@@ -585,9 +628,10 @@ function taskHTML(n){
   return `<li>${row}${(kids.length&&n.open!==false)||sub?`<ul>${kids.map(taskHTML).join('')}${sub?`<li class="cmp-li">${slotHTML('q:sub:'+n.id)}</li>`:''}</ul>`:''}</li>`}
 const hasDone=l=>l.some(n=>n.done||hasDone(n.children||[]));
 function vTasks(){sortQuests();   // also covers lists synced from another device
-  return `<div class="sec-h"><h2>Quests</h2><span class="row-g"><button class="btn sm ghost" data-act="tab" data-v="decide" title="Let a dice or coin pick your next quest">🎲 Decide</button>${hasDone(S.tasks)?'<button class="btn sm ghost" data-act="t-clear">Clear done</button>':''}</span></div>
+  return `<div class="sec-h"><h2>Quests</h2><span class="row-g">${hasDone(S.tasks)?'<button class="btn sm ghost" data-act="t-clear">Clear done</button>':''}</span></div>
   <div class="card tasks-card">${S.tasks.length?`<ul class="tree">${S.tasks.map(taskHTML).join('')}</ul>`:isSlot('q:add')?'':'<div class="empty">No quests yet. Add one below, then tap ＋ on a quest to give it subtasks, as deep as you like.</div>'}
-    ${slotOr('q:add',addRow('q:add'))}</div>`;
+    ${slotOr('q:add',addRow('q:add'))}</div>
+  ${openQuests().length>=2?`<button type="button" class="card dice-strip" data-act="tab" data-v="decide"><span class="ds-die" aria-hidden="true">${dieSVG(Math.min(20,Math.max(3,openQuests().length)),'?')}</span><span><b>Can't pick one?</b><small>Let a dice choose from your ${openQuests().length} quests.</small></span><span class="ds-go">Roll</span></button>`:''}`;
 }
 
 // The focus dial: a pixel-art circle of blocks on a 10-unit grid (cells 10.5–11.5 cells from the centre), lit clockwise from 12 o'clock.
@@ -606,7 +650,7 @@ function timerCard(){
   return `<div class="card timer-card">
     <div class="seg">${[['pomo','Pomodoro'],['stopwatch','Stopwatch'],['countdown','Countdown']].map(([k,l])=>`<button class="${t.mode===k?'on':''}" data-act="t-mode" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="ring"><svg viewBox="0 0 260 260" shape-rendering="crispEdges" aria-hidden="true"><g id="tm-ring">${TICKS}</g></svg>
-      <div class="tt">${petAlive(S.pet)&&active&&(t.mode!=='pomo'||t.phase==='work')?`<span class="tt-pet" id="tt-pet">${petFig(S.pet,{size:44,crack:S.pet.hatched?0:Math.min(4,Math.floor(elapsed()/75000))})}</span>`:''}<span>${phaseLbl}</span><b id="tm-time">00:00</b>${t.mode==='pomo'?`<span class="fs-75">${'●'.repeat(t.cycles%4)}${'○'.repeat(4-t.cycles%4)}</span>`:''}</div></div>
+      <div class="tt">${petAlive(S.pet)&&active&&(t.mode!=='pomo'||t.phase==='work')?`<span class="tt-pet" id="tt-pet">${petFig(S.pet,{size:48,crack:S.pet.hatched?0:Math.min(4,Math.floor(elapsed()/75000))})}</span>`:''}<span>${phaseLbl}</span><b id="tm-time">00:00</b>${t.mode==='pomo'?`<span class="fs-75">${'●'.repeat(t.cycles%4)}${'○'.repeat(4-t.cycles%4)}</span>`:''}</div></div>
     ${active?'':`<div class="t-chips">${len?`<button type="button" class="chip t-chip" data-act="t-len" aria-haspopup="dialog"><i class="ce">⏱</i>${len} ▾</button>`:''}<button type="button" class="chip t-chip" data-act="t-sk" aria-haspopup="menu">${sk?`<i class="ce">${esc(sk.emoji)}</i>${esc(sk.name)}`:'<i class="ce">✦</i>No skill'} ▾</button></div>`}
     <div class="t-ctrl">
       ${t.running?`<button class="btn" data-act="t-pause">Pause</button>`:`<button class="btn" data-act="t-start">${t.acc>0?'Resume':'Start'}</button>`}
@@ -801,8 +845,8 @@ function bindCalMonth(g){if(!g)return;let d=null;
 
 function vShop(){
   const hist=S.purchases.slice(-15).reverse(),tab=UI.shopTab||'rewards';
-  const tabs=`<div class="seg shop-tabs" role="tablist"><button type="button" role="tab" aria-selected="${tab==='rewards'}" class="${tab==='rewards'?'on':''}" data-act="shop-tab" data-v="rewards">🎁 Rewards</button><button type="button" role="tab" aria-selected="${tab==='pet'}" class="${tab==='pet'?'on':''}" data-act="shop-tab" data-v="pet">🐾 Pet shop</button></div>`;
-  if(tab==='pet'){const b=petBag(),bag=PET_ITEMS.filter(i=>b[i.id]>0);return`<div class="shop-h"><div><h2>Pet shop</h2><p class="muted">Snacks, medicine, toys and style for your pet</p></div><span class="gold-pill">🪙 ${fmtNum(S.gold)} gold</span></div>${tabs}
+  const tabs=!petUnlocked()?'':`<div class="seg shop-tabs" role="tablist"><button type="button" role="tab" aria-selected="${tab==='rewards'}" class="${tab==='rewards'?'on':''}" data-act="shop-tab" data-v="rewards">🎁 Rewards</button><button type="button" role="tab" aria-selected="${tab==='pet'}" class="${tab==='pet'?'on':''}" data-act="shop-tab" data-v="pet">🐾 Pet shop</button></div>`;
+  if(tab==='pet'&&petUnlocked()){const b=petBag(),bag=PET_ITEMS.filter(i=>b[i.id]>0);return`<div class="shop-h"><div><h2>Pet shop</h2><p class="muted">Meals, snacks and medicine for your pet</p></div><span class="gold-pill">🪙 ${fmtNum(S.gold)} gold</span></div>${tabs}
     ${bag.length?`<div class="faint fs-80 mb-8">In your bag: ${bag.map(i=>`${i.e} ${b[i.id]}`).join(' · ')}</div>`:''}${petShopHTML()}`}
   return `<div class="shop-h"><div><h2>Reward store</h2><p class="muted">Spend your gold on real rewards</p></div><span class="gold-pill">🪙 ${fmtNum(S.gold)} gold</span></div>${tabs}
   <div class="shop">${S.rewards.map(r=>{const short=r.cost-S.gold;return`<div class="card reward"><button class="ed" data-act="rw-edit" data-id="${r.id}" aria-label="Edit ${esc(r.name)}">✎</button>
@@ -814,29 +858,36 @@ function vShop(){
 
 /* ---------- focus pet ----------
    A pixel pet that lives on your focus time (the virtual-pet genre, with our own creatures and art).
-   S.pet: the pet · S.petBag: snacks, medicine, feathers · S.petOwned: toy, hats, rooms · S.petAlbum: pets you've raised.
+   S.pet: the pet · S.petBag: meals, snacks, medicine · S.petAlbum: pets you've raised.
    Focus rounds are logged as {type:'focus', minutes, ok} entries (the stars in the Album; a day with one of 5+ min isn't missed).
    petSim() moves the pet forward in 10-minute steps from pet.at, so every device works out the same hearts from the same data. */
 const PET_STEP=600000,HR=3600000;
 const PET_SP={blob:{name:'Blob',kind:'Slime',c:'#6fe3b4',d:'#2c9c70',l:'#d4fff0'},kit:{name:'Kit',kind:'Fox',c:'#ffa25e',d:'#c05a22',l:'#fff1e2'},moth:{name:'Moth',kind:'Star moth',c:'#b994ff',d:'#6f47c9',l:'#ffe27a'}};
 const PET_STAGES=['Egg','Baby','Child','Teen','Adult'];
 const PET_ITEMS=[
-  {id:'berry',name:'Berry',e:'🫐',cost:5,what:'+1 fullness',food:1},
   {id:'meal',name:'Meal',e:'🍙',cost:12,what:'+2 fullness',food:1},
-  {id:'cake',name:'Cake',e:'🍰',cost:15,what:'+1 fullness, +2 joy, adds weight',food:1},
-  {id:'med',name:'Medicine',e:'💊',cost:20,what:'Cures sickness'},
-  {id:'ball',name:'Toy ball',e:'⚽',cost:25,what:'Yours to keep: +1 joy every game',own:1},
-  {id:'feather',name:'Phoenix feather',e:'🪶',cost:300,what:'Brings your pet back within 24 h'},
-  {id:'cap',name:'Cap',e:'🧢',cost:60,what:'Hat',hat:1},
-  {id:'flower',name:'Flower',e:'🌸',cost:80,what:'Hat',hat:1},
-  {id:'crown',name:'Crown',e:'👑',cost:150,what:'Hat',hat:1},
-  {id:'meadow',name:'Meadow',e:'🌿',cost:100,what:'Room',room:1},
-  {id:'cave',name:'Crystal cave',e:'💎',cost:100,what:'Room',room:1},
-  {id:'space',name:'Space',e:'🪐',cost:100,what:'Room',room:1}];
+  {id:'snack',name:'Snack',e:'🍬',cost:8,what:'+1 joy, adds weight',food:1},
+  {id:'med',name:'Medicine',e:'💊',cost:20,what:'Cures sickness'}];
+// v42 kept only the core handheld-pet care: these older items are refunded once (petMigrate)
+const PET_RETIRED={berry:5,cake:15,feather:300,ball:25,cap:60,flower:80,crown:150,meadow:100,cave:100,space:100};
 const petItem=id=>PET_ITEMS.find(i=>i.id===id);
 const PS=()=>Object.assign({strict:false,die:7,bed:1380,wake:420,paused:false,remind:true},(S.settings&&S.settings.pet)||{});
 const petBag=()=>S.petBag||(S.petBag={});
-const petOwned=()=>S.petOwned||(S.petOwned={ball:false,hats:[],rooms:[]});
+// The pet is a surprise: it stays hidden until 15 minutes of time are logged, then an egg turns up
+const PET_UNLOCK_MIN=15,loggedMin=()=>S.skills.reduce((a,s)=>a+(s.minutes||0),0);
+const petUnlocked=()=>!!(S.pet||(S.petAlbum||[]).length||S.petSeen);
+function petSurprise(){if(!UI.booted||petUnlocked()||loggedMin()<PET_UNLOCK_MIN||document.querySelector('.backdrop'))return;
+  S.petSeen=Date.now();save();petSound('hatch');
+  sheet(`<div class="pet-surp">${petFig(null,{size:128,mood:'egg'})}<h3>An egg turned up!</h3>
+    <p class="muted">Your first ${PET_UNLOCK_MIN} minutes woke something up. Pick an egg and raise a pet that grows while you focus.</p></div>
+    <div class="acts"><button class="btn ghost" value="later">Later</button><button class="btn" value="ok">Choose your pet</button></div>`,
+    (fd,sub)=>{if(!sub||sub.value!=='later')UI.view='pet';render();window.scrollTo(0,0)})}
+function petMigrate(){if(!S||S.petV>=2)return;let g=0;const b=S.petBag||{},o=S.petOwned||{};
+  for(const k of ['berry','cake','feather'])if(b[k]>0){g+=b[k]*PET_RETIRED[k];delete b[k]}
+  if(o.ball)g+=PET_RETIRED.ball;for(const k of [...(o.hats||[]),...(o.rooms||[])])g+=PET_RETIRED[k]||0;
+  delete S.petOwned;if(S.pet){S.pet.hat=null;S.pet.room=null}S.petV=2;
+  if(g){S.gold+=g;addLog({type:'purchase',title:'Pet shop refund: hats, rooms, toys and feathers are gone',xp:0,gold:g});setTimeout(()=>toast(`🪙 +${fmtNum(g)} gold: the pet shop now sells just meals, snacks and medicine`),900)}
+  return true}
 const petNeed=L=>20+10*L;   // focus minutes from pet level L to L+1
 function petLevel(xp){let L=1,x=xp||0;while(x>=petNeed(L)){x-=petNeed(L);L++}return{level:L,into:Math.floor(x),need:petNeed(L),pct:x/petNeed(L)}}
 const PET_LV=[0,1,5,12,20];   // the level each stage starts at
@@ -847,7 +898,7 @@ const hash01=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charC
 const focusedOn=k=>(S.log[k]||[]).some(e=>e.type==='focus'&&e.ok&&e.minutes>=5);
 function newPet(species,name){const now=Date.now();return{id:uid(),species,name:(String(name||'').trim()||PET_SP[species].name).slice(0,20),born:now,hatched:null,at:now,
   xp:0,full:4,joy:4,hp:4,weight:5,poop:0,poopSince:null,sick:false,sickT:0,hungerT:0,joyT:0,poopT:0,mistakes:0,disc:30,acting:null,light:true,asleep:false,
-  zero:{},marks:{},checkedThrough:addDays(dkey(),-1),miss:0,dead:null,games:{d:'',n:0},focusMin:0,form:null,hat:null,room:null,mood:null,praiseAt:0}}
+  zero:{},marks:{},checkedThrough:addDays(dkey(),-1),miss:0,dead:null,games:{d:'',n:0},focusMin:0,form:null,mood:null}}
 function petDie(p,cause,t,msgs){p.dead={at:t,cause};p.acting=null;
   (S.petAlbum||(S.petAlbum=[])).push({id:p.id,name:p.name,species:p.species,born:p.born,hatched:p.hatched,died:t,cause,level:petLevel(p.xp).level,stage:petStage(p),form:p.form,focusMin:p.focusMin,mistakes:p.mistakes});
   msgs.push(`🪦 ${p.name} passed away`)}
@@ -879,7 +930,7 @@ function petSim(now=Date.now()){const p=S.pet,msgs=[];if(!petAlive(p))return{msg
         if(st.die&&p.miss>=st.die)petDie(p,'missed',parseKey(addDays(d,1)).getTime(),msgs)}}
     p.checkedThrough=d;d=addDays(d,1)}
   return{msgs,changed}}
-function petTick(){if(!S||!S.pet)return;const r=petSim();if(!r.changed)return;persistLocal();schedulePush();
+function petTick(){if(!S)return;if(petMigrate())persistLocal();if(!S.pet)return;const r=petSim();if(!r.changed)return;persistLocal();schedulePush();
   if(UI.booted&&r.msgs.length){const m=r.msgs;m.slice(0,2).forEach((x,i)=>setTimeout(()=>toast(x,true),700+i*400));if(m.length>2)setTimeout(()=>toast(`…and ${m.length-2} more pet notes`,true),1600)}}
 // what it's doing right now (for the picture)
 function petMood(p){if(!p)return'egg';if(p.dead)return'dead';if(!p.hatched)return'egg';const now=Date.now();
@@ -890,67 +941,101 @@ const PET_MOOD_L={egg:'an egg',dead:'gone',sleep:'asleep',sick:'sick',focus:'foc
 // days left before missed days take it (null: no warning)
 function petDaysLeft(p){const st=PS();if(!petAlive(p)||!p.hatched||!st.die||st.paused||focusedOn(dkey()))return null;return st.die-(p.miss||0)}
 
-/* the pixel art: drawn on a 24×24 grid, outlined, cached as an image */
-const PET_ART=new Map();
+/* the pixel art: 32×32 sprites with four-tone shading, coloured outlines and a lit top-left, drawn in code and cached.
+   Each picture is a sprite sheet of animation frames side by side (idle squash, blink, chomp); CSS steps through them. */
+const PET_PAL={
+  blob:{hi:'#d4ffef',b:'#6fe3b4',sh:'#3eb68b',dk:'#24876a',ol:'#123d35',x:'#a9f5d8'},
+  kit:{hi:'#ffd6a8',b:'#ff9d52',sh:'#d8692c',dk:'#a4461c',ol:'#46190c',cr:'#fff4e4',crs:'#e9cfb6',ear:'#ff9fae'},
+  moth:{hi:'#e8dcff',b:'#b8a0f4',sh:'#8b70d6',dk:'#6249ad',ol:'#261a4e',cr:'#fff4d2',crs:'#e6d29e',w:'#d9cbff',ws:'#a993ec',sp:'#ffd25a'}};
+const PET_INK='#1d1330',PET_ART=new Map();
+// frames for each mood: n = normal, q = squashed (breathing), b = blink, o = mouth open
+const PET_FRAMES={normal:'nnqqnnnb',focus:'nnnqqnnn',sad:'nnnnqqqq',sick:'nq',happy:'nq',eat:'on',sleep:'nnqq',egg:'n',dead:'n'};
 function petArt(sp,stage,form,mood,crack=0){const key=[sp,stage,form,mood,crack].join('|');let a=PET_ART.get(key);if(a)return a;
-  const N=24,g=new Array(N*N).fill(0),P=PET_SP[sp]||PET_SP.blob;
-  const set=(x,y,v)=>{x=Math.round(x);y=Math.round(y);if(x>=0&&y>=0&&x<N&&y<N)g[y*N+x]=v},get=(x,y)=>x>=0&&y>=0&&x<N&&y<N?g[y*N+x]:0;
-  const ell=(cx,cy,rx,ry,v,clip)=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++){const dx=(x+.5-cx)/rx,dy=(y+.5-cy)/ry;if(dx*dx+dy*dy<=1&&(!clip||clip(x,y)))g[y*N+x]=v}};
-  const pal={1:P.c,2:P.d,3:P.l,4:'#1a1030',5:'#ffffff',6:'#ff8fb1',7:'#7fd4ff',8:'#a8a3b8',9:'#5e5a6b',10:'#1a1030',11:'#ffd25a'};
-  if(form==='scruffy'){pal[1]=mixHex(P.c,'#8a8478',.45);pal[2]=mixHex(P.d,'#4a463e',.4);pal[3]=mixHex(P.l,'#bdb6a8',.4)}
-  if(mood==='sick'){pal[1]=mixHex(pal[1],'#a6d46b',.5);pal[2]=mixHex(pal[2],'#5f8a2c',.5)}
-  let face=null;const cx=12,base=21;
-  if(mood==='dead'){   // a little gravestone
-    for(let y=7;y<21;y++)for(let x=7;x<17;x++){const dx=x+.5-12,dy=y+.5-11;if(y>=11||dx*dx/25+dy*dy/16<=1)g[y*N+x]=8}
-    for(let x=5;x<19;x++){g[21*N+x]=9;g[22*N+x]=9}
-    for(let y=10;y<18;y++)g[y*N+12]=9;for(let x=10;x<15;x++)g[12*N+x]=9;
-    [[8,20],[15,19],[16,20]].forEach(([x,y])=>set(x,y,1))}
-  else if(stage===0){   // egg, with cracks as it hatches
-    ell(12,13.5,6.2,8,3);[[9,9],[14,8],[11,13],[15,14],[8,16],[13,18]].forEach(([x,y])=>{set(x,y,1);set(x+1,y,1);set(x,y+1,2)});
-    const zz=[[6,12],[7,11],[8,12],[9,11],[10,12],[11,11],[12,12],[13,11],[14,12],[15,11],[16,12],[17,11]];
-    zz.slice(0,Math.round(zz.length*Math.min(4,crack)/4)).forEach(([x,y])=>{if(get(x,y))set(x,y,4)})}
-  else{const s=[0,.58,.72,.86,1][stage];
-    if(sp==='blob'){const rx=9*s+1,ry=8*s+1,cy=base-ry+1.5;ell(cx,cy,rx,ry,1,(x,y)=>y<=base);
-      if(stage>=3){set(cx-1,Math.round(cy-ry)-1,1);set(cx,Math.round(cy-ry)-1,1);set(cx,Math.round(cy-ry)-2,1)}
-      face={ey:Math.round(cy-ry*.12),d:Math.max(2,Math.round(3*s+.5)),my:Math.round(cy+ry*.32)}}
-    else if(sp==='kit'){const rx=7*s+1,ry=6.5*s+1,cy=base-ry+1.5;
-      ell(cx+rx+.3,cy-ry*.25,2.2*s+1,4.4*s+1,1);ell(cx+rx+.3,cy-ry*.25-3.8*s,1.5*s+.7,1.6*s+.7,3);   // tail with a light tip
-      ell(cx,cy,rx,ry,1,(x,y)=>y<=base);
-      const eh=Math.round(3.6*s+1.4),top=Math.round(cy-ry)+1;
-      for(const sx of [-1,1]){const ex=Math.round(cx-.5+sx*rx*.55);for(let i=0;i<eh;i++){const w=Math.floor((eh-i)/2.2);for(let k=-w;k<=w;k++)set(ex+k,top-i,1)}set(ex,top-1,3)}
-      ell(cx,cy+ry*.4,rx*.55,ry*.42,3,(x,y)=>y<=base);
-      face={ey:Math.round(cy-ry*.18),d:Math.max(2,Math.round(3*s+.5)),my:Math.round(cy+ry*.3)}}
-    else{const bx=3.2*s+1,by=6.2*s+1,cy=base-by+1.5;
-      for(const sx of [-1,1]){const wx=cx+sx*(bx+3.4*s);ell(wx,cy-by*.3,4.6*s+1,5.4*s+1,3);ell(wx,cy-by*.3,1.8*s+.6,2*s+.6,1)}
-      ell(cx,cy,bx,by,1,(x,y)=>y<=base);
-      const at=Math.round(cy-by);for(const sx of [-1,1]){const n=Math.round(2.6*s+1);for(let i=1;i<=n;i++)set(cx-.5+sx*(i*.7+.3),at-i,2);set(cx-.5+sx*(n*.7+.3),at-n-1,11)}
-      face={ey:Math.round(cy-by*.22),d:Math.max(1,Math.round(1.7*s+.3)),my:Math.round(cy+by*.18)}}
-    // shading: a darker bottom edge and a light top-left pixel
-    for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(g[y*N+x]!==1)continue;if(get(x,y+1)===0)g[y*N+x]=2}
-    if(form==='scruffy')[[cx-4,base-3],[cx+3,base-5],[cx-1,base-7]].forEach(([x,y])=>{if(get(x,y)===1)set(x,y,2)});
-    // the face
-    const {ey,d,my}=face,L=cx-d-1,R=cx+d-1,big=stage>=2,half=form==='scruffy';
-    const eyes={
-      normal:x=>{set(x,ey+1,4);set(x+1,ey+1,4);if(!half){set(x,ey,4);set(x+1,ey,4);if(big)set(x,ey,5)}},
-      happy:(x,r)=>{set(x,ey+(r?0:1),4);set(x+1,ey+(r?1:0),4)},
-      sleep:x=>{set(x,ey+1,4);set(x+1,ey+1,4)},
-      focus:x=>{set(x,ey+1,4);set(x+1,ey+1,4)},
-      sick:x=>{set(x,ey,4);set(x+1,ey+1,4)},
-      sad:x=>{set(x,ey,4);set(x+1,ey,4);set(x,ey+1,4);set(x+1,ey+1,4)}};
-    const ek=eyes[mood]?mood:mood==='eat'?'happy':'normal';eyes[ek](L,0);eyes[ek](R,1);
-    if(mood==='sad')set(L,ey+2,7);
-    if(mood==='happy'||mood==='eat'){set(cx-1,my,4);set(cx,my,4);set(cx-1,my+1,6);set(cx,my+1,6)}
-    else if(mood==='sad'||mood==='sick'){set(cx-2,my+1,4);set(cx-1,my,4);set(cx,my,4);set(cx+1,my+1,4)}
-    else if(mood==='focus'){set(cx-1,my,4)}
-    else if(mood!=='sleep'){set(cx-1,my,4);set(cx,my,4)}
-    if(stage<=2&&mood!=='sick'&&mood!=='sad'){set(L-1,ey+2,6);set(R+2,ey+2,6)}
-    if(form==='bright'){[[19,3],[20,4],[19,5],[18,4]].forEach(([x,y])=>set(x,y,11));set(19,4,5)}}
-  // outline every shape in dark ink
-  const o=g.slice();for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(g[y*N+x])continue;
-    if([[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>{const v=get(x+dx,y+dy);return v&&v!==4&&v!==11}))o[y*N+x]=10}
-  const c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d');let top=N;
-  for(let y=0;y<N;y++)for(let x0=0;x0<N;x0++){const v=o[y*N+x0];if(!v)continue;if(v!==11&&y<top)top=y;x.fillStyle=pal[v];x.fillRect(x0,y,1,1)}
-  a={u:c.toDataURL(),top};PET_ART.set(key,a);return a}
+  const fr=PET_FRAMES[mood]||PET_FRAMES.normal,N=32,c=document.createElement('canvas');c.width=N*fr.length;c.height=N;const x=c.getContext('2d');let top=N;
+  [...fr].forEach((f,i)=>{const g=petDraw(sp,stage,form,mood,crack,f);for(let y=0;y<N;y++)for(let k=0;k<N;k++){const v=g[y*N+k];if(!v)continue;if(y<top&&v!=='#ffd25a')top=y;x.fillStyle=v;x.fillRect(i*N+k,y,1,1)}});
+  a={u:c.toDataURL(),n:fr.length,top};PET_ART.set(key,a);return a}
+function petDraw(sp,stage,form,mood,crack,f){
+  const N=32,g=new Array(N*N).fill(null),P={...(PET_PAL[sp]||PET_PAL.blob)};
+  if(form==='scruffy')for(const k in P)if(k!=='ol')P[k]=mixHex(P[k],'#8d8676',.38);
+  if(mood==='sick')for(const k of ['hi','b','sh','dk'])P[k]=mixHex(P[k],'#9cc95a',.45);
+  const inb=(x,y)=>x>=0&&y>=0&&x<N&&y<N,set=(x,y,v)=>{x=Math.round(x);y=Math.round(y);if(inb(x,y))g[y*N+x]=v},get=(x,y)=>inb(x,y)?g[y*N+x]:null;
+  // a shaded ellipse: light comes from the top left
+  const blob=(cx,cy,rx,ry,T,clip)=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++){const nx=(x+.5-cx)/rx,ny=(y+.5-cy)/ry,r=nx*nx+ny*ny;if(r>1||clip&&!clip(x,y))continue;
+    const l=-.5*nx-.86*ny;g[y*N+x]=l>.62&&r>.3?T[0]:l>-.22?T[1]:l>-.66?T[2]:T[3]}};
+  const flat=(cx,cy,rx,ry,v,clip)=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++){const nx=(x+.5-cx)/rx,ny=(y+.5-cy)/ry;if(nx*nx+ny*ny<=1&&(!clip||clip(x,y)))g[y*N+x]=v}};
+  const BODY=[P.hi,P.b,P.sh,P.dk],q=f==='q'?1:0,cx=16,base=29;
+  const outline=(skip)=>{const o=g.slice();for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(g[y*N+x])continue;
+    if([[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>{const v=get(x+dx,y+dy);return v&&!(skip||[]).includes(v)}))o[y*N+x]=P.ol}return o};
+  if(mood==='dead'){   // a mossy gravestone with flowers
+    const S=['#c9c4d6','#a39db5','#7b7590','#5a546d'];
+    for(let y=6;y<27;y++)for(let x=9;x<23;x++){const dx=(x+.5-16)/7,dy=(y+.5-13)/7;if(y<13&&dx*dx+dy*dy>1)continue;const l=-.5*(x-16)/7-.86*(y-13)/12;g[y*N+x]=l>.55?S[0]:l>-.15?S[1]:l>-.6?S[2]:S[3]}
+    for(let y=11;y<21;y++)set(16,y,S[3]);for(let x=13;x<20;x++)set(x,14,S[3]);
+    for(const [x,y] of [[9,24],[10,25],[11,26],[21,23],[22,25],[20,26]])set(x,y,'#5f9b52');
+    for(let x=5;x<27;x++){set(x,27,'#4f7f44');set(x,28,'#3d6535')}
+    for(const [x,y,v] of [[7,26,'#ff8fb1'],[24,26,'#ffd25a'],[8,25,'#5f9b52'],[25,25,'#5f9b52']])set(x,y,v);
+    return outline(['#4f7f44','#3d6535','#5f9b52','#ff8fb1','#ffd25a'])}
+  if(stage===0){   // a speckled egg that cracks as you focus
+    blob(16,17.5,8.6,11.2,[mixHex(P.hi,'#ffffff',.55),mixHex(P.hi,'#ffffff',.25),mixHex(P.b,P.hi,.55),mixHex(P.sh,P.hi,.35)]);
+    for(const [x,y] of [[12,11],[18,9],[20,15],[11,18],[16,21],[19,23],[13,25]]){set(x,y,P.b);set(x+1,y,P.b);set(x,y+1,P.sh);set(x+1,y+1,P.b)}
+    set(13,10,'#ffffff');set(12,12,'#ffffff');
+    const zz=[[8,17],[9,16],[10,17],[11,18],[12,17],[13,16],[14,17],[15,18],[16,17],[17,16],[18,17],[19,18],[20,17],[21,16],[22,17],[23,16]];
+    zz.slice(0,Math.round(zz.length*Math.min(4,crack)/4)).forEach(([x,y])=>{if(get(x,y))set(x,y,PET_INK)});
+    if(crack>=3)for(const [x,y] of [[11,17],[15,17],[19,17]])if(get(x,y)&&get(x,y)!==PET_INK)set(x,y,'#fff6c2');
+    return outline()}
+  const s=[0,.56,.7,.85,1][stage];let face;
+  if(sp==='blob'){const rx=11*s+2+q*.7,ry=9.6*s+2-q,cy=base-ry+1;
+    blob(cx,cy,rx,ry,BODY,(x,y)=>y<=base);
+    for(let x=Math.round(cx-rx-1);x<=Math.round(cx+rx);x++)if(get(x,base-1)&&!get(x-1,base-1))set(x-1,base,P.dk);   // the slime spreads at its foot
+    for(let x=0;x<N;x++)if(get(x,base-1))set(x,base,P.dk);
+    flat(cx+rx*.15,cy+ry*.2,rx*.45,ry*.35,P.x,(x,y)=>g[y*N+x]===P.b);   // jelly core
+    const hx=Math.round(cx-rx*.5),hy=Math.round(cy-ry*.55);set(hx,hy,'#ffffff');set(hx+1,hy,'#ffffff');set(hx,hy+1,'#ffffff');set(hx+2,hy-1,P.hi);
+    if(stage>=3){const t=Math.round(cy-ry);set(cx,t-1,P.b);set(cx,t-2,P.b);set(cx+1,t-3,P.b);set(cx-1,t-2,P.hi);set(cx+1,t-2,P.sh)}   // a little drip on top
+    face={ey:Math.round(cy-ry*.12),d:Math.max(3,Math.round(4*s+.5)),my:Math.round(cy+ry*.36)}}
+  else if(sp==='kit'){const rx=8.4*s+1.6+q*.6,ry=7.8*s+1.6-q,cy=base-ry+.5;
+    // tail behind the body, with a cream tip
+    const tx=cx+rx+1.5*s,ty=cy-ry*.1;blob(tx,ty,2.8*s+1.2,5.6*s+1.4,BODY);blob(tx+.3,ty-4.4*s-.6,2*s+.8,2.2*s+.8,[P.cr,P.cr,P.crs,P.crs]);
+    blob(cx,cy,rx,ry,BODY,(x,y)=>y<=base);
+    flat(cx,cy+ry*.48,rx*.52,ry*.46,P.cr,(x,y)=>y<base);flat(cx,cy+ry*.78,rx*.42,ry*.2,P.crs,(x,y)=>y<base&&g[y*N+x]===P.cr);   // cream belly
+    const eh=Math.round(4.6*s+1.6),et=Math.round(cy-ry)+2;   // ears
+    for(const sx of [-1,1]){const ex=Math.round(cx-.5+sx*rx*.56);for(let i=0;i<eh;i++){const w=Math.floor((eh-i)/2);for(let k=-w;k<=w;k++)set(ex+k,et-i,k*sx<0?P.hi:i<2?P.sh:P.b)}
+      for(let i=1;i<eh-2;i++)set(ex,et-i,P.ear);set(ex,et-eh+1,P.dk)}
+    for(const sx of [-1,1])for(let k=0;k<3;k++)set(cx-.5+sx*(rx*.45)+k-1,base,P.dk);   // paws
+    face={ey:Math.round(cy-ry*.2),d:Math.max(3,Math.round(3.6*s+.6)),my:Math.round(cy+ry*.28),muzzle:1}}
+  else{const bx=3.8*s+1.4+q*.5,by=7*s+1.6-q,cy=base-by+.5;   // star moth
+    for(const sx of [-1,1]){const wx=cx+sx*(bx+4.2*s),wy=cy-by*.3;
+      blob(wx,wy,5.6*s+1.4,6.4*s+1.4,[P.hi,P.w,P.ws,P.sh]);blob(wx+sx*.6*s,wy+6*s,3.6*s+.8,2.6*s+.8,[P.w,P.ws,P.sh,P.dk]);
+      set(wx+sx*1.2*s,wy-.6*s,P.sp);set(wx+sx*1.2*s+1,wy-.6*s,P.sp);set(wx+sx*1.2*s,wy-.6*s+1,P.sp);set(wx+sx*1.2*s+1,wy-.6*s+1,'#c9902a');   // gold eye-spots
+      if(stage>=2){set(wx-sx*1.6*s,wy+2.6*s,P.sp);set(wx+sx*2.6*s,wy-3*s,'#ffffff')}}
+    blob(cx,cy,bx,by,BODY,(x,y)=>y<=base);
+    flat(cx,cy-by*.42,bx*1.05,by*.3,P.cr);for(let x=0;x<N;x++)for(let y=0;y<N;y++)if(g[y*N+x]===P.cr&&!get(x,y+1))set(x,y,P.crs);   // fluffy collar
+    const at=Math.round(cy-by*.72);for(const sx of [-1,1]){const n=Math.round(3.2*s+1.6);for(let i=1;i<=n;i++){const ax=cx-.5+sx*(i*.75+.4);set(ax,at-i,P.dk);if(i%2)set(ax+sx,at-i,P.sh)}set(cx-.5+sx*(n*.75+.4),at-n-1,P.sp)}
+    face={ey:Math.round(cy-by*.18),d:Math.max(2,Math.round(2.2*s+.4)),my:Math.round(cy+by*.22)}}
+  if(form==='scruffy')for(const [dx,dy] of [[-5,-2],[4,-4],[-1,-6],[6,1]]){const x=cx+dx,y=base-6+dy;if(get(x,y)===P.b)set(x,y,P.sh)}
+  // the face
+  const {ey,d,my}=face,L=cx-d-1,R=cx+d,big=stage>=2,blink=f==='b',m=blink&&(mood==='normal'||mood==='focus'||mood==='sad')?'blink':mood;
+  if(face.muzzle)flat(cx,my,3.2,2,P.cr,(x,y)=>get(x,y)&&get(x,y)!==P.ol);
+  const eye=(x,r)=>{switch(m){
+    case 'happy':case 'eat':set(x,ey+1,PET_INK);set(x+1,ey,PET_INK);set(x+2,ey+1,PET_INK);break;   // ^ ^
+    case 'sleep':case 'blink':set(x,ey+1,PET_INK);set(x+1,ey+2,PET_INK);set(x+2,ey+1,PET_INK);break;
+    case 'focus':set(x,ey+1,PET_INK);set(x+1,ey+1,PET_INK);set(x+2,ey+1,PET_INK);set(x+1,ey+2,PET_INK);break;
+    case 'sick':set(x,ey,PET_INK);set(x+2,ey,PET_INK);set(x+1,ey+1,PET_INK);set(x,ey+2,PET_INK);set(x+2,ey+2,PET_INK);break;
+    default:for(let yy=0;yy<(big?3:2);yy++)for(let xx=0;xx<2;xx++)set(x+xx+(r?1:0),ey+yy,PET_INK);set(x+(r?1:0),ey,'#ffffff');
+      if(m==='sad'){set(x+(r?0:3),ey-1,PET_INK)}}};
+  eye(L-1,0);eye(R-1,1);
+  if(m==='sad')for(let i=0;i<2;i++)set(L,ey+(big?3:2)+i,'#7fd4ff');
+  if(m==='sick'){set(R+3,ey-2,'#7fd4ff');set(R+3,ey-1,'#7fd4ff');set(R+2,ey-1,'#bfe9ff')}
+  const mo=PET_INK;
+  if(mood==='eat'&&f==='o'||mood==='happy'){set(cx-1,my,mo);set(cx,my,mo);set(cx+1,my,mo);set(cx-1,my+1,mo);set(cx,my+1,'#ff6f91');set(cx+1,my+1,mo);set(cx,my+2,mo)}
+  else if(mood==='eat'){set(cx-1,my+1,mo);set(cx,my+1,mo);set(cx+1,my+1,mo)}
+  else if(m==='sad'||m==='sick'){set(cx-2,my+1,mo);set(cx-1,my,mo);set(cx,my,mo);set(cx+1,my+1,mo)}
+  else if(mood==='focus'){set(cx-1,my,mo);set(cx,my,mo)}
+  else if(mood==='sleep'){set(cx,my,mo)}
+  else if(face.muzzle){set(cx-1,my-1,mo);set(cx,my-1,mo);set(cx-2,my+1,mo);set(cx-1,my+2,mo);set(cx,my+2,mo);set(cx+1,my+1,mo)}   // a fox's nose and smile
+  else{set(cx-1,my,mo);set(cx,my+1,mo);set(cx+1,my+1,mo);set(cx+2,my,mo)}
+  if(stage<=2&&m!=='sick'&&m!=='sad'||m==='happy'){set(L-2,ey+(big?3:2)+1,'#ff8fb1');set(L-1,ey+(big?3:2)+1,'#ff8fb1');set(R+2,ey+(big?3:2)+1,'#ff8fb1');set(R+3,ey+(big?3:2)+1,'#ff8fb1')}   // blush
+  const o=outline([PET_INK,'#ffffff','#ff8fb1','#7fd4ff','#bfe9ff',P.sp]);
+  if(form==='bright')for(const [x,y,v] of [[27,4,'#ffd25a'],[26,5,'#ffd25a'],[28,5,'#ffd25a'],[27,6,'#ffd25a'],[27,5,'#ffffff'],[4,9,'#ffd25a'],[29,13,'#fff4c2']])o[y*N+x]=v;
+  return o}
 // a pixel star for the Album (gold = finished round, cracked grey = gave up)
 const STAR_ART={};
 function starArt(ok){if(STAR_ART[ok])return STAR_ART[ok];const m=['....#....','...###...','#########','.#######.','..#####..','.###.###.','.##...##.'];
@@ -958,22 +1043,27 @@ function starArt(ok){if(STAR_ART[ok])return STAR_ART[ok];const m=['....#....','.
   m.forEach((r,y)=>[...r].forEach((ch,i)=>{if(ch!=='#')return;x.fillStyle=ok?(y<2||i===4&&y<4?'#fff4c2':'#ffd25a'):((i+y)%3===0?'#5e5a6b':'#a8a3b8');x.fillRect(i,y,1,1)}));
   if(!ok){x.clearRect(4,2,1,1);x.clearRect(3,3,1,1);x.clearRect(5,4,1,1)}
   return STAR_ART[ok]=c.toDataURL()}
-function petFig(p,o={}){const stage=petStage(p),mood=o.mood||petMood(p),a=petArt(p?p.species:'blob',stage,p&&p.form,mood,o.crack||0),sz=o.size||120,k=sz/24;
-  const hat=p&&p.hat&&!p.dead&&stage>0?`<img class="pet-hat" src="${sprite(petItem(p.hat).e)}" alt="" style="width:${Math.round(9*k)}px;left:${Math.round(7.5*k)}px;top:${Math.round((a.top-6.5)*k)}px">`:'';
-  return`<span class="pet-fig m-${mood}" style="width:${sz}px;height:${sz}px"><img class="pet-img" src="${a.u}" alt="${esc(p?`${p.name||(PET_SP[p.species]||PET_SP.blob).name}, ${PET_MOOD_L[mood]}`:'An egg')}" width="${sz}" height="${sz}">${hat}</span>`}
-const hearts=(n,cls)=>`<span class="hearts ${cls}" aria-label="${n} of 4">${[0,1,2,3].map(i=>`<i class="${i<n?'on':''}"></i>`).join('')}</span>`;
+// the pet as an animated sprite; o.walk lets it wander about (the pet room only)
+function petFig(p,o={}){const stage=petStage(p),mood=o.mood||petMood(p),a=petArt(p?p.species:'blob',stage,p&&p.form,mood,o.crack||0),sz=o.size||128;
+  const alt=esc(p?`${p.name||(PET_SP[p.species]||PET_SP.blob).name}, ${PET_MOOD_L[mood]}`:'An egg');
+  const spr=`<span class="pet-spr" role="img" aria-label="${alt}" style="--f:${a.n};--w:${sz}px;background-image:url(${a.u})"></span>`;
+  return`<span class="pet-fig m-${mood}${o.walk?' walk':''}" style="width:${sz}px;height:${sz}px"><span class="pet-mv"><span class="pet-flip">${spr}</span></span></span>`}
+// game-style meters: fullness and joy drain smoothly between steps; 4 notches = 4 points
+function petMeter(p,k){const v=k==='hp'?p.hp:Math.max(0,p[k]-(p[k]>0&&!petAsleep(Date.now())?(k==='full'?p.hungerT:p.joyT)/(4*HR):0));return Math.max(0,Math.min(4,v))}
+function statBar(p,k,compact){const L={full:['🍙','Fullness'],joy:['✨','Joy'],hp:['❤️','Health']}[k],v=petMeter(p,k),pct=Math.round(v/4*100);
+  return`<div class="sbar sb-${k}${pct<=25?' low':''}${compact?' cmp':''}" role="meter" aria-label="${L[1]}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span class="sb-l"><i>${L[0]}</i>${compact?'':`<span>${L[1]}</span>`}</span><span class="sb-t"><span class="sb-f" style="width:${pct}%"></span></span>${compact?'':`<span class="sb-v">${pct}%</span>`}</div>`}
 function petNeeds(p){const st=PS(),now=Date.now(),asleep=!st.paused&&petAsleep(now),o=[];if(!petAlive(p)||!p.hatched)return o;
   if(asleep)o.push(['💤','Asleep']);if(asleep&&p.light)o.push(['💡','Light is on: tap 💡 for the night']);
-  if(!p.full)o.push(['🍙','Hungry']);if(!p.joy)o.push(['🥺','Bored']);if(p.poop)o.push(['💩','Needs cleaning']);if(p.sick)o.push(['🤒','Sick: give medicine']);if(p.acting)o.push(['❗','Acting up: scold or praise']);return o}
+  if(!p.full)o.push(['🍙','Hungry']);if(!p.joy)o.push(['🥺','Bored']);if(p.poop)o.push(['💩','Needs cleaning']);if(p.sick)o.push(['🤒','Sick: give medicine']);if(p.acting)o.push(['❗','Acting up: tap Scold']);return o}
 
 /* Home: the pet under the timer */
-function petCard(){const p=S.pet;
-  if(!p)return`<button type="button" class="card pet-card pet-new" data-act="tab" data-v="pet">${petFig(null,{size:56,mood:'egg'})}<span class="pc-main"><b>Hatch your focus pet</b><small>A pixel pet that grows while you focus.</small></span><span class="pc-go">›</span></button>`;
+function petCard(){const p=S.pet;if(!petUnlocked())return'';
+  if(!p)return`<button type="button" class="card pet-card pet-new" data-act="tab" data-v="pet">${petFig(null,{size:64,mood:'egg'})}<span class="pc-main"><b>An egg is waiting</b><small>Pick your pet and give it a name.</small></span><span class="pc-go">›</span></button>`;
   if(p.dead)return`<button type="button" class="card pet-card" data-act="tab" data-v="pet">${petFig(p,{size:56})}<span class="pc-main"><b>${esc(p.name)} passed away</b><small>Tap to remember them, or hatch a new egg.</small></span><span class="pc-go">›</span></button>`;
   const L=petLevel(p.xp),left=petDaysLeft(p),nd=petNeeds(p);
   return`<button type="button" class="card pet-card" data-act="tab" data-v="pet" aria-label="${esc(p.name)}: open the pet room">${petFig(p,{size:64})}
     <span class="pc-main"><b>${esc(p.name)} <span class="faint fs-78">${p.hatched?`Lv ${L.level} · ${PET_STAGES[petStage(p)]}`:'Egg · hatches after a 5-min focus round'}</span></b>
-      ${p.hatched?`<span class="pc-h"><span>🍙</span>${hearts(p.full,'full')}<span>✨</span>${hearts(p.joy,'joy')}<span>❤️</span>${hearts(p.hp,'hp')}</span>`:''}
+      ${p.hatched?`<span class="pc-h">${statBar(p,'full',1)}${statBar(p,'joy',1)}${statBar(p,'hp',1)}</span>`:''}
       ${nd.length?`<span class="pc-need">${nd.map(n=>`<i title="${esc(n[1])}">${n[0]}</i>`).join('')}</span>`:''}
       ${left!=null&&left<=2?`<small class="pc-warn">⚠️ ${left<=1?'Last day':`${left} days left`}: a 5-min focus round keeps ${esc(p.name)} safe</small>`:''}</span><span class="pc-go">›</span></button>`}
 
@@ -981,34 +1071,34 @@ function petCard(){const p=S.pet;
 function vPet(){petTick();const p=S.pet;
   if(!p){const pick=UI.petPick||'blob';
     return`<section class="pet-pg"><div class="sec-h"><h2>Your focus pet</h2></div>
-    <div class="card pet-pick"><p class="muted">Pick an egg and name it. It hatches after your first focus round of 5 minutes or more, then grows a level for every bit of focus. Feed it with snacks from the Shop, play with it, keep it clean, and don't skip too many days in a row.</p>
+    <div class="card pet-pick"><p class="muted">Pick an egg and name it. It hatches after your next focus round of 5 minutes or more, then grows with every minute of focus. Feed it from the Shop, play with it, keep it clean, and don't skip too many days in a row.</p>
       <div class="egg-row" role="radiogroup" aria-label="Pick an egg">${Object.entries(PET_SP).map(([k,s])=>`<button type="button" class="egg-b${pick===k?' on':''}" role="radio" aria-checked="${pick===k}" data-act="pet-pick" data-v="${k}">
-        <span class="egg-pics">${petFig({species:k,hatched:null},{size:52,mood:'egg'})}<span class="egg-arr">→</span>${petFig({species:k,hatched:1,xp:0},{size:36,mood:'happy'})}</span><b>${s.name}</b><small>${s.kind}</small></button>`).join('')}</div>
+        <span class="egg-pics">${petFig({species:k,hatched:null},{size:64,mood:'egg'})}<span class="egg-arr">→</span>${petFig({species:k,hatched:1,xp:0},{size:32,mood:'happy'})}</span><b>${s.name}</b><small>${s.kind}</small></button>`).join('')}</div>
       <label class="f" for="pet-name">Name</label><input id="pet-name" class="pet-name" maxlength="20" placeholder="${PET_SP[pick].name}" autocomplete="off">
       <div class="acts"><button type="button" class="btn" data-act="pet-new">Choose this egg</button></div></div>
     ${(S.petAlbum||[]).length?petAlbumHTML():''}</section>`}
-  if(p.dead){const st=petLevel(p.xp),inTime=Date.now()-p.dead.at<24*HR,fe=petBag().feather||0;
-    return`<section class="pet-pg"><div class="card pet-room dead">${petFig(p,{size:144})}
+  if(p.dead){const st=petLevel(p.xp);
+    return`<section class="pet-pg"><div class="card pet-room dead">${petFig(p,{size:128})}
       <h2>${esc(p.name)}</h2><p class="muted">${p.dead.cause==='missed'?`Passed away after ${PS().die} days in a row without focus.`:'Passed away after being sick too long.'}<br>Level ${st.level} · ${fmtH(p.focusMin||0)} of focus together · ${new Date(p.hatched||p.born).toLocaleDateString(undefined,{month:'short',day:'numeric'})} – ${new Date(p.dead.at).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</p>
-      <div class="acts">${inTime?(fe?`<button type="button" class="btn" data-act="pet-revive">🪶 Use a phoenix feather</button>`:`<button type="button" class="btn ghost" data-act="pet-shop">🪶 Phoenix feather in the Shop (${Math.max(0,Math.ceil((p.dead.at+24*HR-Date.now())/HR))} h left)</button>`):''}<button type="button" class="btn${inTime&&fe?' ghost':''}" data-act="pet-again">Hatch a new egg</button></div></div>
+      <div class="acts"><button type="button" class="btn" data-act="pet-again">Hatch a new egg</button></div></div>
       ${petAlbumHTML()}</section>`}
   const L=petLevel(p.xp),stage=petStage(p),st=PS(),asleep=p.hatched&&!st.paused&&petAsleep(Date.now()),left=petDaysLeft(p),nd=petNeeds(p),panel=UI.petPanel||'';
   const crack=!p.hatched&&S.timer&&S.timer.running?Math.min(4,Math.floor(elapsed()/75000)):0;
   const btn=(act,ic,l,dis)=>`<button type="button" class="pa-b${panel===act?' on':''}" data-act="pet-${act}"${dis?' disabled':''}><i>${ic}</i><span>${l}</span></button>`;
   return`<section class="pet-pg">
-    <div class="card pet-room room-${p.room||'base'}${asleep&&!p.light?' lights-off':''}${UI.petPulse?' pulse':''}">
+    <div class="card pet-room${asleep&&!p.light?' lights-off':''}${UI.petPulse?' pulse':''}">
       <div class="pr-top"><b>${esc(p.name)}</b>${p.hatched?`<span class="pill">Lv ${L.level}</span><span class="faint fs-80">${PET_STAGES[stage]}${p.form?` · ${p.form==='bright'?'Bright':'Scruffy'}`:''}</span>`:'<span class="faint fs-80">Egg</span>'}${st.paused?'<span class="pill">Paused</span>':''}</div>
       <div class="pr-stage">${nd.length?`<div class="pr-need">${nd.map(n=>`<span title="${esc(n[1])}">${n[0]}</span>`).join('')}</div>`:''}
-        ${petFig(p,{size:144,crack})}${asleep?'<span class="zzz" aria-hidden="true">z<i>Z</i></span>':''}
+        ${petFig(p,{size:128,crack,walk:p.hatched&&!asleep})}${asleep?'<span class="zzz" aria-hidden="true">z<i>Z</i></span>':''}
         ${p.poop?`<span class="poops" aria-label="${p.poop} to clean">${('<img src="'+sprite('💩')+'" alt="">').repeat(p.poop)}</span>`:''}</div>
       ${p.hatched?`<div class="pr-xp"><div class="bar"><i style="width:${(L.pct*100).toFixed(1)}%"></i></div><small>${L.into} / ${L.need} focus min to level ${L.level+1}${stage<4?` · ${PET_STAGES[stage+1]} at level ${PET_LV[stage+1]}`:''}</small></div>`
         :`<p class="muted fs-85 t-center">Do a focus round of 5 minutes or more to hatch ${esc(p.name)}. The egg cracks as the minutes pass.</p>`}
       ${left!=null&&left<=2?`<div class="pc-warn">⚠️ ${left<=1?'Last day':`${left} days left`}: do a 5-minute focus round today to keep ${esc(p.name)} safe.</div>`:''}</div>
-    ${p.hatched?`<div class="card pr-stats"><div><span>🍙 Fullness</span>${hearts(p.full,'full')}</div><div><span>✨ Joy</span>${hearts(p.joy,'joy')}</div><div><span>❤️ Health</span>${hearts(p.hp,'hp')}</div></div>
+    ${p.hatched?`<div class="card pr-stats">${statBar(p,'full')}${statBar(p,'joy')}${statBar(p,'hp')}</div>
     <div class="pet-acts">${btn('feed','🍙','Feed')}${btn('play','⭐','Play')}${btn('clean','🧹','Clean',!p.poop)}${btn('med','💊','Medicine')}${btn('light','💡',p.light?'Light off':'Light on')}
-      ${btn('praise','👏','Praise')}${btn('scold','✋','Scold')}${btn('status','📋','Status')}${btn('style','🎩','Style')}${btn('album','📖','Album')}</div>`
+      ${btn('scold','✋','Scold')}${btn('status','📋','Status')}${btn('album','📖','Album')}</div>`
     :`<div class="pet-acts">${btn('album','📖','Album')}</div>`}
-    ${panel==='feed'?petFeedHTML():panel==='status'?petStatusHTML(p):panel==='style'?petStyleHTML(p):panel==='album'?petAlbumHTML():''}
+    ${panel==='feed'?petFeedHTML():panel==='status'?petStatusHTML(p):panel==='album'?petAlbumHTML():''}
     <div class="faint fs-75 t-center mt-14">Asleep ${fmtT(st.bed)}–${fmtT(st.wake)} · ${st.die?`passes away after ${st.die} days in a row without focus`:'never passes away from missed days'} · <button type="button" class="lnk" data-act="settings">change in Settings</button></div></section>`}
 function petFeedHTML(){const b=petBag(),foods=PET_ITEMS.filter(i=>i.food);
   const have=foods.filter(i=>b[i.id]>0);
@@ -1020,18 +1110,13 @@ function petStatusHTML(p){const L=petLevel(p.xp),age=Math.max(0,Math.floor((Date
     ${row('Age',`${age} day${age===1?'':'s'}`)}${row('Level',`${L.level} (${PET_STAGES[petStage(p)]}${p.form?`, ${p.form}`:''})`)}${row('Weight',`${p.weight} g${p.weight>15?' · a bit chubby':''}`)}
     ${row('Discipline',`<span class="bar sm-bar"><i style="width:${p.disc||0}%"></i></span>`)}${row('Care mistakes',`${p.mistakes}${petStage(p)<4?' · few by Adult makes a Bright form':''}`)}
     ${row('Focus together',fmtH(p.focusMin||0))}${row('Missed days in a row',`${p.miss||0}${PS().die?` of ${PS().die}`:''}`)}${row('Hatched',p.hatched?new Date(p.hatched).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'}):'Not yet')}</div>`}
-function petStyleHTML(p){const o=petOwned(),hats=PET_ITEMS.filter(i=>i.hat&&o.hats.includes(i.id)),rooms=PET_ITEMS.filter(i=>i.room&&o.rooms.includes(i.id));
-  const b=(act,id,on,ic,l)=>`<button type="button" class="pf-b${on?' on':''}" data-act="${act}" data-v="${id}" aria-pressed="${on}"><img src="${sprite(ic)}" alt=""><b>${l}</b></button>`;
-  return`<div class="card pet-panel"><h3>Style</h3><div class="f">Hats</div><div class="pf-row">${b('pet-hat','',!p.hat,'🚫','None')}${hats.map(i=>b('pet-hat',i.id,p.hat===i.id,i.e,i.name)).join('')}</div>
-    <div class="f">Room</div><div class="pf-row">${b('pet-room','',!p.room,'🏠','Starry')}${rooms.map(i=>b('pet-room',i.id,p.room===i.id,i.e,i.name)).join('')}</div>
-    ${hats.length+rooms.length<6?'<button type="button" class="btn sm ghost mt-8" data-act="pet-shop">🛍️ More hats and rooms in the Shop</button>':''}</div>`}
 // Album: every pet you've raised, and your focus rounds as stars
 function petAlbumHTML(){const tab=UI.albumTab||'stars',rg=UI.petRange||'week';
   const pets=[...(S.petAlbum||[])].reverse(),cur=S.pet&&!S.pet.dead?S.pet:null;
   let body='';
   if(tab==='pets'){body=(cur?[{...cur,live:1}]:[]).concat(pets).map(e=>{const pr={species:e.species,hatched:e.hatched,xp:e.live?e.xp:0,form:e.form,dead:e.live?null:1,hat:null};
       const lv=e.live?petLevel(e.xp).level:e.level;
-      return`<div class="al-pet">${e.live?petFig(e,{size:48}):`<span class="pet-fig" style="width:48px;height:48px"><img class="pet-img" src="${petArt(e.species,0,null,'dead').u}" alt="Gravestone" width="48" height="48"></span>`}
+      return`<div class="al-pet">${e.live?petFig(e,{size:48}):`<span class="pet-fig" style="width:48px;height:48px"><span class="pet-spr" role="img" aria-label="Gravestone" style="--f:1;--w:48px;background-image:url(${petArt(e.species,0,null,'dead').u})"></span></span>`}
         <div><b>${esc(e.name)}</b> <span class="faint fs-78">${PET_SP[e.species]?PET_SP[e.species].kind:''} · Lv ${lv}</span><br><span class="faint fs-78">${e.live?'With you now':`${new Date(e.hatched||e.born).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})} – ${new Date(e.died).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})} · ${e.cause==='missed'?'missed days':'sickness'}`} · ${fmtH(e.focusMin||0)} focus</span></div></div>`}).join('')||'<p class="muted">No pets yet.</p>'}
   else{const t=dkey(),from=rg==='day'?t:rg==='week'?weekStart(t):rg==='month'?t.slice(0,8)+'01':t.slice(0,5)+'01-01';
     const days=[];for(let d=from;d<=t;d=addDays(d,1))days.push(d);
@@ -1069,32 +1154,27 @@ function petSound(kind){if(!S.settings.sound)return;let ctx;try{ctx=audio()}catc
   const seq={eat:[[523,.07],[659,.07],[523,.07]],happy:[[784,.08],[988,.08],[1175,.12]],sad:[[440,.18],[370,.28]],level:[[523,.08],[659,.08],[784,.08],[1046,.2]],
     evolve:[[392,.1],[523,.1],[659,.1],[784,.1],[1046,.1],[1318,.3]],hatch:[[659,.08],[784,.08],[1046,.08],[1318,.25]],clean:[[1046,.05],[1318,.05]],no:[[220,.12],[196,.16]]}[kind]||[];
   let at=t;for(const [f,d] of seq){tone(ctx,out,'square',f,at,d,.18,{hold:1});at+=d+.02}setTimeout(()=>{try{out.disconnect()}catch(e){}},(at-t+.5)*1000)}
-// care: feed, clean, medicine, light, praise, scold
+// care: feed, clean, medicine, light, scold (discipline)
 function petAct(kind,v){const p=S.pet;if(!petAlive(p)||!p.hatched)return;petSim();const b=petBag(),now=Date.now(),asleep=!PS().paused&&petAsleep(now),nm=p.name,mood=k=>{p.mood={k,t:now}};
   const no=m=>{petSound('no');toast(m,true)};
   if(kind==='eat'){const it=petItem(v);if(!it||!(b[v]>0))return no('None left in your bag');if(asleep)return no(`Shh, ${nm} is asleep`);
     if(p.acting){p.acting=null;p.disc=Math.max(0,(p.disc||0)-5);mood('sad');save();render();return no(`${nm} refuses to eat. It was acting up: scold it next time`)}
-    if(p.full>=4&&v!=='cake')return no(`${nm} is too full!`);
-    b[v]--;if(v==='berry')p.full=Math.min(4,p.full+1);else if(v==='meal'){p.full=Math.min(4,p.full+2);p.weight+=1}else{p.full=Math.min(4,p.full+1);p.joy=Math.min(4,p.joy+(p.weight>15?1:2));p.weight+=2}
-    p.hungerT=0;mood('eat');petSound('eat');toast(`${nm} ate the ${it.name.toLowerCase()} ${it.e}`)}
+    if(p.full>=4&&v==='meal')return no(`${nm} is too full!`);
+    b[v]--;if(v==='meal'){p.full=Math.min(4,p.full+2);p.weight+=1;p.hungerT=0}else{p.joy=Math.min(4,p.joy+1);p.weight+=2;p.joyT=0}
+    mood('eat');petSound('eat');toast(`${nm} ate the ${it.name.toLowerCase()} ${it.e}`)}
   else if(kind==='clean'){if(!p.poop)return;p.poop=0;p.poopSince=null;p.marks.poop=0;mood('happy');petSound('clean');toast('All clean ✨')}
   else if(kind==='med'){if(!p.sick)return no(`${nm} isn't sick`);if(!(b.med>0)){UI.shopTab='pet';return no('No medicine in your bag. Buy some in the Shop')}b.med--;p.sick=false;p.sickT=0;mood('happy');petSound('happy');toast(`${nm} feels better 💊`)}
   else if(kind==='light'){p.light=!p.light;toast(p.light?'Light on':`Lights off. Sleep well, ${nm}`)}
-  else if(kind==='praise'){if(p.acting){p.acting=null;p.joy=Math.min(4,p.joy+1);p.disc=Math.max(0,(p.disc||0)-10);mood('happy');toast(`${nm} loved that… and will act up more often`)}
-    else if(now-(p.praiseAt||0)<2*HR)toast(`${nm} beams at you 😊`);else{p.praiseAt=now;p.joy=Math.min(4,p.joy+1);mood('happy');petSound('happy');toast(`${nm} beams at you 😊 +1 joy`)}}
   else if(kind==='scold'){if(p.acting){p.acting=null;p.disc=Math.min(100,(p.disc||0)+20);toast(`${nm} behaves now. Discipline up`)}else{p.joy=Math.max(0,p.joy-1);mood('sad');no(`${nm} didn't do anything wrong 😢`)}}
   save();render()}
-function petBuy(id){const it=petItem(id);if(!it||S.gold<it.cost)return;const o=petOwned(),b=petBag();
-  if(it.own&&o.ball||it.hat&&o.hats.includes(id)||it.room&&o.rooms.includes(id))return toast('You already have it');
-  S.gold-=it.cost;const e=addLog({type:'purchase',title:`Pet shop: ${it.name}`,xp:0,gold:-it.cost});
-  if(it.own)o.ball=true;else if(it.hat)o.hats.push(id);else if(it.room)o.rooms.push(id);else b[id]=(b[id]||0)+1;
+function petBuy(id){const it=petItem(id);if(!it||S.gold<it.cost)return;const b=petBag();
+  S.gold-=it.cost;const e=addLog({type:'purchase',title:`Pet shop: ${it.name}`,xp:0,gold:-it.cost});b[id]=(b[id]||0)+1;
   save();render();petSound('clean');
-  toastAction(`Bought ${it.e} ${it.name}${it.hat||it.room?'. Wear it from the pet’s Style':''}`,'Undo',()=>{S.gold+=it.cost;const l=S.log[dkey()]||[],i=l.indexOf(e);if(i>=0)l.splice(i,1);
-    if(it.own)o.ball=false;else if(it.hat){o.hats=o.hats.filter(x=>x!==id);if(S.pet&&S.pet.hat===id)S.pet.hat=null}else if(it.room){o.rooms=o.rooms.filter(x=>x!==id);if(S.pet&&S.pet.room===id)S.pet.room=null}else b[id]=Math.max(0,(b[id]||0)-1);save();render()})}
-function petShopHTML(){const o=petOwned(),b=petBag();
-  return`<div class="shop">${PET_ITEMS.map(i=>{const own=i.own&&o.ball||i.hat&&o.hats.includes(i.id)||i.room&&o.rooms.includes(i.id),short=i.cost-S.gold,n=b[i.id]||0;
-    return`<div class="card reward pet-item"><div class="em"><img src="${sprite(i.e)}" alt="" width="40" height="40"></div><div class="nm">${i.name}<small>${i.what}${n?` · ${n} in your bag`:''}${!own&&short>0?` · ${fmtNum(short)} more gold needed`:''}</small></div>
-      <button class="buy" data-act="pet-buy" data-id="${i.id}" ${own||short>0?'disabled':''}>${own?'Owned ✓':`🪙 ${fmtNum(i.cost)} gold`}</button></div>`}).join('')}</div>`}
+  toastAction(`Bought ${it.e} ${it.name}`,'Undo',()=>{S.gold+=it.cost;const l=S.log[dkey()]||[],i=l.indexOf(e);if(i>=0)l.splice(i,1);b[id]=Math.max(0,(b[id]||0)-1);save();render()})}
+function petShopHTML(){const b=petBag();
+  return`<div class="shop">${PET_ITEMS.map(i=>{const short=i.cost-S.gold,n=b[i.id]||0;
+    return`<div class="card reward pet-item"><div class="em"><img src="${sprite(i.e)}" alt="" width="40" height="40"></div><div class="nm">${i.name}<small>${i.what}${n?` · ${n} in your bag`:''}${short>0?` · ${fmtNum(short)} more gold needed`:''}</small></div>
+      <button class="buy" data-act="pet-buy" data-id="${i.id}" ${short>0?'disabled':''}>🪙 ${fmtNum(i.cost)} gold</button></div>`}).join('')}</div>`}
 // Play: catch the falling stars for 10 seconds
 function petGame(){const p=S.pet;if(!petAlive(p)||!p.hatched)return;petSim();
   if(!PS().paused&&petAsleep(Date.now()))return toast(`Shh, ${p.name} is asleep`,true);
@@ -1110,7 +1190,7 @@ function petGame(){const p=S.pet;if(!petAlive(p)||!p.hatched)return;petSim();
     c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);pos(e)});c.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='mouse')pos(e)});
     const kd=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){keys[e.key]=e.type==='keydown';e.preventDefault()}};document.addEventListener('keydown',kd);document.addEventListener('keyup',kd);
     const finish=()=>{over=true;const pp=S.pet;if(!petAlive(pp))return;let msg;
-      if(pp.games.n<5&&score>=3){pp.games.n++;const j=1+(petOwned().ball?1:0);pp.joy=Math.min(4,pp.joy+j);pp.weight=Math.max(3,pp.weight-1);pp.mood={k:'happy',t:Date.now()};petSound('happy');msg=`${score} stars! ${pp.name} +${j} joy`}
+      if(pp.games.n<5&&score>=3){pp.games.n++;const j=1;pp.joy=Math.min(4,pp.joy+j);pp.weight=Math.max(3,pp.weight-1);pp.mood={k:'happy',t:Date.now()};petSound('happy');msg=`${score} stars! ${pp.name} +${j} joy`}
       else msg=score>=3?`${score} stars! (No more joy today from games: 5 a day.)`:`${score} star${score===1?'':'s'}. Catch 3 or more to cheer ${pp.name} up.`;
       f.querySelector('#pg-msg').textContent=msg;f.querySelector('#pg-again').classList.remove('hidden');save();render()};
     const frame=ts=>{if(!c.isConnected){document.removeEventListener('keydown',kd);document.removeEventListener('keyup',kd);return}
@@ -2604,7 +2684,7 @@ function settingsSheet(){
       <div class="rem-row"><span>Volume</span><div class="vol"><input type="range" name="vol" min="0" max="100" step="5" value="${st.volume==null?70:st.volume}" aria-label="Alarm volume"><output>${st.volume==null?70:st.volume}%</output></div></div>
       <div class="faint fs-78" id="alarm-note">${esc((ALARMS.find(a=>a[0]===(st.alarmWork||'arcade'))||[])[2]||'')}. ${NATIVE&&NATIVE.mobile?'Plays even in Silent mode while XP Life is open. When it’s closed, the “timer done” notification plays this sound (on iPhone, Silent mode only vibrates).':'When XP Life is closed, your device’s notification sound plays instead.'}</div></div>
     ${(()=>{const ps=PS(),opt=(v,l,cur)=>`<option value="${v}"${String(cur)===String(v)?' selected':''}>${l}</option>`,times=(a,b,cur)=>{let o='';for(let m=a;m<=b;m+=30)o+=opt(m%1440,fmtT(m%1440),cur);return o};
-      return`<label class="f">Pet</label><div class="rem">
+      return!petUnlocked()?'':`<label class="f">Pet</label><div class="rem">
       <div class="rem-row"><span>Focus mode</span><select name="pfm">${opt('0','Gentle: only stopping early counts',ps.strict?1:0)}${opt('1','Strict: leaving the app 10 s fails the round',ps.strict?1:0)}</select></div>
       <div class="rem-row"><span>Passes away after</span><select name="pdie">${[3,5,7,10,14].map(n=>opt(n,`${n} days in a row without focus`,ps.die)).join('')}${opt(0,'Never',ps.die)}</select></div>
       <div class="rem-row"><span>Bedtime</span><select name="pbed">${times(19*60,26*60,ps.bed)}</select></div>
@@ -2702,15 +2782,11 @@ document.addEventListener('click',e=>{
     case 'pet-pick':UI.petPick=v;render();{const b=document.querySelector(`.egg-b[data-v="${v}"]`);if(b)b.focus()}break;
     case 'pet-new':{const sp=UI.petPick||'blob',n=($('#pet-name')||{}).value;S.pet=newPet(sp,n);UI.petPanel='';save();render();toast(`${S.pet.name}'s egg is ready. Start a focus round to hatch it!`);break}
     case 'pet-again':{if(!confirm('Start over with a new egg?'))break;S.pet=null;UI.petPanel='';save();render();break}
-    case 'pet-revive':{const p=S.pet,b=petBag();if(!p||!p.dead||!(b.feather>0)||Date.now()-p.dead.at>=24*HR)break;b.feather--;S.petAlbum=(S.petAlbum||[]).filter(x=>x.id!==p.id);
-      Object.assign(p,{dead:null,hp:1,miss:0,full:Math.max(1,p.full),joy:Math.max(1,p.joy),sick:false,sickT:0,at:Date.now(),checkedThrough:addDays(dkey(),-1),mood:{k:'happy',t:Date.now()}});petSound('hatch');save();render();celebrate('WELCOME BACK!',`${p.name} is back`);break}
     case 'pet-shop':UI.shopTab='pet';UI.view='shop';render();window.scrollTo(0,0);break;
-    case 'pet-feed':case 'pet-status':case 'pet-style':case 'pet-album':{const k=a.slice(4);UI.petPanel=UI.petPanel===k?'':k;render();break}
+    case 'pet-feed':case 'pet-status':case 'pet-album':{const k=a.slice(4);UI.petPanel=UI.petPanel===k?'':k;render();break}
     case 'pet-eat':petAct('eat',v);break;
-    case 'pet-clean':case 'pet-med':case 'pet-light':case 'pet-praise':case 'pet-scold':petAct(a.slice(4));break;
+    case 'pet-clean':case 'pet-med':case 'pet-light':case 'pet-scold':petAct(a.slice(4));break;
     case 'pet-play':petGame();break;
-    case 'pet-hat':if(S.pet){S.pet.hat=v||null;save();render()}break;
-    case 'pet-room':if(S.pet){S.pet.room=v||null;save();render()}break;
     case 'pet-atab':UI.albumTab=v;render();break;
     case 'pet-range':UI.petRange=v;render();break;
     case 'pet-star':toast(v);break;
