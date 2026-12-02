@@ -35,11 +35,12 @@
    1. Design tokens (colours, radius) and base elements
    ===================================================================== */
 :root{
-  --bg1:#100a20;--bg2:#1a1132;--bg3:#2a1650;
-  --card:rgba(27,19,50,.9);--card2:rgba(255,255,255,.09);--line:rgba(255,255,255,.09);
-  --text:#efe9ff;--muted:#a99cd0;--faint:#73679c;
-  --accent:#b08cff;--accent2:#ff8fd6;--gold:#ffd25a;--danger:#ff6b8b;--ok:#6fe3b4;
-  --grad:linear-gradient(#a97dff,#a97dff);   /* flat: pixel art has no smooth gradients */
+  /* XP Life purple, "dusk": low-chroma violets, text a step off white, one soft lavender accent (eases eye strain) */
+  --bg1:#0f0b1c;--bg2:#171128;--bg3:#211a38;
+  --card:rgba(25,19,43,.92);--card2:rgba(255,255,255,.07);--line:rgba(255,255,255,.08);
+  --text:#e2dcef;--muted:#a39abd;--faint:#757090;
+  --accent:#a594e0;--accent2:#d9a0cc;--gold:#ebc66e;--danger:#e9798f;--ok:#7fd3b0;
+  --grad:linear-gradient(#a594e0,#a594e0);   /* flat: pixel art has no smooth gradients */
   --r:18px;--safe-b:env(safe-area-inset-bottom,0px);--safe-t:env(safe-area-inset-top,0px);
   /* emoji: "Twemoji Country Flags" only exists on devices without flag emoji (Windows); see the flag loader in index.html */
   --emoji:"Twemoji Country Flags","Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif;
@@ -51,10 +52,10 @@
   --round-l:polygon(0px 16px,4px 16px,4px 12px,8px 12px,8px 8px,12px 8px,12px 4px,16px 4px,16px 0px,calc(100% - 16px) 0px,calc(100% - 16px) 4px,calc(100% - 12px) 4px,calc(100% - 12px) 8px,calc(100% - 8px) 8px,calc(100% - 8px) 12px,calc(100% - 4px) 12px,calc(100% - 4px) 16px,100% 16px,100% calc(100% - 16px),calc(100% - 4px) calc(100% - 16px),calc(100% - 4px) calc(100% - 12px),calc(100% - 8px) calc(100% - 12px),calc(100% - 8px) calc(100% - 8px),calc(100% - 12px) calc(100% - 8px),calc(100% - 12px) calc(100% - 4px),calc(100% - 16px) calc(100% - 4px),calc(100% - 16px) 100%,16px 100%,16px calc(100% - 4px),12px calc(100% - 4px),12px calc(100% - 8px),8px calc(100% - 8px),8px calc(100% - 12px),4px calc(100% - 12px),4px calc(100% - 16px),0px calc(100% - 16px));
   --pxf:"ArcadeClassic","Pixelify Sans","DotGothic16",system-ui,sans-serif;
   /* themes (applyTheme in index.html sets these; these defaults are the XP Life purple) */
-  --tint:255,255,255;--acc:169,125,255;--acc2:228,107,255;--panel:#1c0e3a;--panel2:#2a1258;--panel-rgb:28,14,58;
-  --sky-a:#0e0720;--sky-b:#24104a;--sky-c:#3d1a72;--sky-d:#5a2490;--glow:214,92,214;--star:255,255,255;
-  --sunk:1;--hi:#fff;--on-acc:#fff;--ev-ink:#160d2a;
-  --amber:#ffb35c;--ink:#160d2a;--lav:#a97dff;--lav-d:#6a45c0;
+  --tint:255,255,255;--acc:165,148,224;--acc2:217,160,204;--panel:#19132b;--panel2:#251d3d;--panel-rgb:25,19,43;
+  --sky-a:#0c0916;--sky-b:#15102a;--sky-c:#1d1638;--sky-d:#261c47;--glow:70,52,120;--star:200,190,230;
+  --sunk:1;--hi:#ede8f7;--on-acc:#160d2a;--ev-ink:#160d2a;
+  --amber:#e3aa6b;--ink:#160d2a;--lav:#a594e0;--lav-d:#6c5ea8;
   --side:210px;--col:1120px;--gut:max(36px,calc((100% - var(--side) - var(--col)) / 2));
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1154,7 +1155,7 @@ nav.tabs .set-b{flex:1;display:flex;flex-direction:column;align-items:center;gap
 
 /* game-style locking: why a skill is locked, open skills glow, a pulse when one unlocks */
 .tlock{color:var(--faint);font-size:.62rem;display:block;max-width:110px;white-space:normal;line-height:1.25}
-.tnode.active .tring{box-shadow:0 0 14px rgba(var(--acc,169,125,255),.45)}
+.tnode.active .tring{box-shadow:0 0 14px rgba(var(--acc,165,148,224),.45)}
 @keyframes unlockPulse{0%{transform:scale(.85);filter:brightness(1.8)}60%{transform:scale(1.08)}100%{transform:scale(1);filter:none}}
 .tnode.unlocked-pulse .tn-body{animation:unlockPulse .9s ease-out 2}
 @media (prefers-reduced-motion:reduce){.tnode.unlocked-pulse .tn-body{animation:none}}

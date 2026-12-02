@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1c0e3a">
+<meta name="theme-color" content="#19132b">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -70,7 +70,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)skyFrame(p
    The 19 themes of the Odysseus AI workspace (their colours: bg, fg, panel, border, accent), used the same way:
    bg = page, panel = cards and sheets, border = lines, fg = text, accent = buttons, chips, bars, lit tree lines.
    "XP Life" is the purple look in styles.css and needs no overrides. Saved in S.settings.theme (synced). */
-const THEMES={xp:{name:'XP Life',bg:'#140a2b',fg:'#efe9ff',panel:'#1c0e3a',border:'#3a2470',accent:'#a97dff'},
+const THEMES={xp:{name:'XP Life',bg:'#151026',fg:'#e2dcef',panel:'#19132b',border:'#352b55',accent:'#a594e0'},
   original:{name:'Original',bg:'#282c34',fg:'#9cdef2',panel:'#111111',border:'#355a66',accent:'#e06c75'},
   light:{name:'Light',bg:'#f3f5f7',fg:'#26313a',panel:'#ffffff',border:'#cbd3da',accent:'#b34d5c'},
   midnight:{name:'Midnight',bg:'#0d1117',fg:'#c9d1d9',panel:'#161b22',border:'#30363d',accent:'#f85149'},
@@ -112,13 +112,13 @@ function themeVars(id){const t=THEMES[id];if(!t||id==='xp')return null;
     '--sky-a':light?bg:mixHex(bg,'#000000',.3),'--sky-b':bg,'--sky-c':mixHex(bg,panel2,light?.3:.5),'--sky-d':mixHex(bg,accent,light?.08:.2),
     '--glow':rgb(mixHex(bg,accent,light?.35:.7)),'--star':light?'':rgb(mixHex(fg,'#ffffff',.5)),
     ...(light?{'--sunk':'.3','--gold':'#a87400','--ok':'#1d8a5d','--danger':'#c4364f','--amber':'#b8650a'}:{})}}
-let THEME_ON=null,SKY_STAR='255,255,255';
+let THEME_ON=null,SKY_STAR='200,190,230';
 function applyTheme(force){const id=THEMES[S&&S.settings&&S.settings.theme]?S.settings.theme:'xp';if(id===THEME_ON&&!force)return;
   const st=document.documentElement.style,prev=THEME_ON&&themeVars(THEME_ON),vars=themeVars(id);THEME_ON=id;
   if(prev)for(const k in prev)st.removeProperty(k);
   if(vars)for(const k in vars)st.setProperty(k,vars[k]);
   const light=lumHex(THEMES[id].bg)>.4;document.documentElement.dataset.theme=id;document.documentElement.classList.toggle('theme-light',light);
-  SKY_STAR=vars?vars['--star']:'255,255,255';
+  SKY_STAR=vars?vars['--star']:'200,190,230';
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=THEMES[id].panel;
   if(NATIVE&&NATIVE.bars)NATIVE.bars(light);
   if(document.getElementById('sky'))skyFrame(performance.now(),true)}
@@ -362,15 +362,15 @@ function timerState(){const t=T(),e=elapsed(),active=t.running||t.acc>0;let show
   return{t,active,shown,pct,label:label+(active&&!t.running?' · paused':''),sk:getSkill(t.skillId)}}
 const popFont=f=>new URL('fonts/'+f,location.href).href;
 const POP_CSS=()=>`@font-face{font-family:"ArcadeClassic";src:url(${popFont('ArcadeClassic.ttf')})}@font-face{font-family:"DotGothic16";src:url(${popFont('DotGothic16.woff2')})}@font-face{font-family:"Pixelify Sans";src:url(${popFont('PixelifySans-600.woff2')})}
-  html,body{margin:0;height:100%;background:#140a2b;color:#efe9ff;font-family:"DotGothic16",system-ui,sans-serif;overflow:hidden;user-select:none}
+  html,body{margin:0;height:100%;background:#151026;color:#e2dcef;font-family:"DotGothic16",system-ui,sans-serif;overflow:hidden;user-select:none}
   body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:8px;box-sizing:border-box}
   .pp{position:relative;width:min(78vw,calc(100vh - 64px));aspect-ratio:1}.pp svg{width:100%;height:100%}
-  .tk{fill:rgba(255,255,255,.1)}.tk.on{fill:#a97dff}
+  .tk{fill:rgba(255,255,255,.1)}.tk.on{fill:#a594e0}
   .pt{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
   .pt span,.pt small{font-size:12px;color:#a99cd0}.pt small{margin-top:2px;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pp{container-type:inline-size}.pt b{font-family:"ArcadeClassic","Pixelify Sans",monospace;font-weight:400;font-size:24cqw;line-height:1;margin:4px 0}.pt b.long{font-size:14cqw}
-  .pb{display:flex;gap:6px}button{font:inherit;font-size:13px;border:0;cursor:pointer;padding:6px 12px;color:#160d2a;background:linear-gradient(to top,#6a45c0 3px,#a97dff 3px)}
-  button.g{color:#efe9ff;background:linear-gradient(to top,rgba(0,0,0,.35) 3px,rgba(255,255,255,.1) 3px)}button[hidden]{display:none}`;
+  .pb{display:flex;gap:6px}button{font:inherit;font-size:13px;border:0;cursor:pointer;padding:6px 12px;color:#160d2a;background:linear-gradient(to top,#6c5ea8 3px,#a594e0 3px)}
+  button.g{color:#e2dcef;background:linear-gradient(to top,rgba(0,0,0,.35) 3px,rgba(255,255,255,.1) 3px)}button[hidden]{display:none}`;
 async function popTimer(){
   if(POP&&POP.kind==='doc'&&POP.win&&!POP.win.closed){POP.win.focus();return}
   if(NATIVE&&NATIVE.pop){popNative();return}
@@ -409,8 +409,8 @@ function popUpdate(){if(!POP||!S||!SY.uid)return;const s=timerState(),txt=fmtClo
     const n=Math.round(s.pct*g.children.length);if(g._n!==n){g._n=n;[...g.children].forEach((r,i)=>r.classList.toggle('on',i<n))}
     d.getElementById('pa').textContent=s.t.running?'Pause':s.t.acc>0?'Resume':'Start';const o=d.getElementById('po');o.hidden=!s.active;o.textContent=s.t.mode==='pomo'&&s.t.phase!=='work'?'Skip break':'Stop & log';
     d.title=txt+' · '+s.label;if(POP.mirror)POP.send();return}
-  const x=POP.x,n=Math.round(s.pct*RING_CELLS.length);x.fillStyle='#140a2b';x.fillRect(0,0,260,260);
-  RING_CELLS.forEach(([cx,cy],q)=>{x.fillStyle=q<n?'#a97dff':'#2b2244';x.fillRect(cx,cy,8,8)});
+  const x=POP.x,n=Math.round(s.pct*RING_CELLS.length);x.fillStyle='#151026';x.fillRect(0,0,260,260);
+  RING_CELLS.forEach(([cx,cy],q)=>{x.fillStyle=q<n?'#a594e0':'#2b2244';x.fillRect(cx,cy,8,8)});
   x.textAlign='center';x.textBaseline='middle';x.fillStyle='#ffffff';x.font=`${s.shown>=3600000?40:56}px ArcadeClassic, "Pixelify Sans", monospace`;x.fillText(txt,130,134);
   x.fillStyle='#b9a8e6';x.font='15px DotGothic16, sans-serif';x.fillText(s.label,130,88);if(s.sk)x.fillText(s.sk.name.slice(0,22),130,180)}
 const label=m=>({pomo:'Pomodoro',stopwatch:'Stopwatch',countdown:'Countdown'}[m]);
@@ -1119,9 +1119,9 @@ function petGame(){const p=S.pet;if(!petAlive(p)||!p.hatched)return;petSim();
         spawn-=dt;if(spawn<=0){spawn=still?700:520;stars.push({x:12+Math.random()*(W-24),y:-10,v:(.09+Math.random()*.08)*spd})}
         for(const s of stars){s.y+=s.v*dt;if(!s.got&&s.y>H-34&&s.y<H-14&&Math.abs(s.x-bx)<bw/2+6){s.got=1;score++;f.querySelector('#pg-s').textContent=score+' ★'}}
         stars=stars.filter(s=>!s.got&&s.y<H+10);f.querySelector('#pg-t').textContent=Math.max(0,Math.ceil((end-el)/1000))+' s';if(el>=end)finish()}
-      x.fillStyle=col('--panel')||'#1c0e3a';x.fillRect(0,0,W,H);x.imageSmoothingEnabled=false;
+      x.fillStyle=col('--panel')||'#19132b';x.fillRect(0,0,W,H);x.imageSmoothingEnabled=false;
       for(const s of stars)x.drawImage(star,Math.round(s.x-9),Math.round(s.y-7),18,14);
-      x.fillStyle=col('--accent')||'#a97dff';x.fillRect(Math.round(bx-bw/2),H-22,bw,8);x.fillRect(Math.round(bx-bw/2),H-30,4,8);x.fillRect(Math.round(bx+bw/2-4),H-30,4,8);
+      x.fillStyle=col('--accent')||'#a594e0';x.fillRect(Math.round(bx-bw/2),H-22,bw,8);x.fillRect(Math.round(bx-bw/2),H-30,4,8);x.fillRect(Math.round(bx+bw/2-4),H-30,4,8);
       if(over){x.fillStyle='rgba(0,0,0,.45)';x.fillRect(0,0,W,H);x.fillStyle='#fff';x.font='24px ArcadeClassic, "Pixelify Sans", monospace';x.textAlign='center';x.fillText(`${score} ★`,W/2,H/2)}
       else requestAnimationFrame(frame);if(over)return};
     const start=()=>{stars=[];score=0;t0=0;over=false;spawn=0;f.querySelector('#pg-s').textContent='0 ★';f.querySelector('#pg-again').classList.add('hidden');requestAnimationFrame(frame)};
