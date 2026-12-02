@@ -93,6 +93,8 @@ function capacitorBridge() {
     onBack(cb) { backCb = cb; },
     // show / update the running timer on the Lock Screen (state: see liveState() in index.html), or remove it
     live: { sync: state => LiveTimer.sync(state), end: () => LiveTimer.end(), available: () => LiveTimer.available() },
+    // status bar text: dark on light colour themes, light on dark ones
+    bars(light) { SystemBars.setStyle({ style: light ? SystemBarsStyle.Light : SystemBarsStyle.Dark }).catch(() => {}); },
     pop: null
   };
 }

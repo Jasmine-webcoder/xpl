@@ -61,10 +61,70 @@ function drawSky(){let c=document.getElementById('sky');if(!c){c=document.create
   skyFrame(performance.now(),true)}
 function skyFrame(t,force){const c=document.getElementById('sky');if(!c)return;const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
   if(force||t-skyLast>40){skyLast=t;const x=c.getContext('2d');x.clearRect(0,0,c.width,c.height);const k=t/1000;
-    for(const s of STARS){const tw=still?.5:(Math.sin(k*s.sp+s.ph)+1)/2,a=Math.min(1,s.base+tw*.55);x.fillStyle=`rgba(255,255,255,${a.toFixed(2)})`;x.fillRect(s.x,s.y,s.s,s.s);
-      if(s.s===3&&tw>.9&&!still){x.fillStyle=`rgba(255,255,255,${((tw-.9)*6).toFixed(2)})`;x.fillRect(s.x-3,s.y+1,9,1);x.fillRect(s.x+1,s.y-3,1,9)}}}   // the brightest stars sparkle
-  if(!still&&!document.hidden){cancelAnimationFrame(skyRaf);skyRaf=requestAnimationFrame(skyFrame)}}
+    if(!SKY_STAR)return;   // light themes: no stars
+    for(const s of STARS){const tw=still?.5:(Math.sin(k*s.sp+s.ph)+1)/2,a=Math.min(1,s.base+tw*.55);x.fillStyle=`rgba(${SKY_STAR},${a.toFixed(2)})`;x.fillRect(s.x,s.y,s.s,s.s);
+      if(s.s===3&&tw>.9&&!still){x.fillStyle=`rgba(${SKY_STAR},${((tw-.9)*6).toFixed(2)})`;x.fillRect(s.x-3,s.y+1,9,1);x.fillRect(s.x+1,s.y-3,1,9)}}}   // the brightest stars sparkle
+  if(SKY_STAR&&!still&&!document.hidden){cancelAnimationFrame(skyRaf);skyRaf=requestAnimationFrame(skyFrame)}}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)skyFrame(performance.now(),true)});
+/* ---------- colour themes ----------
+   The 19 themes of the Odysseus AI workspace (their colours: bg, fg, panel, border, accent), used the same way:
+   bg = page, panel = cards and sheets, border = lines, fg = text, accent = buttons, chips, bars, lit tree lines.
+   "XP Life" is the purple look in styles.css and needs no overrides. Saved in S.settings.theme (synced). */
+const THEMES={xp:{name:'XP Life',bg:'#140a2b',fg:'#efe9ff',panel:'#1c0e3a',border:'#3a2470',accent:'#a97dff'},
+  original:{name:'Original',bg:'#282c34',fg:'#9cdef2',panel:'#111111',border:'#355a66',accent:'#e06c75'},
+  light:{name:'Light',bg:'#f3f5f7',fg:'#26313a',panel:'#ffffff',border:'#cbd3da',accent:'#b34d5c'},
+  midnight:{name:'Midnight',bg:'#0d1117',fg:'#c9d1d9',panel:'#161b22',border:'#30363d',accent:'#f85149'},
+  cyberpunk:{name:'Cyberpunk',bg:'#10121a',fg:'#9bdde0',panel:'#171a26',border:'#514b78',accent:'#d45aa8'},
+  retrowave:{name:'Retrowave',bg:'#1a1a2e',fg:'#e94560',panel:'#16213e',border:'#533483',accent:'#e94560'},
+  forest:{name:'Forest',bg:'#1b2a1b',fg:'#a8d5a2',panel:'#142414',border:'#3d6b3d',accent:'#7cb871'},
+  starfield:{name:'Starfield',bg:'#0b1a2c',fg:'#64d2ff',panel:'#091422',border:'#1e5074',accent:'#4facfe'},
+  ume:{name:'Ume',bg:'#271d2b',fg:'#f1d8e9',panel:'#1d1721',border:'#66475f',accent:'#d98bb7'},
+  terminal:{name:'Terminal',bg:'#0b1110',fg:'#b8e6c1',panel:'#080d0c',border:'#28553a',accent:'#6bd38b'},
+  organs:{name:'Organs',bg:'#0a0406',fg:'#efe1c8',panel:'#15080a',border:'#3a1519',accent:'#c83240'},
+  gpt:{name:'GPT',bg:'#212121',fg:'#ececec',panel:'#171717',border:'#424242',accent:'#949494'},
+  claude:{name:'Claude',bg:'#1f1e1b',fg:'#f5f1e8',panel:'#2b2926',border:'#514b43',accent:'#d97757'},
+  cute:{name:'Cute',bg:'#fff4f7',fg:'#63394d',panel:'#fffafd',border:'#edc7d5',accent:'#d65f88'},
+  eclipse:{name:'Eclipse',bg:'#17191c',fg:'#e8e4dc',panel:'#0f1113',border:'#3c4248',accent:'#46c2b3'},
+  porcelain:{name:'Porcelain',bg:'#edf0f2',fg:'#252a30',panel:'#ffffff',border:'#c7cdd2',accent:'#3478c9'},
+  arcade:{name:'Arcade',bg:'#15131d',fg:'#f4e85c',panel:'#0b1720',border:'#305f68',accent:'#ff4f91'},
+  blueprint:{name:'Blueprint',bg:'#10263b',fg:'#e8f1f5',panel:'#091a29',border:'#48758d',accent:'#e6b84a'},
+  monolith:{name:'Monolith',bg:'#202020',fg:'#d8d8d2',panel:'#121212',border:'#50504b',accent:'#b6e05c'},
+  yoyo:{name:'Yoyo',bg:'#211f23',fg:'#dfdbd7',panel:'#141415',border:'#3e5146',accent:'#e09d6c'}};
+const hexRgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mixHex=(a,b,t)=>{const A=hexRgb(a),B=hexRgb(b);return'#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')};
+const lumHex=h=>{const[r,g,b]=hexRgb(h).map(v=>{v/=255;return v<=.03928?v/12.92:((v+.055)/1.055)**2.4});return .2126*r+.7152*g+.0722*b};
+const contrastHex=(a,b)=>{const x=lumHex(a),y=lumHex(b);return(Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+// nudge a colour toward white (dark themes) or black (light ones) until it reads on every background given
+function readable(c,bgs,min,light){for(let i=0;i<20&&Math.min(...bgs.map(b=>contrastHex(c,b)))<min;i++)c=mixHex(c,light?'#000000':'#ffffff',.1);return c}
+// every CSS variable a theme sets (removed again for XP Life)
+function themeVars(id){const t=THEMES[id];if(!t||id==='xp')return null;
+  const light=lumHex(t.bg)>.4,{bg,panel,border}=t,rgb=h=>hexRgb(h).join(',');
+  const fg=readable(t.fg,[bg,panel],7,light),muted=readable(mixHex(fg,bg,.3),[bg,panel],4.5,light),faint=readable(mixHex(fg,bg,.5),[bg,panel],3,light);
+  let accent=readable(t.accent,[bg,panel],3,light);
+  const ink=contrastHex(accent,'#ffffff')>=contrastHex(accent,'#111111')?'#ffffff':light?'#111111':mixHex(bg,'#000000',.5);
+  accent=readable(accent,[ink],4.5,ink==='#ffffff');   // button text must read on the accent
+  const accent2=readable(mixHex(accent,fg,.35),[bg,panel],3,light);
+  const panel2=mixHex(mixHex(panel,fg,light?.04:.08),accent,light?.1:.16);
+  return{'--bg1':bg,'--bg2':mixHex(bg,fg,.04),'--bg3':mixHex(bg,fg,.1),'--card':`rgba(${rgb(panel)},.92)`,'--card2':`rgba(${light?'0,0,0':'255,255,255'},${light?.05:.07})`,
+    '--line':border,'--text':fg,'--muted':muted,'--faint':faint,'--accent':accent,'--accent2':accent2,'--lav':accent,'--lav-d':mixHex(accent,bg,.35),
+    '--ink':ink,'--on-acc':ink,'--hi':light?fg:mixHex(fg,'#ffffff',.6),'--grad':`linear-gradient(${accent},${accent})`,'--tint':light?'0,0,0':'255,255,255','--acc':rgb(accent),'--acc2':rgb(accent2),
+    '--panel':panel,'--panel2':panel2,'--panel-rgb':rgb(panel),
+    '--sky-a':light?bg:mixHex(bg,'#000000',.3),'--sky-b':bg,'--sky-c':mixHex(bg,panel2,light?.3:.5),'--sky-d':mixHex(bg,accent,light?.08:.2),
+    '--glow':rgb(mixHex(bg,accent,light?.35:.7)),'--star':light?'':rgb(mixHex(fg,'#ffffff',.5)),
+    ...(light?{'--sunk':'.3','--gold':'#a87400','--ok':'#1d8a5d','--danger':'#c4364f','--amber':'#b8650a'}:{})}}
+let THEME_ON=null,SKY_STAR='255,255,255';
+function applyTheme(force){const id=THEMES[S&&S.settings&&S.settings.theme]?S.settings.theme:'xp';if(id===THEME_ON&&!force)return;
+  const st=document.documentElement.style,prev=THEME_ON&&themeVars(THEME_ON),vars=themeVars(id);THEME_ON=id;
+  if(prev)for(const k in prev)st.removeProperty(k);
+  if(vars)for(const k in vars)st.setProperty(k,vars[k]);
+  const light=lumHex(THEMES[id].bg)>.4;document.documentElement.dataset.theme=id;document.documentElement.classList.toggle('theme-light',light);
+  SKY_STAR=vars?vars['--star']:'255,255,255';
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=THEMES[id].panel;
+  if(NATIVE&&NATIVE.bars)NATIVE.bars(light);
+  if(document.getElementById('sky'))skyFrame(performance.now(),true)}
+const themeTiles=cur=>Object.entries(THEMES).map(([id,t])=>`<button type="button" class="th-tile${id===cur?' on':''}" data-theme="${id}" aria-pressed="${id===cur}" style="background:${t.bg};color:${t.fg};border-color:${id===cur?t.accent:t.border}">
+  <span class="th-name">${t.name}</span><span class="th-sw">${[t.bg,t.panel,t.fg,t.accent].map(c=>`<i style="background:${c}"></i>`).join('')}</span></button>`).join('');
+
 let skyT=0;window.addEventListener('resize',()=>{clearTimeout(skyT);skyT=setTimeout(drawSky,200)});
 // Icons (habit, goal, tree skill and reward emoji) are redrawn as 16×16 sprites with hard edges and a dark outline.
 // The emoji itself stays in the page as hidden text, for screen readers and copy/paste.
@@ -283,7 +343,9 @@ let POP=null;
 const canDocPip=()=>'documentPictureInPicture' in window;
 const canVidPip=()=>{const v=document.createElement('video');return!!((document.pictureInPictureEnabled&&v.requestPictureInPicture)||typeof v.webkitSetPresentationMode==='function')&&!!HTMLCanvasElement.prototype.captureStream};
 // apps: the desktop app opens its own always-on-top window; iPhone/iPad can use the video player; Android can't
-const canPop=()=>NATIVE?(!!NATIVE.pop||(NATIVE.platform==='ios'&&canVidPip())):(canDocPip()||canVidPip());
+// computers only: no Pop out on phones and tablets (apps or touch-only browsers)
+const touchOnly=()=>matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches;
+const canPop=()=>NATIVE?!!NATIVE.pop:!touchOnly()&&(canDocPip()||canVidPip());
 function timerState(){const t=T(),e=elapsed(),active=t.running||t.acc>0;let shown,pct;
   if(t.mode==='stopwatch'){shown=e;pct=(e%3600000)/3600000}else{shown=t.duration-e;pct=t.duration?Math.min(1,e/t.duration):0}
   const label=t.mode==='pomo'?({work:'Focus',short:'Short break',long:'Long break'}[t.phase]):t.mode==='stopwatch'?'Stopwatch':'Countdown';
@@ -415,7 +477,7 @@ const PAGES={home:'Home',tasks:'Quests',cal:'Calendar',tree:'Goals',progress:'Pr
 const BAR=['home','tasks','cal','tree'],MENU=['progress','shop'];   // phone: BAR in the bottom bar, MENU under More
 
 /* ---------- render ---------- */
-function render(){
+function render(){applyTheme();
   if(UI.treeDragging){UI.renderPending=true;return}
   if(!SY.uid){renderGate();return}
   const cf=cmpFocusSnap();
@@ -506,7 +568,7 @@ function taskHTML(n){
   const row=isSlot('q:ed:'+n.id)?slotHTML('q:ed:'+n.id):`<div class="trow ${n.done?'done':''}${glow(n.id)}">
     <button class="tog" data-act="t-open" data-id="${n.id}" aria-label="Expand">${kids.length?(n.open===false?'▸':'▾'):'·'}</button>
     <button class="tcheck" data-act="t-done" data-id="${n.id}" aria-label="Complete">✓</button>
-    <div class="ttitle" data-act="t-edit" data-id="${n.id}"><span class="tt">${esc(n.title)}</span><span class="dtag d-${n.diff}">${DIFF[n.diff].label}</span>${kids.length?`<span class="tcount">${dn}/${kids.length}</span>`:''}${d1?`<span class="tdesc">${esc(d1)}</span>`:''}${due?`<span class="tdue due-${due.c}"${n.rep?` title="${esc(repLabel(n.rep))}"`:''}>📅 ${esc(due.l)}${n.rep?' 🔁':''}</span>`:''}</div>
+    <div class="ttitle" data-act="t-edit" data-id="${n.id}"><span class="tt">${esc(n.title)}</span><span class="dtag d-${n.diff}">${DIFF[n.diff].label}</span>${kids.length?`<span class="tcount">${dn}/${kids.length}</span>`:''}${d1?`<span class="tdesc">${esc(d1)}</span>`:''}${due?`<span class="tdue due-${due.c}"${n.rep?` title="${esc(repLabel(n.rep))}"`:''}>📅 ${esc(due.l)}${n.start!=null?' · '+fmtT(n.start):''}${n.rep?' 🔁':''}</span>`:''}</div>
     <button class="tadd" data-act="t-sub" data-id="${n.id}" aria-label="Add subtask">＋</button></div>`;
   return `<li>${row}${(kids.length&&n.open!==false)||sub?`<ul>${kids.map(taskHTML).join('')}${sub?`<li class="cmp-li">${slotHTML('q:sub:'+n.id)}</li>`:''}</ul>`:''}</li>`}
 const hasDone=l=>l.some(n=>n.done||hasDone(n.children||[]));
@@ -585,7 +647,7 @@ function calTitle(v,k){const D=parseKey(k);
   const a=parseKey(weekStart(k)),b=parseKey(addDays(weekStart(k),6)),sm=a.getMonth()===b.getMonth();
   return`${a.getDate()}${sm?'':' '+a.toLocaleDateString(undefined,{month:'short'})} – ${b.getDate()} ${b.toLocaleDateString(undefined,{month:'short'})} ${b.getFullYear()}`}
 const evChip=(o,time)=>{const e=o.e,sk=getSkill(e.skillId);return`<button type="button" class="cv-chip${e.allDay?' ad':''}" data-act="cal-ev" data-id="${e.id}" data-v="${o.d}" style="--ec:${evColor(e)}" title="${esc(e.title)}">${time&&!e.allDay?`<i class="cv-dot"></i><span class="cv-ct">${fmtT(e.start)}</span> `:''}${sk?esc(sk.emoji)+' ':''}${esc(e.title)}${e.rep?' 🔁':''}</button>`};
-const qChip=n=>`<button type="button" class="cv-chip q" data-act="cal-q" data-id="${n.id}" title="${esc(n.title)}"><i class="cv-qi">⚔️</i> ${esc(n.title)}</button>`;
+const qChip=n=>`<button type="button" class="cv-chip q" data-act="cal-q" data-id="${n.id}" title="${esc(n.title)}">${n.start!=null?`<span class="cv-ct">${fmtT(n.start)}</span> `:''}<i class="cv-qi">⚔️</i> ${esc(n.title)}</button>`;
 function vCal(){const v=calView(),k=calDate(),today=dkey();
   const seg=[['day','Day'],['week','Week'],['month','Month'],['year','Year']].map(([x,l])=>`<button class="${v===x?'on':''}" data-act="cal-v" data-v="${x}" aria-pressed="${v===x}">${l}</button>`).join('');
   const body=v==='month'?calMonth(k,today):v==='year'?calYear(k,today):calGrid(v==='day'?[k]:Array.from({length:7},(_,i)=>addDays(weekStart(k),i)),today);
@@ -603,7 +665,7 @@ function calRail(k,today){const m0=UI.calMini||k.slice(0,8)+'01',D=parseKey(m0),
     ${S.skills.length?`<div class="cv-legend"><div class="faint fs-75">Plan time for</div>${S.skills.map(s=>`<button type="button" data-act="cal-plan" data-id="${s.id}"><i style="background:${s.color}"></i><span>${esc(s.emoji)} ${esc(s.name)}</span></button>`).join('')}</div>`:''}</aside>`}
 function calGrid(days,today){const from=days[0],to=days[days.length-1],occ=occurrences(from,to),qs=questsDue(from,to),now=new Date(),nowM=now.getHours()*60+now.getMinutes(),n=days.length;
   const head=days.map(d=>{const D=parseKey(d);return`<button type="button" class="cv-dh${d===today?' today':''}" data-act="cal-day" data-v="${d}" aria-label="${fmtLong(d)}"><span>${D.toLocaleDateString(undefined,{weekday:'short'})}</span><b>${D.getDate()}</b></button>`}).join('');
-  const allday=days.map(d=>{const c=[...qs.filter(q=>q.due===d).map(qChip),...occ.filter(o=>o.d===d&&o.e.allDay).map(o=>evChip(o))];
+  const allday=days.map(d=>{const c=[...qs.filter(q=>q.due===d&&q.start==null).map(qChip),...occ.filter(o=>o.d===d&&o.e.allDay).map(o=>evChip(o))];
     return`<div class="cv-ad" data-day="${d}">${c.slice(0,3).join('')}${c.length>3?`<button type="button" class="cv-more" data-act="cal-day" data-v="${d}">+${c.length-3} more</button>`:''}</div>`}).join('');
   const hours=Array.from({length:23},(_,i)=>`<span style="top:${(i+1)*HOUR}px">${fmtT((i+1)*60)}</span>`).join('');
   const cols=days.map(d=>{const items=layoutDay(occ.filter(o=>o.d===d&&!o.e.allDay).map(o=>({o,s:o.e.start,t:Math.max(o.e.end,o.e.start+SNAP)})));
@@ -611,6 +673,8 @@ function calGrid(days,today){const from=days[0],to=days[days.length-1],occ=occur
     return`<div class="cv-col${d===today?' today':''}" data-day="${d}">${items.map(it=>{const e=it.o.e,sk=getSkill(e.skillId),h=(it.t-it.s)/60*HOUR;
       return`<div class="cv-ev${past(it.t)?' past':''}${h<40?' short':''}${glow(e.id)}" role="button" tabindex="0" data-ev="${e.id}" data-d="${d}" style="top:${it.s/60*HOUR}px;height:${Math.max(16,h-2)}px;left:calc(${it.col/it.cols*100}% + 1px);width:calc(${100/it.cols}% - 3px);--ec:${evColor(e)}" aria-label="${esc(e.title)}, ${fmtRange(e.start,e.end)}">
         <b>${sk?`<i class="cv-ic">${esc(sk.emoji)}</i>`:''}${esc(e.title)}${e.rep?' 🔁':''}</b><span>${fmtRange(e.start,e.end)}</span><i class="cv-rs" aria-hidden="true"></i></div>`}).join('')}
+      ${qs.filter(q=>q.due===d&&q.start!=null).map(q=>{const s0=q.start,e0=Math.max(q.end||s0+60,s0+SNAP),h=(e0-s0)/60*HOUR;   // a quest with a time: a block at that time
+        return`<div class="cv-ev cv-q${past(e0)?' past':''}${h<40?' short':''}" role="button" tabindex="0" data-q="${q.id}" style="top:${s0/60*HOUR}px;height:${Math.max(16,h-2)}px;left:1px;width:calc(100% - 3px);--ec:${DIFFC[q.diff]||'#8cc9ff'}" aria-label="Quest ${esc(q.title)}, ${fmtRange(s0,e0)}"><b><i class="cv-ic">⚔️</i>${esc(q.title)}</b><span>${fmtRange(s0,e0)}</span></div>`}).join('')}
       ${d===today?`<div class="cv-now" style="top:${nowM/60*HOUR}px" aria-hidden="true"></div>`:''}</div>`}).join('');
   return`<div class="cv-scroll" id="cvscroll" style="--n:${n}"><div class="cv-sticky"><div class="cv-head"><div class="cv-gut"></div>${head}</div>
       <div class="cv-allrow"><div class="cv-gut">all day</div>${allday}</div></div>
@@ -709,7 +773,9 @@ function bindCalGrid(sc){let d=null,hold=0,tap=null;
     if(x.ns!=null&&(x.ns!==x.s||(x.nd&&x.nd!==x.d0)))moveEvent(x.e,x.d0,x.nd||x.d0,x.ns,x.ns+(x.t-x.s));else render()};
   sc.addEventListener('pointerup',end);sc.addEventListener('pointercancel',end);
   sc.addEventListener('click',()=>{if(!tap)return;const t=tap;tap=null;if(!t.col.isConnected)return;const g=ghost(t.col,t.s,t.s+60);planAt({date:t.col.dataset.day,start:t.s,end:t.s+60,anchor:g,ghost:g})});
-  sc.addEventListener('keydown',ev=>{const b=ev.target.closest&&ev.target.closest('.cv-ev[data-ev]');if(b&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();evPop(b,b.dataset.ev,b.dataset.d)}})}
+  sc.addEventListener('click',ev=>{const q=ev.target.closest&&ev.target.closest('.cv-ev[data-q]');if(q){ev.stopPropagation();questPop(q,q.dataset.q)}});
+  sc.addEventListener('keydown',ev=>{const q=ev.target.closest&&ev.target.closest('.cv-ev[data-q]');if(q&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();questPop(q,q.dataset.q);return}
+    const b=ev.target.closest&&ev.target.closest('.cv-ev[data-ev]');if(b&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();evPop(b,b.dataset.ev,b.dataset.d)}})}
 // Month: click empty space in a day to plan a block that day; drag a block's chip to another day (mouse/pen).
 function bindCalMonth(g){if(!g)return;let d=null;
   g.addEventListener('pointerdown',ev=>{if(ev.button!==0||ev.pointerType==='touch')return;const c=ev.target.closest('.cv-chip[data-act=cal-ev]');if(!c)return;d={c,x0:ev.clientX,y0:ev.clientY,id:ev.pointerId,on:false}});
@@ -961,10 +1027,29 @@ function nodeState(n){if(isTopic(n))return'topic';if(n.doneAt)return'done';if(n.
 function nodePct(n){return n.doneAt?1:n.unlockedAt==null?0:Math.min(1,nodeMin(n)/(n.hours*60))}
 function unlockNode(tr,n,carry){const sk=getSkill(n.skillId),p=tr.nodes.find(x=>x.id===n.parentId);n.unlockedAt=dkey();
   n.startMin=carry&&p&&p.skillId===n.skillId&&p.startMin!=null?p.startMin+p.hours*60:(sk?sk.minutes:0)}
+/* Game-style locking, worked out from the goal down: the goal is open; a topic is reached when its parent is open;
+   a skill is open when its parent is the goal, a reached topic, or a FINISHED skill (its hours met). Items that aren't
+   connected, and everything under them, are locked. Anything no longer reachable locks again: hours it already earned
+   are kept (banked) and continue when it unlocks; locked skills don't gain hours. Finished skills stay finished. */
+function syncLocks(tr){const byId=Object.fromEntries(tr.nodes.map(n=>[n.id,n])),seen=new Map(),unlocked=[];let changed=false;
+  const open=n=>{if(seen.has(n.id))return seen.get(n.id);seen.set(n.id,false);const p=n.parentId&&byId[n.parentId];
+    const ok=!p?!n.free:isTopic(p)?open(p):open(p)&&!!p.doneAt;seen.set(n.id,ok);return ok};
+  for(const n of tr.nodes){const ok=open(n);
+    if(isTopic(n)){if(ok&&!n.doneAt){n.unlockedAt=n.unlockedAt||dkey();n.doneAt=dkey();changed=true}else if(!ok&&(n.doneAt||n.unlockedAt!=null)){n.doneAt=null;n.unlockedAt=null;changed=true}continue}
+    if(n.doneAt)continue;
+    if(ok&&n.unlockedAt==null){const sk=getSkill(n.skillId),p=byId[n.parentId];n.unlockedAt=dkey();
+      // hours carry on: banked from before, or (same skill as the parent) the hours past the parent's goal
+      n.startMin=n.banked!=null?(sk?sk.minutes:0)-n.banked:p&&p.skillId===n.skillId&&p.startMin!=null?p.startMin+p.hours*60:(sk?sk.minutes:0);
+      delete n.banked;unlocked.push(n);changed=true}
+    else if(!ok&&n.unlockedAt!=null){n.banked=Math.round(nodeMin(n));n.unlockedAt=null;n.startMin=null;changed=true}}
+  return{changed,unlocked}}
+// "Needs Anatomy · 12h left" under a locked skill, or "Not connected"
+function lockWhy(tr,n){const p=n.parentId&&tr.nodes.find(x=>x.id===n.parentId);let x=n;while(x){if(x.free&&!x.parentId)return'Not connected';x=x.parentId&&tr.nodes.find(y=>y.id===x.parentId)}
+  if(!p)return'Locked';if(isTopic(p))return`Needs ${p.name}`;
+  if(p.unlockedAt==null)return`Needs ${p.name}`;return`Needs ${p.name} · ${fmtH(Math.max(0,p.hours*60-nodeMin(p)))} left`}
 function descIds(tr,id){const out=[id];for(const n of tr.nodes)if(n.parentId===id)out.push(...descIds(tr,n.id));return out}
 /* Rewiring: every skill/topic hangs off one parent: another skill or topic, the goal, or nothing (free: true, no line).
-   target: a node id, 'goal', or null for "not connected". Never re-locks anything; a locked item whose new place
-   lets it start (the goal, nothing, a finished skill, a reached topic) unlocks. One Undo puts it back. */
+   target: a node id, 'goal', or null for "not connected". Its new place decides if it's locked (syncLocks). One Undo puts it back. */
 const linkOf=n=>n.free?null:(n.parentId||'goal');
 function setParent(tr,n,target,quiet){
   if(target&&target!=='goal'&&descIds(tr,n.id).includes(target)){toast(`Can't connect ${n.name} under its own branch`,true);return false}
@@ -972,8 +1057,7 @@ function setParent(tr,n,target,quiet){
   if(linkOf(n)===target)return false;
   const snap=JSON.parse(JSON.stringify(tr.nodes)),wasDone=tr.doneAt;
   n.parentId=par?par.id:null;if(target===null)n.free=true;else delete n.free;
-  if(n.unlockedAt==null&&(!par||par.doneAt))unlockNode(tr,n,false);
-  checkTrees();save();render();
+  checkTrees();save();render();   // locks or unlocks it (and its branch) by where it now hangs
   if(!quiet)toastAction(target===null?`Disconnected ${n.name}`:`Connected ${n.name} → ${par?par.name:tr.goal}`,'Undo',()=>{const t=S.trees.find(x=>x.id===tr.id);if(!t)return;
     t.nodes=snap;if(!wasDone)t.doneAt=null;save();render();toast('Line put back')});
   return true}
@@ -998,18 +1082,22 @@ let celebQ=[],celebBusy=false;
 function celebrate(a,b){celebQ.push([a,b]);if(!celebBusy){celebBusy=true;nextCeleb()}}
 const queueCelebrate=celebrate;
 function nextCeleb(){const x=celebQ.shift();if(!x){celebBusy=false;return}showCeleb(...x);setTimeout(nextCeleb,2400)}
-function checkTrees(){let changed=false,loop=true;
+function checkTrees(){let changed=false,loop=true,opened=[];
   while(loop){loop=false;
     for(const tr of S.trees){
+      const L=syncLocks(tr);if(L.changed)changed=true;opened.push(...L.unlocked);
       for(const n of tr.nodes){
-        if(isTopic(n)){if(n.unlockedAt!=null&&!n.doneAt){n.doneAt=dkey();for(const c of tr.nodes)if(c.parentId===n.id&&c.unlockedAt==null)unlockNode(tr,c,false);loop=changed=true}continue}
+        if(isTopic(n))continue;
         if(n.doneAt||n.unlockedAt==null||!getSkill(n.skillId))continue;
         if(nodeMin(n)>=n.hours*60-1e-6){n.doneAt=dkey();const xp=Math.round(TREE_XP*n.hours),g=Math.round(TREE_GOLD*n.hours);
           addLog({type:'tree',skillId:n.skillId,title:`Completed skill: ${n.name}`,xp,gold:g});award(xp,g,true);
           toast(`🌳 ${n.name} complete · +${xp} XP · +${g} 🪙`);queueCelebrate('SKILL COMPLETE',`${n.emoji} ${n.name}`);
-          for(const c of tr.nodes)if(c.parentId===n.id&&c.unlockedAt==null)unlockNode(tr,c,true);loop=changed=true}}
+          loop=changed=true}}   // the next pass unlocks what it leads to
       if(!tr.doneAt&&tr.nodes.some(x=>!isTopic(x))&&tr.nodes.every(x=>x.doneAt)){tr.doneAt=dkey();const H=tr.nodes.reduce((a,x)=>a+x.hours,0),xp=Math.max(100,Math.round(25*H)),g=Math.max(20,Math.round(5*H));
         addLog({type:'tree',title:`Achieved goal: ${tr.goal}`,xp,gold:g});award(xp,g,true);toast(`🏆 Goal achieved · +${xp} XP · +${g} 🪙`);queueCelebrate('GOAL ACHIEVED',`${tr.emoji} ${tr.goal}`);changed=true}}}
+  // 🔓 a skill opened up (not for brand-new or freshly imported items, and not on start-up)
+  const shown=opened.filter(n=>UI.booted&&!UI.quietUnlock&&n.id!==UI.freshNode);
+  if(shown.length===1){toast(`🔓 ${shown[0].name} unlocked!`);UI.unlockPulse=[shown[0].id]}else if(shown.length>1){toast(`🔓 ${shown.length} skills unlocked!`);UI.unlockPulse=shown.map(n=>n.id)}
   if(changed)save();return changed}
 const fmtDay=k=>parseKey(k).toLocaleDateString(undefined,{month:'short',day:'numeric'});
 const nextNode=tr=>tr.nodes.find(n=>nodeState(n)==='active')||null;
@@ -1059,13 +1147,13 @@ function treeView(tr){const st=treeStats(tr),roots=tr.nodes.filter(n=>!n.parentI
   const dot=n=>`<button type="button" class="tn-link" data-linkdot="${n.id}" title="${n.free?'Drag onto a skill, topic or the goal to connect':'Drag to connect elsewhere, or onto empty space to disconnect'}" aria-label="Line of ${esc(n.name)}: connect or disconnect"></button>`;
   const topic=n=>{const nm=esc(n.name),kids=descIds(tr,n.id).slice(1).map(id=>tr.nodes.find(x=>x.id===id)).filter(x=>x&&!isTopic(x)),dn=kids.filter(x=>x.doneAt).length;
     return`<div class="tnode topic ${n.doneAt?'reached':'locked'}${n.free?' free':''}${sel.includes(n.id)?' sel':''}" data-node="${n.id}">${dot(n)}<button type="button" class="tn-body" data-act="tp-edit" data-id="${n.id}" aria-label="Topic ${nm}: rename or change it">
-        <div class="tshape sh-${SHAPES[n.shape]?n.shape:'box'}" style="--tc:${n.color||'#ffb35c'}"><b>${nm}</b><small>${kids.length?`${dn}/${kids.length} skills`:'Topic'}</small></div></button>${n.free?'<i class="tfree">Not connected</i>':''}
+        <div class="tshape sh-${SHAPES[n.shape]?n.shape:'box'}" style="--tc:${n.color||'#ffb35c'}"><b>${nm}</b><small>${!n.doneAt&&!n.free?esc(lockWhy(tr,n)):kids.length?`${dn}/${kids.length} skills`:'Topic'}</small></div></button>${n.free?'<i class="tfree">Not connected</i>':''}
       <button type="button" class="tn-ed" data-act="tp-edit" data-id="${n.id}" title="Rename" aria-label="Rename ${nm}">✎</button>
       <button type="button" class="tn-del" data-act="tn-del" data-id="${n.id}" title="Remove topic" aria-label="Remove ${nm}">−</button>
       <button type="button" class="tn-add" data-act="tn-add" data-id="${n.id}" title="Add a skill under this topic" aria-label="Add a skill under ${nm}">+</button></div>`};
   const node=n=>{if(isTopic(n))return topic(n);const s=nodeState(n),nm=esc(n.name);
     return`<div class="tnode ${s}${n.free?' free':''}${sel.includes(n.id)?' sel':''}" data-node="${n.id}">${dot(n)}<button type="button" class="tn-body" data-act="tn-open" data-id="${n.id}"><div class="tring">${ringSVG(nodePct(n))}<span class="te">${esc(n.emoji)}</span>${s==='locked'?'<i class="tbadge">🔒</i>':s==='done'?'<i class="tbadge ok">✓</i>':s==='orphan'?'<i class="tbadge">⚠️</i>':''}</div>
-      <b>${nm}</b><small>${s==='orphan'?'<span class="broke">skill deleted</span>':s==='done'?fmtH(n.hours*60)+' · done':`${fmtH(Math.min(nodeMin(n),n.hours*60))} / ${fmtH(n.hours*60)}`}</small></button>${n.free?'<i class="tfree">Not connected</i>':''}
+      <b>${nm}</b><small>${s==='orphan'?'<span class="broke">skill deleted</span>':s==='done'?fmtH(n.hours*60)+' · done':s==='locked'?`<span class="tlock">${esc(lockWhy(tr,n))}</span>`:`${fmtH(Math.min(nodeMin(n),n.hours*60))} / ${fmtH(n.hours*60)}`}</small></button>${n.free?'<i class="tfree">Not connected</i>':''}
       <button type="button" class="tn-ed" data-act="tn-edit" data-id="${n.id}" title="Rename" aria-label="Rename ${nm}">✎</button>
       <button type="button" class="tn-del" data-act="tn-del" data-id="${n.id}" title="Remove skill" aria-label="Remove ${nm}">−</button>
       <button type="button" class="tn-add" data-act="tn-add" data-id="${n.id}" title="Add a sub-skill" aria-label="Add a sub-skill under ${nm}">+</button></div>`};
@@ -1162,8 +1250,7 @@ function doImport(out,o){let sk=getSkill(o.sk),newSkill=null,tr=o.tree;const cre
   for(const it of out.items){const par=it.parent?map[it.parent]:null,base={id:uid(),parentId:par?par.id:null,unlockedAt:null,startMin:null,doneAt:null};
     const n=it.kind==='topic'?{...base,kind:'topic',name:it.name,emoji:'',shape:'box',color:'#ffb35c',skillId:null,hours:0}:{...base,name:it.name,emoji:sk.emoji,skillId:sk.id,hours:it.hours||5};
     map[it.key]=n;tr.nodes.push(n);added.push(n.id)}
-  for(const id of added){const n=tr.nodes.find(x=>x.id===id);if(!n.parentId)unlockNode(tr,n,false)}
-  checkTrees();UI.view='tree';UI.treeId=tr.id;if(created)resetTreeView(tr.id);save();render();window.scrollTo(0,0);
+  UI.quietUnlock=true;checkTrees();UI.quietUnlock=false;UI.view='tree';UI.treeId=tr.id;if(created)resetTreeView(tr.id);save();render();window.scrollTo(0,0);
   const nt=out.items.filter(i=>i.kind==='topic').length,ns=out.items.length-nt;
   toastAction(`Imported ${ns} skill${ns===1?'':'s'} and ${nt} topic${nt===1?'':'s'}`,'Undo',()=>{
     if(created)S.trees=S.trees.filter(x=>x!==tr);else tr.nodes=tr.nodes.filter(n=>!added.includes(n.id));
@@ -1228,6 +1315,7 @@ function mountTree(){const board=$('#tboard'),tr=S.trees.find(x=>x.id===UI.treeI
   if(tr.gx==null||tr.nodes.some(n=>n.x==null)){layoutTree(tr,tr.gx!=null);save()}
   placeBoard(board,tr);if(view(tr))applyView(board,tr);else fitView(board,tr,1,.6);   // opening a tree: fit it, but stay readable
   if(UI.freshNode){const el=board.querySelector(`.tnode[data-node="${UI.freshNode}"]`);UI.freshNode=null;if(el){el.classList.add('fresh');showNode(board,tr,el)}}
+  if(UI.unlockPulse){for(const id of UI.unlockPulse){const el=board.querySelector(`.tnode[data-node="${id}"]`);if(el)el.classList.add('unlocked-pulse')}UI.unlockPulse=null}
   bindTreeDrag(board,tr)}
 function resetTreeView(id){if(UI.treeOff)delete UI.treeOff[id];if(UI.tv)delete UI.tv[id]}
 // The bar above the board: hints, or "N selected · Delete · Clear", plus Select and Tidy up.
@@ -1472,11 +1560,15 @@ let popClose=null;
 function popover(anchor,html,onMount,opts={}){if(popClose)popClose();
   const el=document.createElement('div');el.className='pop'+(opts.cls?' '+opts.cls:'');el.setAttribute('role','dialog');if(opts.label)el.setAttribute('aria-label',opts.label);
   el.innerHTML=html;document.body.appendChild(el);
-  // below the anchor if it fits (or has more room than above); too tall for either side: it scrolls
+  // below the anchor if it fits (or has more room than above); if it doesn't fit there it slides to stay whole on screen,
+  // and only scrolls when it's taller than the whole screen
   const place=()=>{if(!anchor.isConnected)return close();const r=anchor.getBoundingClientRect(),vw=innerWidth,vh=window.visualViewport?visualViewport.height:innerHeight,below=vh-r.bottom-16,above=r.top-16;
-    el.style.maxHeight='';let h=el.offsetHeight;const w=el.offsetWidth,down=h<=below||below>=above;
-    if(h>(down?below:above)){el.style.maxHeight=Math.max(120,down?below:above)+'px';el.style.overflowY='auto';h=el.offsetHeight}
-    const x=Math.max(8,Math.min(vw-w-8,r.left+r.width/2-w/2)),y=down?r.bottom+8:Math.max(8,r.top-h-8);el.style.left=Math.round(x)+'px';el.style.top=Math.round(y)+'px'};
+    el.style.maxHeight='';el.style.overflowY='';let h=el.offsetHeight;const w=el.offsetWidth,down=h<=below||below>=above;
+    if(h>vh-16){el.style.maxHeight=(vh-16)+'px';el.style.overflowY='auto';h=el.offsetHeight}
+    let x=Math.max(8,Math.min(vw-w-8,r.left+r.width/2-w/2));const y=Math.max(8,Math.min(vh-h-8,down?r.bottom+8:r.top-h-8));
+    if(y<r.bottom&&y+h>r.top){   // too tall for above or below: sit beside the chip instead of covering it
+      if(r.right+8+w<=vw-8)x=r.right+8;else if(r.left-8-w>=8)x=r.left-8-w}
+    el.style.left=Math.round(x)+'px';el.style.top=Math.round(y)+'px'};
   const onDoc=e=>{if(!el.contains(e.target)&&!(e.target.closest&&e.target.closest('.backdrop,.utoast')))close()};
   const onKey=e=>{if(e.key==='Escape'&&!document.querySelector('.sheet.picker')){e.stopPropagation();close()}};
   function close(){if(!el.isConnected)return;el.remove();document.removeEventListener('pointerdown',onDoc,true);document.removeEventListener('keydown',onKey,true);
@@ -1508,11 +1600,15 @@ function addMonths(k,n,day){const d=parseKey(k),t=new Date(d.getFullYear(),d.get
 // Repeating quests: rep = {u:'d'|'w'|'m'|'y', n: every n units, wd: weekdays for "every mon, wed", md: day of the month}
 function repNext(r,k){const n=r.n||1,wd=(r.wd||[]).filter(x=>x>=0&&x<7);
   if(r.u==='d')return addDays(k,n);
-  if(r.u==='w'){if(!wd.length)return addDays(k,7*n);let d=addDays(k,1);for(let i=0;i<7&&!wd.includes(wdayOf(d));i++)d=addDays(d,1);return d}
+  if(r.u==='w'){if(!wd.length)return addDays(k,7*n);let d=addDays(k,1);for(let i=0;i<7&&!wd.includes(wdayOf(d));i++)d=addDays(d,1);
+    if(n>1&&weekStart(d)!==weekStart(k))d=addDays(d,7*(n-1));return d}   // every n weeks: skip the weeks in between
   return addMonths(k,r.u==='m'?n:12*n,r.md)}
 const repFirst=(r,k)=>r.u==='w'&&r.wd&&r.wd.length&&!r.wd.includes(wdayOf(k))?repNext(r,k):k;   // first date on or after k
 function repLabel(r){if(!r)return'';const n=r.n||1,U={d:'day',w:'week',m:'month',y:'year'}[r.u]||'day';
-  if(r.u==='w'&&r.wd&&r.wd.length){const w=[...r.wd].sort((a,b)=>(a+6)%7-(b+6)%7),j=w.join();return j==='1,2,3,4,5'?'Every weekday':j==='6,0'?'Every weekend':'Every '+w.map(i=>WDS[i]).join(', ')}
+  if(r.u==='w'&&r.wd&&r.wd.length){const w=[...r.wd].sort((a,b)=>(a+6)%7-(b+6)%7),j=w.join(),pre=n===2?'Every other week on ':n>2?`Every ${n} weeks on `:'Every ';
+    if(n===1&&j==='1,2,3,4,5')return'Every weekday';if(n===1&&j==='6,0')return'Every weekend';if(n===1&&w.length===7)return'Every day';
+    const runs=[];for(const i of w){const p=runs[runs.length-1];if(p&&(p[p.length-1]%7)+1===i%7+0&&((p[p.length-1]+1)%7)===i)p.push(i);else runs.push([i])}   // Mon,Tue,Wed → Mon–Wed
+    return pre+runs.map(r=>r.length>=3?`${WDS[r[0]]}–${WDS[r[r.length-1]]}`:r.map(i=>WDS[i]).join(', ')).join(', ')}
   return n===1?'Every '+U:r.other?'Every other '+U:`Every ${n} ${U}s`}
 const repKey=r=>r?[r.u,r.n||1,(r.wd||[]).slice().sort().join('.'),r.u==='m'||r.u==='y'?r.md:''].join('|'):'';
 const shortDay=k=>{const d=parseKey(k);return d.toLocaleDateString(undefined,d.getFullYear()===new Date().getFullYear()?{month:'short',day:'numeric'}:{month:'short',day:'numeric',year:'numeric'})};
@@ -1582,7 +1678,10 @@ const PX_UP=pxGlyph([[3,0,1,7],[2,1,3,1],[1,2,1,1],[5,2,1,1]]),PX_OK=pxGlyph([[0
 const isPhone=()=>matchMedia('(max-width:719px)').matches;
 const growTA=t=>{t.style.height='auto';t.style.height=t.scrollHeight+'px'};
 const ADD_LABEL={'q:add':'Add quest','h:add':'Add skill','d:add':'Add habit','g:add':'Add goal'};
-const addRow=k=>`<button type="button" class="add-row" data-act="cmp-add" data-slot="${k}"><i aria-hidden="true">+</i><span>${ADD_LABEL[k]}</span></button>`;
+// pixel glyphs: drawn shapes are centred exactly (a "+" or "×" from a font sits off-centre)
+const PXG_PLUS='<svg class="pxg" viewBox="0 0 5 5" width="10" height="10" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="0" width="1" height="5" fill="currentColor"/><rect x="0" y="2" width="5" height="1" fill="currentColor"/></svg>';
+const PXG_X='<svg class="pxg" viewBox="0 0 5 5" width="9" height="9" shape-rendering="crispEdges" aria-hidden="true"><path d="M0 0h1v1H0zM1 1h1v1H1zM2 2h1v1H2zM3 3h1v1H3zM4 4h1v1H4zM4 0h1v1H4zM3 1h1v1H3zM1 3h1v1H1zM0 4h1v1H0z" fill="currentColor"/></svg>';
+const addRow=k=>`<button type="button" class="add-row" data-act="cmp-add" data-slot="${k}"><i aria-hidden="true">${PXG_PLUS}</i><span>${ADD_LABEL[k]}</span></button>`;
 const isSlot=k=>!!(CX&&CX.host==='inline'&&CX.slot===k);
 const slotHTML=k=>`<div class="cmp-slot" data-slot="${k}"></div>`;
 const slotOr=(k,html)=>isSlot(k)?slotHTML(k):html;
@@ -1591,14 +1690,16 @@ const setOpt=(o,k,v)=>{if(v==null||v==='')delete o[k];else o[k]=v};
 function flash(id){UI.fresh=id;setTimeout(()=>{if(UI.fresh===id)UI.fresh=null},1600)}
 const glow=id=>UI.fresh===id?' glow':'';
 const CMP={
-  quest:{noun:'quest',max:200,keep:140,where:true,ph:c=>c.item?'Quest name':'e.g. Read chapter 3 tomorrow !hard',chips:()=>['date','diff'],
+  quest:{noun:'quest',max:200,keep:140,where:true,ph:c=>c.item?'Quest name':'e.g. Read chapter 3 tomorrow 3pm !hard',chips:()=>['date','time','diff'],
     init(c,o){const n=o.item,p=n&&findNode(n.id);c.name=n?n.title:'';c.desc=n&&n.desc||'';
-      c.base={due:n&&n.due||null,rep:n&&n.rep||null,diff:n?n.diff:'medium',parent:n?(p&&p.parent?p.parent.id:null):(o.parentId||null)}},
-    reset(c){Object.assign(c.base,{due:null,rep:null,diff:'medium'})},
+      c.base={due:n&&n.due||null,rep:n&&n.rep||null,diff:n?n.diff:'medium',parent:n?(p&&p.parent?p.parent.id:null):(o.parentId||null),
+        start:n&&n.start!=null?n.start:540,end:n&&n.end!=null?n.end:(n&&n.start!=null?n.start+60:600),allDay:!(n&&n.start!=null)}},   // allDay = no time
+    reset(c){Object.assign(c.base,{due:null,rep:null,diff:'medium',allDay:true})},
     commit(c,name){const v=cmpVals(c);let n=c.item;
       if(n){n.title=name;if(!n.done)n.diff=v.diff;const f=findNode(n.id),cur=f&&f.parent?f.parent.id:null;if(v.parent!==cur&&!questIds(n).includes(v.parent))moveQuest(n,v.parent)}
       else{n={id:uid(),title:name,diff:v.diff,done:false,open:true,children:[]};const p=v.parent&&findNode(v.parent);if(p){p.node.children.push(n);p.node.open=true}else S.tasks.push(n);flash(n.id)}
-      setOpt(n,'desc',c.desc.trim());setOpt(n,'due',v.due);setOpt(n,'rep',v.due?v.rep:null);sortQuests();return n},
+      const timed=!v.allDay,due=v.due||(timed?dkey():null);   // a time with no date: today
+      setOpt(n,'desc',c.desc.trim());setOpt(n,'due',due);setOpt(n,'rep',due?v.rep:null);setOpt(n,'start',timed?v.start:null);setOpt(n,'end',timed?v.end:null);sortQuests();return n},
     del:c=>deleteQuest(c.item),delLabel:c=>{const k=countNodes(c.item.children||[]);return k?`Delete quest and ${k} subtask${k>1?'s':''}`:'Delete quest'}},
   habit:{noun:'skill',max:40,keep:40,ph:()=>'Skill name, e.g. Guitar or Coding',chips:()=>['icon','color','attrs'],autoIcon:()=>'✨',
     init(c,o){const s=o.item;c.name=s?s.name:'';c.desc=s&&s.desc||'';c.emoji=s?s.emoji:'';c.color=s?s.color:COLORS[S.skills.length%COLORS.length];c.attrs=s?[...(s.attrs||[])]:[]},
@@ -1635,8 +1736,8 @@ const CMP={
       if(n){const relink=n.skillId!==sk.id;Object.assign(n,{name,emoji,hours:v.hours,skillId:sk.id});if(relink&&n.unlockedAt!=null&&!n.doneAt)n.startMin=sk.minutes;
         const want=v.parent==='__free'?null:(v.parent||'goal');if(want!==linkOf(n))setParent(tr,n,want,true)}   // "Where it goes" changed
       else{const par=tr.nodes.find(x=>x.id===v.parent)||null;n={id:uid(),name,emoji,skillId:sk.id,hours:v.hours,parentId:par?par.id:null,unlockedAt:null,startMin:null,doneAt:null};if(v.parent==='__free')n.free=true;tr.nodes.push(n);
-        if(!par||par.doneAt)unlockNode(tr,n,false);UI.lastNodeSkill=n.skillId;UI.lastNodeHours=v.hours;UI.freshNode=n.id;
-        toast(n.unlockedAt?`🌳 ${name} added`:`🔒 ${name} added. Complete ${par.name} to unlock it`)}
+        UI.freshNode=n.id;checkTrees();UI.lastNodeSkill=n.skillId;UI.lastNodeHours=v.hours;
+        toast(n.unlockedAt?`🌳 ${name} added`:`🔒 ${name} added · ${lockWhy(tr,n)}`)}
       setOpt(n,'desc',c.desc.trim());checkTrees();return n},
     del:c=>{const tr=c.tree,n=c.item;closeComposer(false);deleteBranch(tr,n)},
     delLabel:c=>{const k=descIds(c.tree,c.item.id).length-1;return k?`Delete skill and ${k} sub-skill${k>1?'s':''}`:'Delete skill'}},
@@ -1648,7 +1749,7 @@ const CMP={
     commit(c,name){const tr=c.tree,v=cmpVals(c);let n=c.item;
       if(n){Object.assign(n,{name,shape:c.base.shape,color:c.color});const want=v.parent==='__free'?null:(v.parent||'goal');if(want!==linkOf(n))setParent(tr,n,want,true)}
       else{const par=tr.nodes.find(x=>x.id===v.parent)||null;n={id:uid(),kind:'topic',name,emoji:'',shape:c.base.shape,color:c.color,skillId:null,hours:0,parentId:par?par.id:null,unlockedAt:null,startMin:null,doneAt:null};if(v.parent==='__free')n.free=true;
-        tr.nodes.push(n);if(!par||par.doneAt)unlockNode(tr,n,false);UI.lastShape=n.shape;UI.freshNode=n.id;toast(`◆ ${name} added. Tap + under it to add skills`)}
+        tr.nodes.push(n);UI.freshNode=n.id;checkTrees();UI.lastShape=n.shape;toast(`◆ ${name} added. Tap + under it to add skills`)}
       setOpt(n,'desc',c.desc.trim());checkTrees();return n},
     del:c=>{const tr=c.tree,n=c.item;closeComposer(false);deleteBranch(tr,n)},
     delLabel:c=>{const k=descIds(c.tree,c.item.id).length-1;return k?`Delete topic and ${k} item${k>1?'s':''} under it`:'Delete topic'}},
@@ -1665,7 +1766,7 @@ const CMP={
     del:c=>{const e=c.item;closeComposer(false);deleteEvent(e)},delLabel:()=>'Delete block'}};
 // What the box will save: a shortcut typed in the name wins over the chips (base).
 function cmpVals(c){const t=c.toks,b=c.base,r={due:t.date?t.date.v.due:b.due||null,rep:t.date?t.date.v.rep||null:b.rep||null,diff:t.diff?t.diff.v:b.diff,hours:t.hours?t.hours.v:b.hours,parent:b.parent||null};
-  if(c.kind==='event'){let s=b.start,e=b.end,ad=b.allDay;const len=Math.max(SNAP,(b.end-b.start)||60);
+  if(c.kind==='event'||c.kind==='quest'){let s=b.start,e=b.end,ad=b.allDay;const len=Math.max(SNAP,(b.end-b.start)||60);
     if(t.time){s=t.time.v.s;e=t.time.v.e!=null?t.time.v.e:Math.min(1440,s+len);ad=false}
     if(t.dur){e=Math.min(1440,s+t.dur.v);ad=false}
     if(s>=1440){s=1440-SNAP;e=1440}if(e<=s)e=Math.min(1440,s+SNAP);Object.assign(r,{start:s,end:e,allDay:!!ad})}
@@ -1709,7 +1810,7 @@ function buildComposer(c){const K=CMP[c.kind],el=c.el=document.createElement('di
   ta.addEventListener('click',()=>acCheck(c));
   de.addEventListener('input',()=>{c.desc=de.value;growTA(de);cmpPlace(c)});
   if(window.ResizeObserver){c.ro=new ResizeObserver(()=>cmpPlace(c));c.ro.observe(el)}}
-function cmpUpdate(c){const K=CMP[c.kind];c.toks=pickTokens(c.name,c.kind==='quest'?['date','diff']:c.kind==='node'?['hours']:c.kind==='event'?['date','time','dur']:[],c.ign);const v=cmpVals(c);
+function cmpUpdate(c){const K=CMP[c.kind];c.toks=pickTokens(c.name,c.kind==='quest'?['date','diff','time','dur']:c.kind==='node'?['hours']:c.kind==='event'?['date','time','dur']:[],c.ign);const v=cmpVals(c);
   c.hl.innerHTML=hlHTML(c.name,c.toks.list)+'​';c.nameTa.placeholder=K.ph(c);growTA(c.nameTa);
   for(const b of c.el.querySelectorAll('.cmp-chip')){const r=chipView(c,b.dataset.k,v);b.innerHTML=r.h;b.classList.toggle('set',!!r.set);
     if(r.cc)b.style.setProperty('--cc',r.cc);else b.style.removeProperty('--cc');
@@ -1717,10 +1818,10 @@ function cmpUpdate(c){const K=CMP[c.kind];c.toks=pickTokens(c.name,c.kind==='que
   const w=c.el.querySelector('.cmp-where');if(w){const r=whereView(c,v);w.innerHTML=r.h;w.disabled=!!r.off}
   c.el.querySelector('[data-c=ok]').disabled=!c.name.trim();cmpPlace(c)}
 const hlHTML=(s,toks)=>{let h='',i=0;for(const k of toks){h+=esc(s.slice(i,k.s))+`<mark class="hl-${k.t}${k.t==='diff'?' dc-'+k.v:''}">${esc(s.slice(k.s,k.e))}</mark>`;i=k.e}return h+esc(s.slice(i))};
-function chipView(c,k,v){const ce=x=>`<i class="ce">${esc(x)}</i>`,cx=(w,l)=>`<span class="cx" data-x="${w}" role="button" aria-label="${l}">×</span>`;
+function chipView(c,k,v){const ce=x=>`<i class="ce">${esc(x)}</i>`,cx=(w,l)=>`<span class="cx" data-x="${w}" role="button" aria-label="${l}">${PXG_X}</span>`;
   switch(k){
     case'date':{if(!v.due)return{h:ce('📅')+'Date'};const d=dueInfo(v.due);return{h:ce('📅')+esc(d.l)+(v.rep?' '+ce('🔁'):'')+(c.kind==='event'?'':cx('date','Remove date')),set:1,cc:c.kind==='event'?'':DUEC[d.c],tip:v.rep?repLabel(v.rep):''}}
-    case'time':return{h:ce('🕒')+(v.allDay?'All day':esc(fmtRange(v.start,v.end))),set:1,tip:v.allDay?'':durTxt(v.end-v.start)};
+    case'time':if(c.kind==='quest'&&v.allDay)return{h:ce('🕒')+'Time'};return{h:ce('🕒')+(v.allDay?'All day':esc(fmtRange(v.start,v.end)))+(c.kind==='quest'?cx('time','Remove time'):''),set:1,tip:v.allDay?'':durTxt(v.end-v.start)};
     case'diff':{const D=DIFF[v.diff],off=!!(c.item&&c.item.done);return{h:`<i class="ce flag dc-${v.diff}">⚑</i>${D.label}`,set:1,cc:DIFFC[v.diff],off,tip:off?'Difficulty is locked once a quest is done':`+${D.xp} XP · +${D.gold} gold`}}
     case'icon':return{h:ce(c.emoji||CMP[c.kind].autoIcon(c))+'Icon'+(c.kind==='node'&&c.emoji?cx('icon',"Use the linked skill's icon"):''),set:!!c.emoji};
     case'color':return{h:`<i class="sw" style="background:${c.color||(getSkill(c.skillId)||{}).color||'#b08cff'}"></i>Colour`+(c.kind==='event'&&c.color?cx('color','Use the automatic colour'):'')};
@@ -1735,7 +1836,7 @@ function chipView(c,k,v){const ce=x=>`<i class="ce">${esc(x)}</i>`,cx=(w,l)=>`<s
 function whereView(c,v){if(c.kind==='quest'){const p=v.parent&&findNode(v.parent);return{h:(p?`<i class="ce">↳</i><span>${esc(p.node.title)}</span>`:'<i class="ce">📥</i><span>Quests</span>')+' <b>▾</b>'}}
   const p=c.tree.nodes.find(n=>n.id===v.parent),l=v.parent==='__free'?'<i class="ce">✂️</i><span>Not connected</span>':p?`<i class="ce">↳</i><span>${esc(p.name)}</span>`:`<i class="ce">${esc(c.tree.emoji)}</i><span>${esc(c.tree.goal)}</span>`;return{h:l+' <b>▾</b>'}}
 function cmpClick(c,e){const x=e.target.closest('[data-x]');
-  if(x){const w=x.dataset.x;if(w==='date'){const d=c.toks.date;if(d)c.ign.add(d.txt.toLowerCase());c.base.due=null;c.base.rep=null}else if(w==='link')c.skillId='';else if(w==='remind')c.base.remind=null;else if(w==='color')c.color='';else c.emoji='';cmpUpdate(c);if(!isPhone())c.nameTa.focus();return}
+  if(x){const w=x.dataset.x;if(w==='date'){const d=c.toks.date;if(d)c.ign.add(d.txt.toLowerCase());c.base.due=null;c.base.rep=null}else if(w==='time'){for(const k of [c.toks.time,c.toks.dur].filter(Boolean))c.ign.add(k.txt.toLowerCase());c.base.allDay=true}else if(w==='link')c.skillId='';else if(w==='remind')c.base.remind=null;else if(w==='color')c.color='';else c.emoji='';cmpUpdate(c);if(!isPhone())c.nameTa.focus();return}
   const b=e.target.closest('[data-c]');if(!b)return;const a=b.dataset.c;
   if(a==='ok')cmpSubmit(c);else if(a==='cancel')closeComposer(false);
   else if(a==='where'){if(!b.disabled)cmpMenu(c,'where',b)}
@@ -1783,7 +1884,7 @@ document.addEventListener('pointerdown',e=>{const c=CX;if(!c)return;const b=e.ta
 const MENU_LABEL={shape:'Shape',remind:'Reminder',days:'Days',time:'Time',date:'Date',diff:'Difficulty',where:'Where it goes',color:'Colour',attrs:'Attributes',link:'Linked skill',hours:'Hours needed',more:'More actions'};
 function panelBox(c,k){const p=c.panel;if(c.panelK!==k||!p.firstElementChild){p.innerHTML='<div class="cmp-pin"></div>';c.panelK=k}p.hidden=false;return p.firstElementChild}
 function panelClose(c){c.panelK=null;c.panel.hidden=true;c.panel.innerHTML='';cmpPlace(c)}
-function cmpMenu(c,k,anchor){if(k==='date'){c.calM=null;c.repOpen=false}
+function cmpMenu(c,k,anchor){if(k==='date'){c.calM=null;c.repOpen=false;c.custOpen=false;c.cust=null}
   if(c.host==='dock'){if(c.panelK===k){panelClose(c);return}acClose(c);c.panelK=null;const box=panelBox(c,k);box.innerHTML=menuHTML(c,k);c.nameTa.blur();
     menuBind(c,k,box,()=>{panelClose(c);c.nameTa.focus()},()=>cmpPlace(c));cmpPlace(c);return}
   if(c.skipK===k){c.skipK=null;return}   // this tap just closed this same menu
@@ -1827,9 +1928,16 @@ function calHTML(c,v){const t=dkey(),cur=t.slice(0,8)+'01',m0=c.calM||(v.due&&v.
 function repOptions(c,v){const t=dkey(),a=v.due&&v.due>=t?v.due:t,D=parseKey(a),md=D.getDate();
   c.reps={none:null,d:{u:'d',n:1},wkd:{u:'w',n:1,wd:[1,2,3,4,5]},w:{u:'w',n:1,wd:[D.getDay()]},m:{u:'m',n:1,md},y:{u:'y',n:1,md}};
   const L={none:'Never',d:'Every day',wkd:'Every weekday (Mon–Fri)',w:'Every week on '+D.toLocaleDateString(undefined,{weekday:'long'}),m:`Every month on the ${ordinal(md)}`,y:'Every year on '+fmtDay(a)},cur=repKey(v.rep);
-  return Object.keys(L).map(id=>mi('rep:'+id,'<i></i>',L[id],'',repKey(c.reps[id])===cur)).join('')}
+  const preset=Object.values(c.reps).some(r=>repKey(r)===cur),cu=c.cust||(c.cust=v.rep&&v.rep.u==='w'&&v.rep.wd&&v.rep.wd.length?{wd:[...v.rep.wd],n:v.rep.n||1}:{wd:[D.getDay()],n:1});
+  return Object.keys(L).map(id=>mi('rep:'+id,'<i></i>',L[id],'',repKey(c.reps[id])===cur)).join('')
+    +mi('rep:custom','<i>⚙️</i>','Custom…',!preset&&v.rep?esc(repLabel(v.rep)):'',!preset&&!!v.rep)+custHTML(c)}
+// Custom repeat: pick the weekdays (e.g. Mon–Fri and Sat) and every how many weeks
+function custHTML(c){const cu=c.cust,r={u:'w',n:cu.n,wd:cu.wd};
+  return`<div class="mn-cust"${c.custOpen?'':' hidden'}><div class="wd-row" role="group" aria-label="Days">${[1,2,3,4,5,6,0].map(d=>`<button type="button" class="wd${cu.wd.includes(d)?' on':''}" data-wd="${d}" aria-pressed="${cu.wd.includes(d)}" aria-label="${WDS[d]}">${'SMTWTFS'[d]}</button>`).join('')}</div>
+    <div class="cust-n"><span>Every</span><button type="button" data-cn="-1" aria-label="Fewer weeks"${cu.n<=1?' disabled':''}>−</button><b>${cu.n}</b><button type="button" data-cn="1" aria-label="More weeks"${cu.n>=4?' disabled':''}>+</button><span>week${cu.n>1?'s':''}</span></div>
+    <div class="cust-sum">${cu.wd.length?esc(repLabel(r)):'Pick at least one day'}</div><button type="button" class="btn sm" data-cust="ok"${cu.wd.length?'':' disabled'}>Set repeat</button></div>`}
 function timeMenu(c,v){const st=[],en=[];for(let m=0;m<1440;m+=15)st.push(m);for(let m=v.start+15;m<=1440;m+=15)en.push(m);
-  return`<button type="button" class="mi${v.allDay?' on':''}" data-v="allday"><i>🌐</i><span class="ml">All day</span>${v.allDay?'<b class="ck">✓</b>':''}</button><div class="mn-sep"></div>
+  return`<button type="button" class="mi${v.allDay?' on':''}" data-v="allday"><i>${c.kind==='quest'?'🚫':'🌐'}</i><span class="ml">${c.kind==='quest'?'No time':'All day'}</span>${v.allDay?'<b class="ck">✓</b>':''}</button><div class="mn-sep"></div>
     <div class="mn-tt"><div><div class="mn-th">Starts</div><div class="mn-tl">${st.map(m=>`<button type="button" class="mt${!v.allDay&&m===v.start?' on':''}" data-s="${m}">${fmtT(m)}</button>`).join('')}</div></div>
       <div><div class="mn-th">Ends</div><div class="mn-tl">${en.map(m=>`<button type="button" class="mt${!v.allDay&&m===v.end?' on':''}" data-e="${m}">${fmtT(m)} <small>${durTxt(m-v.start)}</small></button>`).join('')}</div></div></div>
     <div class="mn-foot">Tip: type 7-8pm or at 9am for 45m in the name.</div>`}
@@ -1856,6 +1964,10 @@ function menuBind(c,k,root,done,place){
       case'date':
         if(b.dataset.cal){const x=cmpVals(c),t=dkey();c.calM=addMonths(c.calM||(x.due&&x.due>t?x.due:t).slice(0,8)+'01',Number(b.dataset.cal),1);root.querySelector('.mcal').innerHTML=calHTML(c,x);if(place)place();return}
         if(b.dataset.rep){c.repOpen=!c.repOpen;root.querySelector('.mn-reps').hidden=!c.repOpen;b.setAttribute('aria-expanded',c.repOpen);if(place)place();return}
+        if(v==='rep:custom'||b.dataset.wd!=null||b.dataset.cn){   // the Custom… panel
+          if(v==='rep:custom')c.custOpen=!c.custOpen;else if(b.dataset.wd!=null){const d=+b.dataset.wd,w=c.cust.wd;c.cust.wd=w.includes(d)?w.filter(x=>x!==d):[...w,d]}else c.cust.n=Math.max(1,Math.min(4,c.cust.n+Number(b.dataset.cn)));
+          const p=root.querySelector('.mn-cust');p.outerHTML=custHTML(c);if(place)place();return}
+        if(b.dataset.cust){if(!c.cust.wd.length)return;setRep(c,{u:'w',n:c.cust.n,wd:[...c.cust.wd]});return done()}
         if(b.dataset.day)setDate(c,b.dataset.day,true);
         else if(v&&v.startsWith('rep:'))setRep(c,c.reps[v.slice(4)]);
         else if(v==='none')setDate(c,null,false);
@@ -2144,6 +2256,7 @@ function settingsSheet(){
     <label class="f">Account</label><div class="acct"><div><b>${esc(SY.email||'Signed in')}</b><span class="faint fs-80" id="sync-line">${syncLabel()}</span></div>
       <button type="button" class="btn sm ghost" data-x="syncnow">Sync now</button><button type="button" class="btn sm ghost" data-x="signout">Sign out</button></div>
     ${hasBackup()?`<button type="button" class="btn sm ghost mt-8" data-x="restore">Restore data from before the last cloud download</button>`:''}
+    <label class="f">Theme</label><div class="th-grid" role="group" aria-label="Colour theme">${themeTiles(THEME_ON||'xp')}</div>
     <div class="faint fs-80 mt-6">Focus and break lengths are set on the timer on Home.</div>
     <label class="f">Gold lost per skill day with no time logged</label><input type="number" name="penalty" value="${st.penalty}" min="0" max="1000">
     ${NATIVE&&NATIVE.live?`<label class="f">${NATIVE.platform==='ios'?'Lock Screen timer':'Timer in notifications'}</label><div class="rem">
@@ -2177,6 +2290,8 @@ function settingsSheet(){
   (f,close)=>{
     f.querySelector('.seg').addEventListener('click',e=>{const v=e.target.dataset.s;if(v==null)return;f.sound.value=v;f.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.s===v))});
     f.querySelector('[data-x=syncnow]').onclick=()=>{toast('Syncing…');fullSync(true)};
+    f.querySelector('.th-grid').addEventListener('click',e=>{const b=e.target.closest('[data-theme]');if(!b)return;st.theme=b.dataset.theme;applyTheme();save();
+      f.querySelectorAll('.th-tile').forEach(x=>{const on=x===b,t=THEMES[x.dataset.theme];x.classList.toggle('on',on);x.setAttribute('aria-pressed',on);x.style.borderColor=on?t.accent:t.border})});
     const pn=f.querySelector('#push-note'),pb=f.querySelector('[data-x=push]'),say=t=>{pn.textContent=t};
     pb.onclick=async()=>{pb.disabled=true;if(pushOn())await pushDisable(say);else await pushEnable(say);pb.disabled=false;pb.textContent=pushOn()?'Turn off':'Turn on';pb.classList.toggle('ghost',pushOn())};
     f.querySelector('[data-x=pushtest]').onclick=()=>pushTestFlow(say);
@@ -2334,9 +2449,10 @@ window.addEventListener('online',()=>{if(SY.uid&&window.Cloud)fullSync()});
 window.addEventListener('offline',()=>{if(SY.uid)setSync('offline')});
 
 /* ---------- boot ---------- */
-drawSky();
+applyTheme();drawSky();
 applyPenalties();
 checkTrees();
+UI.booted=true;   // from now on, newly opened skills get a 🔓 toast
 render();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 if(window.Cloud)onCloudReady();else window.addEventListener('cloud-ready',onCloudReady,{once:true});
@@ -2354,6 +2470,7 @@ function buildSchedule(now){const rs=S.settings.remind||{},t0=dkey(),end=now+7*8
   if(rs.blocks!=null&&rs.blocks!=='off'){const off=+rs.blocks||0;
     for(const o of occurrences(t0,addDays(t0,7))){const e=o.e;if(e.allDay)continue;const sk=getSkill(e.skillId);
       add(remindAt(o.d,e.start)-off*60000,`${sk?sk.emoji+' ':''}${e.title}`,`${fmtRange(e.start,e.end)} · ${off?`starts in ${off} min`:'starting now'}`,`b-${e.id}-${o.d}`,'./?v=cal')}}
+  {const walk=l=>{for(const q of l){if(!q.done&&q.due&&q.start!=null)add(remindAt(q.due,q.start),`⚔️ ${q.title}`,`Quest at ${fmtT(q.start)}`,`qt-${q.id}-${q.due}`,'./?v=tasks');walk(q.children||[])}};walk(S.tasks)}   // quests with a time
   if(rs.quests!=null&&rs.quests!=='off')for(let i=0;i<7;i++){const k=addDays(t0,i),q=questsDue(k,k);if(q.length)add(remindAt(k,+rs.quests),'⚔️ Quests due today',q.slice(0,3).map(n=>n.title).join(', ')+(q.length>3?` and ${q.length-3} more`:''),`q-${k}`,'./?v=tasks')}
   const t=S.timer;if(rs.timer!==false&&t&&t.running&&t.mode!=='stopwatch'){const w=t.mode==='pomo'&&t.phase==='work',br=t.mode==='pomo'&&!w;
     add(t.startedAt+t.duration-t.acc,w?'⏱ Focus round done':br?'☕ Break over':'⏱ Countdown finished',w?'Nice work. Time for a break.':br?'Ready for the next focus round?':'Time is up.','timer','./?v=home',{sound:alarmFor(br?'break':'work')})}
