@@ -1251,3 +1251,8 @@ div.pc-warn{margin-top:10px;font-size:.85rem;text-align:center}
 .mb-8{margin-bottom:8px}
 @media (max-width:420px){.pet-acts{grid-template-columns:repeat(5,1fr)}.pa-b span{font-size:.64rem}}
 .pet-panel .srow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.pet-panel .srow:first-of-type{border-top:0}
+/* First sign-in theme picker: smaller tiles so all 20 fit on a phone */
+.th-welcome{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
+.th-welcome .th-tile{min-height:52px;padding:8px;gap:6px}
+.th-welcome+.acts{position:sticky;bottom:calc(-20px - var(--safe-b));background:var(--panel);margin:12px -18px calc(-20px - var(--safe-b));padding:12px 18px calc(12px + var(--safe-b))}
+.th-welcome+.acts .btn{flex:1}

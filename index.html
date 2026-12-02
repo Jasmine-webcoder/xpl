@@ -122,6 +122,14 @@ function applyTheme(force){const id=THEMES[S&&S.settings&&S.settings.theme]?S.se
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=THEMES[id].panel;
   if(NATIVE&&NATIVE.bars)NATIVE.bars(light);
   if(document.getElementById('sky'))skyFrame(performance.now(),true)}
+// Tapping a tile switches the theme right away, so the page behind shows the preview.
+function bindThemeGrid(f){f.querySelector('.th-grid').addEventListener('click',e=>{const b=e.target.closest('[data-theme]');if(!b)return;S.settings.theme=b.dataset.theme;S.settings.themePicked=true;applyTheme();save();
+  f.querySelectorAll('.th-tile').forEach(x=>{const on=x===b,t=THEMES[x.dataset.theme];x.classList.toggle('on',on);x.setAttribute('aria-pressed',on);x.style.borderColor=on?t.accent:t.border})})}
+// Shown once, when a brand-new account signs in for the first time.
+function themeWelcome(){S.settings.themePicked=true;save();
+  sheet(`<h3>Choose your theme</h3><p class="muted fs-85 m-0 mb-10">Tap one to try it. You can change it any time in Settings.</p>
+    <div class="th-grid th-welcome" role="group" aria-label="Colour theme">${themeTiles(THEME_ON||'xp')}</div>
+    <div class="acts"><button class="btn" value="ok">Start</button></div>`,null,f=>bindThemeGrid(f))}
 const themeTiles=cur=>Object.entries(THEMES).map(([id,t])=>`<button type="button" class="th-tile${id===cur?' on':''}" data-theme="${id}" aria-pressed="${id===cur}" style="background:${t.bg};color:${t.fg};border-color:${id===cur?t.accent:t.border}">
   <span class="th-name">${t.name}</span><span class="th-sw">${[t.bg,t.panel,t.fg,t.accent].map(c=>`<i style="background:${c}"></i>`).join('')}</span></button>`).join('');
 
@@ -1839,7 +1847,7 @@ function chooseSide(R){choosing=true;return new Promise(res=>{let done=false;con
   const bd=[...document.querySelectorAll('.backdrop')].pop();if(bd)new MutationObserver((m,o)=>{if(!bd.isConnected){o.disconnect();fin(true)}}).observe(document.body,{childList:true})})}
 async function fullSync(manual){if(!SY.uid||!cloudOK)return;setSync(navigator.onLine?'pending':'offline');let R;
   try{R=await window.Cloud.pull(SY.uid)}catch(e){console.warn('pull failed',e);setSync(navigator.onLine?'error':'offline');if(manual)toast('Could not reach the cloud. Will retry',true);return}
-  if(!R){S._u=S._u||Date.now();await pushNow();if(manual)toast('☁️ Uploaded to your account');return}
+  if(!R){const isNew=isPristine()&&!S.settings.themePicked;S._u=S._u||Date.now();await pushNow();if(manual)toast('☁️ Uploaded to your account');if(isNew&&!document.querySelector('.backdrop'))themeWelcome();return}
   const ru=R.core.u,lu=S._u||0;
   if(R.core.device===SY.device&&ru>SY.syncedAt){SY.syncedAt=ru;saveSY()}
   if(ru<=SY.syncedAt){primeCache(R);if(lu>SY.syncedAt)await pushNow();else setSync('synced');if(manual)toast('✓ Up to date');return}
@@ -2628,8 +2636,7 @@ function settingsSheet(){
   (f,close)=>{
     f.querySelector('.seg').addEventListener('click',e=>{const v=e.target.dataset.s;if(v==null)return;f.sound.value=v;f.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.s===v))});
     f.querySelector('[data-x=syncnow]').onclick=()=>{toast('Syncing…');fullSync(true)};
-    f.querySelector('.th-grid').addEventListener('click',e=>{const b=e.target.closest('[data-theme]');if(!b)return;st.theme=b.dataset.theme;applyTheme();save();
-      f.querySelectorAll('.th-tile').forEach(x=>{const on=x===b,t=THEMES[x.dataset.theme];x.classList.toggle('on',on);x.setAttribute('aria-pressed',on);x.style.borderColor=on?t.accent:t.border})});
+    bindThemeGrid(f);
     const pn=f.querySelector('#push-note'),pb=f.querySelector('[data-x=push]'),say=t=>{pn.textContent=t};
     pb.onclick=async()=>{pb.disabled=true;if(pushOn())await pushDisable(say);else await pushEnable(say);pb.disabled=false;pb.textContent=pushOn()?'Turn off':'Turn on';pb.classList.toggle('ghost',pushOn())};
     f.querySelector('[data-x=pushtest]').onclick=()=>pushTestFlow(say);
