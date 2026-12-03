@@ -18,6 +18,11 @@ on:
         description: iPhone and iPad (.ipa to sideload; uses Mac minutes, which count 10×)
         type: boolean
         default: true
+      ios_mac:
+        description: Mac to build iPhone on (pick Intel if the iPhone build gets cancelled for lack of Macs)
+        type: choice
+        options: [macos-latest, macos-15-intel]
+        default: macos-latest
       windows:
         description: Windows (setup .exe)
         type: boolean
@@ -93,7 +98,7 @@ jobs:
   ios:
     needs: version
     if: github.event_name != 'workflow_dispatch' || inputs.ios
-    runs-on: macos-latest
+    runs-on: ${{ inputs.ios_mac || 'macos-latest' }}
     env:
       B: ${{ needs.version.outputs.build }}
       V: ${{ needs.version.outputs.version }}
