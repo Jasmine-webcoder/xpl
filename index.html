@@ -156,7 +156,6 @@ const TOUR=[
   {at:['#tabs [data-v=tree]'],t:'Goals',d:'Break a big goal into skills, step by step.'},
   {at:['.hdr-menu','#tabs [data-v=progress]'],t:'More',d:'Progress shows your stats. Shop turns gold into rewards you choose.'}];
 function startTour(){if(S.settings.tourDone||document.querySelector('.tour'))return;S.settings.tourDone=true;save();
-  if(UI.view!=='home'){UI.view='home';render()}
   let i=0;const b=document.createElement('div'),ring=document.createElement('div');b.className='tour';b.setAttribute('role','dialog');b.setAttribute('aria-live','polite');ring.className='tour-ring';
   document.body.append(ring,b);
   const vis=sel=>{for(const q of sel){const e=document.querySelector(q);if(e){const r=e.getBoundingClientRect();if(r.width&&r.height)return e}}return null};
@@ -875,9 +874,12 @@ const PS=()=>Object.assign({strict:false,die:7,bed:1380,wake:420,paused:false,re
 const petBag=()=>S.petBag||(S.petBag={});
 // The pet is a surprise: it stays hidden until 15 minutes of time are logged, then an egg turns up
 const PET_UNLOCK_MIN=15,loggedMin=()=>S.skills.reduce((a,s)=>a+(s.minutes||0),0);
-const petUnlocked=()=>!!(S.pet||(S.petAlbum||[]).length||S.petSeen);
+// "Seen" is also kept per device and account: two devices can show the surprise at once, and a synced save from both would clash.
+const petSeenKey=()=>'xplife.petSeen.'+((typeof SY!=='undefined'&&SY.uid)||'local');
+const petSeenHere=()=>{try{return!!localStorage.getItem(petSeenKey())}catch(e){return false}};
+const petUnlocked=()=>!!(S.pet||(S.petAlbum||[]).length||S.petSeen||petSeenHere());
 function petSurprise(){if(!UI.booted||petUnlocked()||loggedMin()<PET_UNLOCK_MIN||document.querySelector('.backdrop'))return;
-  S.petSeen=Date.now();save();petSound('hatch');
+  S.petSeen=Date.now();persistLocal();try{localStorage.setItem(petSeenKey(),'1')}catch(e){}petSound('hatch');   // no save(): it rides along with the next synced change
   sheet(`<div class="pet-surp">${petFig(null,{size:128,mood:'egg'})}<h3>An egg turned up!</h3>
     <p class="muted">Your first ${PET_UNLOCK_MIN} minutes woke something up. Pick an egg and raise a pet that grows while you focus.</p></div>
     <div class="acts"><button class="btn ghost" value="later">Later</button><button class="btn" value="ok">Choose your pet</button></div>`,
