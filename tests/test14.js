@@ -1,0 +1,76 @@
+// No flicker of the add box on redraws; selecting several tree skills to move or delete together
+const {chromium}=require('playwright');const H=require('./harness');
+const sp=__dirname,ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const SEED=()=>{const t=dkey();S.skills=[{id:'g1',name:'Guitar',emoji:'🎸',color:'#e46bff',minutes:120,createdAt:t,penalizedThrough:t,attrs:[],asc:{}}];
+  S.tasks=[{id:'q1',title:'A',diff:'easy',done:false,open:true,children:[]}];
+  const N=(id,name,parentId,x,y)=>({id,name,emoji:'🎵',skillId:'g1',hours:5,parentId,unlockedAt:parentId?null:t,startMin:parentId?null:0,doneAt:null,x,y});
+  S.trees=[{id:'t1',goal:'Guitarist',emoji:'🎸',color:'#a66bff',createdAt:t,doneAt:null,gx:224,gy:0,nodes:[N('a','Basics',null,0,184),N('b','Theory',null,224,184),N('c','Solos',null,448,184),N('a1','Barre','a',0,368),N('c1','Speed','c',448,368)]}];
+  UI.view='home';save();render()};
+(async()=>{const b=await chromium.launch(),srv=await H.serve(),errs=[],dialogs=[];
+const p=await H.device(b,H.makeDB(),{errs,signedIn:true,w:1280,h:900});p.on('dialog',d=>dialogs.push(d.message()));await p.goto(H.URL);await wait(500);await p.evaluate(SEED);await wait(200);
+await p.evaluate(()=>{window.__ev=[];document.addEventListener('animationstart',e=>{if(e.target.classList&&e.target.classList.contains('cmp'))__ev.push(e.animationName)},true)});
+// ---- flicker
+await p.evaluate(()=>{S.habits.push({id:'hv',name:'Vitamins',emoji:'💊',createdAt:dkey()});save();render()});await p.click('[data-act=cmp-add][data-slot="d:add"]');await wait(300);await p.keyboard.type('Run');
+await p.evaluate(()=>__ev=[]);await p.click('[data-act=daily]');await wait(150);await p.click('[data-act=t-start]');await wait(150);await p.click('[data-act=t-pause]');await wait(150);
+ok((await p.evaluate(()=>__ev)).length===0&&await p.inputValue('.cmp-name')==='Run','Home: ticking a habit and starting/pausing the timer no longer replays the box animation');
+await p.keyboard.press('Escape');await p.evaluate(()=>{UI.view='tasks';render()});await p.click('.add-row');await wait(300);await p.evaluate(()=>__ev=[]);await p.click('[data-act=t-done]');await wait(150);
+ok((await p.evaluate(()=>__ev)).length===0,'Quests: ticking a quest does not flicker the box');await p.keyboard.press('Escape');
+await p.evaluate(()=>{UI.view='tree';UI.treeId='t1';resetTreeView('t1');render()});await wait(200);
+await p.click('.tnode[data-node="a"] .tn-add');await wait(250);await p.evaluate(()=>__ev=[]);const before=await p.evaluate(()=>CX);
+await p.click('.tnode[data-node="c"] .tn-add');await wait(800);
+ok(await p.evaluate(b=>CX&&CX.base.parent==='c'&&!!document.querySelector('.cmp.float'),before)&&(await p.evaluate(()=>__ev)).length===0&&(await p.textContent('.cmp-where')).includes('Solos'),'board: another + moves the open box to that skill (no close/reopen)');
+await p.keyboard.press('Escape');await wait(100);
+// ---- select with a box
+const box=id=>p.locator(`.tnode[data-node="${id}"] .tn-body`).boundingBox();
+const A=await box('a'),B=await box('b'),A1=await box('a1');
+await p.mouse.move(A.x-20,A.y-12);await p.mouse.down();await p.mouse.move(A.x+40,A.y+20,{steps:3});await p.mouse.move(B.x+B.width+10,B.y+B.height+8,{steps:5});
+ok(await p.locator('.tmarq').count()===1,'dragging on empty space draws a selection box');await p.screenshot({path:sp+'/sel-drawing.png'});
+await p.mouse.up();await wait(150);
+ok(JSON.stringify(await p.evaluate(()=>selIds(S.trees[0]).sort()))==='["a","b"]','the skills it touched are selected (Basics, Theory; not the goal)');
+ok((await p.textContent('.tree-tools')).includes('2 selected')&&await p.locator('.tnode.sel').count()===2,'the bar says "2 selected" and they are highlighted');
+await p.keyboard.down('Shift');await p.click('.tnode[data-node="c"] .tn-body');await p.keyboard.up('Shift');await wait(100);
+ok(await p.evaluate(()=>selIds(S.trees[0]).length)===3&&await p.locator('.sheet').count()===0,'Shift-click adds a skill without opening it');
+await p.keyboard.down('Shift');await p.click('.tnode[data-node="c"] .tn-body');await p.keyboard.up('Shift');await wait(100);
+ok(await p.evaluate(()=>selIds(S.trees[0]).length)===2,'Shift-click again removes it');
+await p.evaluate(()=>render());ok(await p.locator('.tnode.sel').count()===2,'selection survives a redraw');
+await p.screenshot({path:sp+'/sel-desk.png'});
+// ---- move them together
+const pos0=await p.evaluate(()=>Object.fromEntries(S.trees[0].nodes.map(n=>[n.id,[n.x,n.y]])));
+const Bb=await box('b');await p.mouse.move(Bb.x+Bb.width/2,Bb.y+20);await p.mouse.down();await p.mouse.move(Bb.x+Bb.width/2+30,Bb.y+60,{steps:6});await p.mouse.move(Bb.x+Bb.width/2+60,Bb.y+100,{steps:6});await p.mouse.up();await wait(200);
+const pos1=await p.evaluate(()=>Object.fromEntries(S.trees[0].nodes.map(n=>[n.id,[n.x,n.y]])));
+const dv=id=>[pos1[id][0]-pos0[id][0],pos1[id][1]-pos0[id][1]];
+ok(dv('b')[0]>40&&JSON.stringify(dv('a'))===JSON.stringify(dv('b'))&&JSON.stringify(dv('a1'))===JSON.stringify(dv('b'))&&JSON.stringify(dv('c'))==='[0,0]','dragging one selected skill moves all selected (with sub-skills) by '+dv('b'));
+ok(await p.locator('.sheet').count()===0&&await p.evaluate(()=>selIds(S.trees[0]).length)===2,'no sheet opened; still selected after the move');
+ok(await p.evaluate(()=>{const s=JSON.parse(localStorage.getItem('questly.v1'));return s.trees[0].nodes.find(n=>n.id==='b').x})===pos1.b[0],'new positions saved');
+// ---- delete together
+await p.keyboard.press('Delete');await wait(200);
+ok(await p.evaluate(()=>S.trees[0].nodes.map(n=>n.id).sort().join())==='c,c1'&&(await p.textContent('#utoast')).includes('Removed 2 skills and 1 sub-skill'),'Delete removes both and their sub-skill: '+await p.textContent('#utoast span'));
+await p.click('#utoast button');await wait(200);ok(await p.evaluate(()=>S.trees[0].nodes.length)===5,'one Undo brings all three back');
+await p.mouse.move(5,5);
+const C=await box('c'),C1=await box('c1');await p.mouse.move(C.x-15,C.y-10);await p.mouse.down();await p.mouse.move(C1.x+C1.width+10,C1.y+C1.height+5,{steps:6});await p.mouse.up();await wait(150);
+ok(JSON.stringify(await p.evaluate(()=>selIds(S.trees[0]).sort()))==='["c","c1"]','select a skill and its sub-skill');
+await p.click('[data-act=ts-del]');await wait(200);ok((await p.textContent('#utoast')).includes('Removed Solos and 1 sub-skill')&&await p.evaluate(()=>S.trees[0].nodes.length)===3,'bar Delete: a parent plus its child counts as one skill and its sub-skill');
+await p.click('#utoast button');await wait(200);
+await p.click('.tnode[data-node="a"] .tn-body',{modifiers:['Shift']});await wait(100);await p.keyboard.press('Escape');await wait(100);
+ok(await p.evaluate(()=>selIds(S.trees[0]).length)===0&&!(await p.textContent('.tree-tools')).includes('selected'),'Esc clears the selection');
+await p.click('.tnode[data-node="a"] .tn-body',{modifiers:['Shift']});await wait(100);const E=await p.locator('.tboard').boundingBox();await p.mouse.click(E.x+E.width-30,E.y+60);await wait(150);
+ok(await p.evaluate(()=>selIds(S.trees[0]).length)===0,'clicking empty board space clears it');
+await p.click('.tnode[data-node="b"] .tn-body');await wait(200);ok(await p.locator('.sheet').count()===1,'a plain click on a skill still opens its details');
+await p.evaluate(()=>document.querySelectorAll('.backdrop').forEach(e=>e.remove()));
+await p.click('.tnode[data-node="a"] .tn-body',{modifiers:['Shift']});await wait(80);await p.click('[data-act=tg-back]');await wait(100);await p.click('.card.skill.goal .sk-main');await wait(150);
+ok(await p.evaluate(()=>!UI.treeSel),'leaving the board clears the selection');
+// ---- phone
+const q=await H.device(b,H.makeDB(),{errs,signedIn:true,touch:true,scale:2});await q.goto(H.URL);await wait(500);await q.evaluate(SEED);await q.evaluate(()=>{UI.view='tree';UI.treeId='t1';render()});await wait(200);
+ok(await q.evaluate(()=>!$('#tboard').classList.contains('selmode')),'phone: select mode starts off (one finger moves the view)');
+await q.tap('[data-act=ts-mode]');await wait(100);
+ok(await q.$eval('#tboard',e=>e.classList.contains('selmode')&&getComputedStyle(e).touchAction==='none')&&(await q.textContent('[data-act=ts-mode]'))==='Done','Select turns on select mode');
+await q.tap('.tnode[data-node="a"] .tn-body');await wait(100);await q.tap('.tnode[data-node="b"] .tn-body');await wait(100);
+ok(await q.evaluate(()=>selIds(S.trees[0]).length)===2&&await q.locator('.sheet').count()===0,'in select mode, tapping skills selects them');
+await q.evaluate(()=>{const b=$('#tboard'),c=b.querySelector('.tnode[data-node="c"]');b.scrollLeft=c.offsetLeft-60;window.scrollTo(0,b.getBoundingClientRect().top+scrollY-120)});await wait(150);
+const cdp=await q.context().newCDPSession(q);const T=await q.locator('.tnode[data-node="c"] .tn-body').boundingBox(),T1=await q.locator('.tnode[data-node="c1"] .tn-body').boundingBox();
+const tp=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x,y}]});
+await tp('touchStart',T.x-12,T.y-8);for(let i=1;i<=8;i++){await tp('touchMove',T.x-12+i*((T1.x+T1.width+8-(T.x-12))/8),T.y-8+i*((T1.y+T1.height+6-(T.y-8))/8));await wait(16)}await tp('touchEnd');await wait(200);
+ok(JSON.stringify(await q.evaluate(()=>selIds(S.trees[0]).sort()))==='["c","c1"]','dragging a box with a finger selects (a new box replaces the taps)');
+await q.screenshot({path:sp+'/sel-phone.png'});
+await q.tap('[data-act=ts-clear]');await q.tap('[data-act=ts-mode]');await wait(100);ok(!(await q.$eval('#tboard',e=>e.classList.contains('selmode'))),'Done leaves select mode');
+ok(dialogs.length===0,'no browser dialogs');console.log('errors',errs);ok(!errs.length,'no page errors');await b.close();srv.close()})();

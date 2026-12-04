@@ -1,0 +1,14 @@
+const {chromium}=require('playwright');const H=require('./harness');const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};const wait=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await chromium.launch(),srv=await H.serve(),errs=[];
+const p=await H.device(b,H.makeDB(),{errs,signedIn:true,w:1280,h:860});await p.goto(H.URL);await wait(800);
+const r=await p.evaluate(()=>({n:STARS.length,bg:getComputedStyle(document.body).backgroundImage,corner:document.getElementById('sky').getContext('2d').getImageData(0,0,40,40).data.filter((v,i)=>i%4===3&&v===0).length}));
+ok(r.n>=90&&r.bg.includes('linear-gradient')&&r.corner>1000,`purple gradient body, transparent star canvas with ${r.n} stars`);
+const a=await p.evaluate(()=>document.getElementById('sky').toDataURL());await wait(900);const a2=await p.evaluate(()=>document.getElementById('sky').toDataURL());
+ok(a!==a2,'stars twinkle (the frame changes)');
+const f=await p.evaluate(async()=>{await document.fonts.ready;return{arc:document.fonts.check('20px ArcadeClassic'),h2:getComputedStyle(document.querySelector('h2')||document.querySelector('.lvl-big')).fontFamily,t:getComputedStyle(document.querySelector('#tm-time')).fontFamily,body:getComputedStyle(document.querySelector('.sk-meta')||document.querySelector('.muted')||document.body).fontFamily}});
+ok(f.arc&&f.t.startsWith('ArcadeClassic')&&f.h2.startsWith('ArcadeClassic')&&!f.body.startsWith('ArcadeClassic'),'ArcadeClassic on titles and the timer; body text keeps the pixel font');
+const q=await b.newContext({reducedMotion:'reduce'});await q.close();
+const rm=await H.device(b,H.makeDB(),{errs,signedIn:true});await rm.emulateMedia({reducedMotion:'reduce'});await rm.goto(H.URL);await wait(500);
+const s1=await rm.evaluate(()=>document.getElementById('sky').toDataURL().length);await wait(600);const s2=await rm.evaluate(()=>document.getElementById('sky').toDataURL().length);
+ok(s1===s2,'reduced motion: stars stay still');
+console.log(errs);ok(!errs.length,'no page errors');await b.close();srv.close()})();

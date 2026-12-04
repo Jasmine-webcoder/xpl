@@ -1,0 +1,21 @@
+// download page on an iPhone: AltStore path first, Copy AltStore source copies the source link
+const {chromium}=require('playwright');const H=require('./harness');
+const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
+(async()=>{const b=await chromium.launch(),srv=await H.serve(8790),errs=[];
+const ctx=await b.newContext({viewport:{width:390,height:844},deviceScaleFactor:2,userAgent:'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1'});
+await ctx.grantPermissions(['clipboard-read','clipboard-write'],{origin:'http://localhost:8790'});
+const d=await ctx.newPage();d.on('pageerror',e=>errs.push(e.message));
+const base='https://github.com/o/xplife-downloads/releases/download/app-v30/';
+await d.route('**/download/version.json*',r=>r.fulfill({contentType:'application/json',body:JSON.stringify({build:30,version:'1.30.0',base,platforms:{ios:{build:30,version:'1.30.0',file:'XP-Life-unsigned.ipa'},android:{build:30,version:'1.30.0',file:'XP-Life.apk'}}})}));
+await d.goto('http://localhost:8790/download.html');await d.waitForTimeout(500);
+ok((await d.textContent('.card.mine h2'))==='iPhone and iPad','iPhone: its card first');
+const first=d.locator('.card.mine .btns > *').first();
+ok((await first.textContent())==='Copy AltStore source'&&!(await first.getAttribute('class')).includes('ghost'),'"Copy AltStore source" is the main button');
+ok(await d.locator(`.card.mine a[href="${base}XP-Life-unsigned.ipa"].ghost`).count()===1,'.ipa download still there (secondary)');
+ok(/Sources/.test(await d.textContent('.card.mine ol'))&&/Launch at Login/.test(await d.textContent('.card.mine ol')),'steps: AltStore Sources + AltServer at login');
+await first.click();await d.waitForTimeout(200);
+ok(await d.evaluate(()=>navigator.clipboard.readText())==='http://localhost:8790/download/altstore.json'&&(await first.textContent())==='Copied ✓','copies the source link (this site\'s download/altstore.json)');
+ok(await d.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no sideways scroll');
+await d.screenshot({path:__dirname+'/dl-iphone.png',fullPage:true});
+ok(errs.length===0,'no errors '+errs.join('|'));
+await b.close();srv.close()})();

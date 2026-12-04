@@ -1,0 +1,25 @@
+const {chromium}=require('playwright');const H=require('./harness');
+const sp=__dirname,wait=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await chromium.launch(),srv=await H.serve(),db=H.makeDB(),errs=[];
+const p=await H.device(b,db,{errs,signedIn:true,touch:true});const dialogs=[];p.on('dialog',d=>dialogs.push(d.message()));
+await p.goto(H.URL);await wait(500);
+await p.evaluate(()=>{const t=dkey();S.tasks=[{id:'a',title:'Build portfolio',diff:'medium',done:false,open:true,children:[]},{id:'b',title:'Water plants',diff:'easy',done:false,open:true,children:[],due:t,rep:{u:'w',n:1,wd:[0,3]},desc:'Kitchen and balcony'}];UI.view='tasks';save();render()});
+console.log('fab visible',await p.isVisible('#fab'));
+await p.tap('#fab');await wait(250);
+console.log('dock',await p.locator('.cmp.dock').count(),'scrim',await p.locator('.cmp-scrim').count(),'fab hidden',!(await p.isVisible('#fab')),'send disabled',await p.isDisabled('.cmp-send'));
+console.log('scrim blur',await p.$eval('.cmp-scrim',e=>getComputedStyle(e).backdropFilter));
+await p.keyboard.type('Stretch every day !easy');await wait(100);await p.screenshot({path:sp+'/dock1.png'});
+await p.tap('.cmp-chip[data-k=date]');await wait(200);await p.screenshot({path:sp+'/dock2.png'});
+console.log('panel',await p.locator('.cmp-panel:not([hidden]) .mi').count());
+await p.tap('.cmp-panel .mi[data-v=tmr]');await wait(150);
+console.log('chips',await p.$$eval('.cmp-chip',x=>x.map(e=>e.textContent.trim())));
+await p.tap('.cmp-send');await wait(250);
+console.log('tasks',await p.evaluate(()=>JSON.stringify(S.tasks.slice(-1))));
+await p.tap('.cmp-scrim',{position:{x:200,y:100}});await wait(250);
+console.log('closed',await p.locator('.cmp').count(),'fab back',await p.isVisible('#fab'));
+await p.screenshot({path:sp+'/dock3.png'});
+// repeating completion
+await p.tap('[data-act=t-done][data-id=b]');await wait(250);
+console.log('rep',await p.evaluate(()=>{const n=S.tasks.find(x=>x.id==='b');return n.done+' '+n.due}),await p.textContent('#utoast'));
+await p.screenshot({path:sp+'/dock4.png'});
+console.log('errors',errs,'dialogs',dialogs);await b.close();srv.close()})();

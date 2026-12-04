@@ -1,0 +1,46 @@
+# XP Life: notes for AI coding agents
+
+XP Life is a game-style habit tracker: a focus timer, daily habits, skills with ranks, quests, goal trees, a calendar planner, a pet, and a shop of personal rewards. The same code runs as the website and as the Android, iPhone, Windows and Linux apps. The README describes every feature; read it before changing one.
+
+## The code
+- It's a vanilla JS PWA with no framework and no build step for the website. Almost all the app is in `index.html` (logic and markup) and `styles.css`.
+  - `sw.js` is the offline service worker.
+  - `cloud.js` handles sign-in and sync (Firebase).
+  - `version.js` holds the version number.
+- `native/` holds the apps: Capacitor for Android and iPhone, Tauri for Windows and Linux. `node build.mjs` there copies the website into `native/www`.
+- `reminders/` is the push reminder sender (a Cloudflare Worker).
+- `tools/` holds one-off generators (the emoji list, sounds).
+
+## Run it
+- **Run locally:** `python3 -m http.server 8000` in the repo root, then open http://localhost:8000.
+
+## Rules for every change
+1. Bump the number in `version.js` (`xplife-vNN`) whenever any app file changes. The service worker cache and the in-app "Reload" prompt depend on it.
+2. Update the README feature list to match.
+3. Add or update a test in `tests/` for the change, and run the suite before pushing.
+4. Pushing `main` deploys the website straight away (GitHub Action "Deploy to Firebase Hosting"). Only push when the tests pass.
+5. Apps: after a push, start **Build apps**:
+   ```bash
+   gh workflow run apps.yml -R Jasmine-webcoder/Habit-Tracker --ref main
+   ```
+   - If the iPhone job gets cancelled because no Mac is free, add `-f ios_mac=macos-15-intel`.
+   - To rebuild only one platform, set the others to false (`-f android=false` and so on).
+
+## Tests
+- **Setup:**
+  ```bash
+  cd tests
+  npm install
+  npx playwright install chromium
+  ```
+  `nativecheck` and `livecheck` also need `native/www`, made with `cd native && npm ci && node build.mjs`.
+- **Run the suite:** `npm test`, which runs every test and writes one line per test to `tests/reg.txt`.
+- **Run one test:** `node <name>.js`.
+- `harness.js` serves the repo on port 8765 and gives each test a fake signed-in device (`H.device(browser, H.makeDB(), {signedIn, w, h, touch, ...})`). Run tests one at a time, because they share that port.
+- **Known old failure:** `test3` ends in a crash on the header Settings button, which phones hide. Ignore it.
+
+## Working with the owner
+- Answer short and in plain language.
+- Show screenshots of visual changes. Taking them at phone size (390×844) matters most.
+- The pets, art and names are our own designs. Never copy a real game's characters, names or devices.
+- Never ask for passwords, signing keys or tokens in chat. They live in the GitHub Actions secrets (see README → Apps).

@@ -1,2 +1,4 @@
 node_modules/
 download/
+tests/*.png
+tests/reg*.txt

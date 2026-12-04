@@ -1,0 +1,16 @@
+const {chromium}=require('playwright');const H=require('./harness');const fs=require('fs');
+const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
+(async()=>{const px=process.env.HTTPS_PROXY||process.env.https_proxy;
+const b=await chromium.launch(px?{proxy:{server:px,bypass:'localhost,127.0.0.1'}}:{});const srv=await H.serve();const errs=[];
+const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+await ctx.route('https://www.gstatic.com/firebasejs/11.0.2/*',r=>{const f=r.request().url().split('/').pop();r.fulfill({contentType:'text/javascript',body:fs.readFileSync(__dirname+'/fbsdk/package/'+f)})});
+const p=await ctx.newPage();p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
+await p.goto(H.URL);await p.waitForFunction(()=>window.Cloud&&cloudOK,null,{timeout:20000});
+ok(true,'real Firebase SDK + cloud.js load and initialise');
+ok((await p.textContent('#gate-note')).includes('private'),'gate shows connected note');
+await p.fill('[name=email]','nobody-probe@example.com');await p.fill('[name=password]','wrong-pass-123');await p.click('#gate button.btn');
+await p.waitForFunction(()=>document.querySelector('#gate-err').textContent,null,{timeout:20000});
+const msg=await p.textContent('#gate-err');ok(msg.includes('Wrong email or password'),'real sign-in round trip to your project: '+msg);
+await p.screenshot({path:__dirname+'/gate-real.png'});
+const real=errs.filter(e=>!/400|INVALID_LOGIN|identitytoolkit/.test(e));console.log('errors',real);ok(!real.length,'no unexpected errors');
+await b.close();srv.close()})();

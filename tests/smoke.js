@@ -1,0 +1,17 @@
+const {chromium}=require('playwright');const H=require('./harness');
+const sp=__dirname,wait=ms=>new Promise(r=>setTimeout(r,ms));
+(async()=>{const b=await chromium.launch(),srv=await H.serve(),db=H.makeDB(),errs=[];
+const p=await H.device(b,db,{errs,signedIn:true,w:1180,h:820});const dialogs=[];p.on('dialog',d=>dialogs.push(d.message()));
+await p.goto(H.URL);await wait(500);
+await p.evaluate(()=>{S.tasks=[{id:'a',title:'Build portfolio',diff:'medium',done:false,open:true,children:[{id:'a1',title:'Pick projects',diff:'easy',done:false,open:true,children:[]}]}];UI.view='tasks';save();render()});
+await p.click('[data-act=cmp-add]');await wait(150);
+console.log('box?',await p.locator('.cmp.inline').count(),'focus',await p.evaluate(()=>document.activeElement.className));
+await p.keyboard.type('Read chapter 3 tomorrow !hard');await wait(100);
+console.log('marks',await p.$$eval('.cmp-hl mark',x=>x.map(e=>e.textContent+':'+e.className)));
+console.log('chips',await p.$$eval('.cmp-chip',x=>x.map(e=>e.textContent.trim())));
+await p.screenshot({path:sp+'/cmp1.png'});
+await p.keyboard.press('Enter');await wait(200);
+console.log('tasks',await p.evaluate(()=>JSON.stringify(S.tasks.map(t=>({t:t.title,d:t.diff,due:t.due})))));
+console.log('box still open',await p.locator('.cmp.inline').count(),'value',await p.inputValue('.cmp-name'));
+await p.click('.cmp-chip[data-k=date]');await wait(150);await p.screenshot({path:sp+'/cmp2.png'});
+console.log('errors',errs,'dialogs',dialogs);await b.close();srv.close()})();
