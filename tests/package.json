@@ -6,6 +6,7 @@
     "test": "bash runall.sh $(ls *.js | grep -v harness.js | sed 's/\\.js$//') && cat reg.txt"
   },
   "devDependencies": {
-    "playwright": "1.63.0"
+    "playwright": "1.63.0",
+    "firebase": "11.0.2"
   }
 }

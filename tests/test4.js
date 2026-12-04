@@ -3,7 +3,7 @@ const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
 (async()=>{const px=process.env.HTTPS_PROXY||process.env.https_proxy;
 const b=await chromium.launch(px?{proxy:{server:px,bypass:'localhost,127.0.0.1'}}:{});const srv=await H.serve();const errs=[];
 const ctx=await b.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
-await ctx.route('https://www.gstatic.com/firebasejs/11.0.2/*',r=>{const f=r.request().url().split('/').pop();r.fulfill({contentType:'text/javascript',body:fs.readFileSync(__dirname+'/fbsdk/package/'+f)})});
+await ctx.route('https://www.gstatic.com/firebasejs/11.0.2/*',r=>{const f=r.request().url().split('/').pop();r.fulfill({contentType:'text/javascript',body:fs.readFileSync(__dirname+'/node_modules/firebase/'+f)})});
 const p=await ctx.newPage();p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});
 await p.goto(H.URL);await p.waitForFunction(()=>window.Cloud&&cloudOK,null,{timeout:20000});
 ok(true,'real Firebase SDK + cloud.js load and initialise');
