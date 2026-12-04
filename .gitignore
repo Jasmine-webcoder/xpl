@@ -2,3 +2,5 @@ node_modules/
 download/
 tests/*.png
 tests/reg*.txt
+tests/*.docx
+tests/guitar.md
