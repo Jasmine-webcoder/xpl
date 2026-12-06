@@ -1335,7 +1335,7 @@ div.pc-warn{margin-top:10px;font-size:.85rem;text-align:center}
 /* habit log: last 7 days under each habit, and the month calendar */
 .hr-main{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 .hr-main b{flex:none;max-width:100%}
-.hr-log{display:flex;gap:3px;padding:4px 2px;margin:-4px -2px}
+.hr-log{display:flex;gap:3px;padding:8px 2px;margin:-8px -2px}
 .hr-log i,.hl-key i{display:block;width:9px;height:9px;background:rgba(var(--tint),.07)}
 .hr-log:hover i{filter:brightness(1.25)}
 .hr-log .hs-done,.hl-key .hs-done{background:var(--ok)}
@@ -1344,7 +1344,7 @@ div.pc-warn{margin-top:10px;font-size:.85rem;text-align:center}
 .hr-log .hs-today{background:transparent;box-shadow:inset 0 0 0 2px rgba(var(--acc),.55)}
 .hr-log .hs-none{background:rgba(var(--tint),.04)}
 .c-miss{color:var(--danger)}
-.hl-open{cursor:pointer}.hl-open:hover{background:rgba(var(--tint),.03)}
+.hl-open{width:100%;text-align:left;cursor:pointer}.hl-open:hover{background:rgba(var(--tint),.03)}
 .hl-head{display:flex;align-items:center;gap:12px;margin-bottom:4px}.hl-head h3{margin:0}
 .hl-stats{grid-template-columns:repeat(4,1fr);text-align:center}
 .hl-nav{display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px}

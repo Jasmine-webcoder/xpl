@@ -38,6 +38,7 @@ const dkey=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.ge
 const parseKey=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 const addDays=(k,n)=>{const d=parseKey(k);d.setDate(d.getDate()+n);return dkey(d)};
 const fmtH=min=>{if(min<60)return Math.round(min)+'m';const h=min/60;return h<10?(Math.round(h*10)/10)+'h':Math.round(h)+'h'};
+const fmtDay=k=>parseKey(k).toLocaleDateString(undefined,{month:'short',day:'numeric'});
 const fmtClock=ms=>{ms=Math.max(0,ms);const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+pad(m):pad(m))+':'+pad(x)};
 
 /* ---------- flag emoji on Windows ---------- */
@@ -292,43 +293,59 @@ function toggleHabit(sid){
 const getHabit=id=>(S.habits||[]).find(h=>h.id===id);
 const habitDue=(h,k)=>k>=h.createdAt&&(!h.days||!h.days.length||h.days.includes(wdayOf(k)));
 const habitDone=(h,k)=>(S.log[k]||[]).some(e=>e.type==='daily'&&e.habitId===h.id);
-// streak: scheduled days ticked in a row; days off don't count, and an unticked today doesn't break it
-function habitStreak(h){const t=dkey();let n=habitDue(h,t)&&habitDone(h,t)?1:0,k=addDays(t,-1);
-  for(let i=0;i<800&&k>=h.createdAt;i++,k=addDays(k,-1)){if(!habitDue(h,k))continue;if(habitDone(h,k))n++;else break}return n}
-function habitRate(h,n=30){const t=dkey();let due=0,done=0;for(let i=0;i<n;i++){const k=addDays(t,-i);if(k<h.createdAt)break;if(!habitDue(h,k))continue;if(k===t&&!habitDone(h,k))continue;due++;if(habitDone(h,k))done++}return due?Math.round(done/due*100):0}
+// A habit is a chain with a schedule: due() skips its days off, and its creation day counts.
+const habitStreak=h=>chainCalc(dailyChain(h)).current;
+const habitRate=(h,n=30)=>chainWindow(dailyChain(h),n).rate;
 // habit log: every day is done, missed, a day off, not yet (today) or before the habit existed
-function habitDayState(h,k,t=dkey()){if(k<h.createdAt||k>t)return'none';if(!habitDue(h,k))return'off';if(habitDone(h,k))return'done';return k===t?'today':'miss'}
 const HL_LABEL={done:'Done',miss:'Missed',off:'Day off',today:'Not yet',none:''};
-function habitBest(h){const t=dkey();let best=0,n=0;for(let k=h.createdAt,i=0;k<=t&&i<4000;k=addDays(k,1),i++){if(!habitDue(h,k))continue;if(habitDone(h,k))best=Math.max(best,++n);else if(k<t)n=0}return best}
-function habitStrip(h,t){let s='',miss=0,done=0;for(let i=6;i>=0;i--){const st=habitDayState(h,addDays(t,-i),t);if(st==='miss')miss++;else if(st==='done')done++;s+=`<i class="hs-${st}"></i>`}
-  return`<button type="button" class="hr-log" data-act="daily-log" data-id="${h.id}" aria-label="${esc(h.name)} log: ${done} done and ${miss} missed in the last 7 days" title="Last 7 days. Tap for the full log">${s}</button>`}
-function habitLogSheet(h){const t=dkey(),fix=addDays(t,-6);let m=t.slice(0,7);
-  const body=()=>{const first=parseKey(m+'-01'),n=new Date(first.getFullYear(),first.getMonth()+1,0).getDate();
-    let cells=DAY_ORDER.map(x=>`<span class="hl-wd">${WDS[x].slice(0,2)}</span>`).join('')+'<span></span>'.repeat((first.getDay()+6)%7);
-    for(let d=1;d<=n;d++){const k=`${m}-${pad(d)}`,st=habitDayState(h,k,t),tl=fmtDay(k)+(HL_LABEL[st]?': '+HL_LABEL[st]:'');
-      cells+=k>=fix&&st!=='none'&&st!=='off'?`<button type="button" class="hl-d hs-${st}${k===t?' now':''}" data-k="${k}" title="${tl}" aria-label="${tl}. Tap to ${st==='done'?'untick':'tick'} it">${d}</button>`:`<span class="hl-d hs-${st}${k===t?' now':''}" title="${tl}">${d}</span>`}
-    let due=0,done=0;const missed=[];
-    for(let i=0;i<30;i++){const k=addDays(t,-i);if(k<h.createdAt)break;if(!habitDue(h,k))continue;if(habitDone(h,k)){due++;done++}else if(k<t){due++;missed.push(k)}}
-    const prev=m>h.createdAt.slice(0,7),next=m<t.slice(0,7);
-    return`<div class="stats hl-stats"><div><b>🔥 ${habitStreak(h)}</b><span>streak</span></div><div><b>🏆 ${habitBest(h)}</b><span>best</span></div><div><b>${due?Math.round(done/due*100):0}%</b><span>last 30 days</span></div><div><b${missed.length?' class="c-miss"':''}>${missed.length}</b><span>missed</span></div></div>
+function habitStrip(h,t){
+  const st=cStates(dailyChain(h),7,t);let miss=0,done=0;
+  for(const x of st){if(x==='miss')miss++;else if(x==='done')done++}
+  const sq=st.map(x=>`<i class="hs-${x==='pre'?'none':x}"></i>`).join('');
+  return`<button type="button" class="hr-log" data-act="daily-log" data-id="${h.id}" aria-label="${esc(h.name)} log: ${done} done and ${miss} missed in the last 7 days" title="Last 7 days. Tap for the full log">${sq}</button>`}
+function habitLogSummary(h){const c=dailyChain(h),r=chainCalc(c),w=chainWindow(c);return{streak:r.current,best:r.best,due:w.due,rate:w.rate,missed:w.missed}}
+function habitLogStats(s){
+  return`<div class="stats hl-stats"><div><b>🔥 ${s.streak}</b><span>streak</span></div><div><b>🏆 ${s.best}</b><span>best</span></div><div><b>${s.rate}%</b><span>last 30 days</span></div><div><b${s.missed.length?' class="c-miss"':''}>${s.missed.length}</b><span>missed</span></div></div>`}
+function habitLogCalendar(h,m,t,fix){const first=parseKey(m+'-01'),c=dailyChain(h);
+  let cells=DAY_ORDER.map(x=>`<span class="hl-wd">${WDS[x].slice(0,2)}</span>`).join('')+'<span></span>'.repeat(monthLead(m));
+  for(let d=1,n=daysIn(first.getFullYear(),first.getMonth());d<=n;d++){
+    const k=`${m}-${pad(d)}`,s=cDayState(c,k,t),st=s==='pre'?'none':s,tl=fmtDay(k)+(HL_LABEL[st]?': '+HL_LABEL[st]:'');
+    cells+=k>=fix&&st!=='none'&&st!=='off'?`<button type="button" class="hl-d hs-${st}${k===t?' now':''}" data-k="${k}" title="${tl}" aria-label="${tl}. Tap to ${st==='done'?'untick':'tick'} it">${d}</button>`:`<span class="hl-d hs-${st}${k===t?' now':''}" data-k="${k}" title="${tl}">${d}</span>`}
+  return`<div class="hl-cal">${cells}</div>`}
+function habitLogMissed(s){return s.missed.length?`Missed in the last 30 days: ${s.missed.slice(0,8).map(fmtDay).join(', ')}${s.missed.length>8?` and ${s.missed.length-8} more`:''}`:s.due?'No missed days in the last 30 days.':'Nothing logged yet.'}
+function habitLogSheet(h){const t=dkey(),fix=addDays(t,-6);let m=t.slice(0,7),s=habitLogSummary(h);
+  const body=()=>{const first=parseKey(m+'-01'),prev=m>h.createdAt.slice(0,7),next=m<t.slice(0,7);
+    return`${habitLogStats(s)}
       <div class="hl-nav"><button type="button" class="icon-btn" data-m="-1"${prev?'':' disabled'} aria-label="Previous month">‹</button><b>${first.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><button type="button" class="icon-btn" data-m="1"${next?'':' disabled'} aria-label="Next month">›</button></div>
-      <div class="hl-cal">${cells}</div>
+      ${habitLogCalendar(h,m,t,fix)}
       <div class="hl-key"><span><i class="hs-done"></i>Done</span><span><i class="hs-miss"></i>Missed</span><span><i class="hs-off"></i>Day off</span></div>
-      <p class="hl-missed">${missed.length?`Missed in the last 30 days: ${missed.slice(0,8).map(fmtDay).join(', ')}${missed.length>8?` and ${missed.length-8} more`:''}`:due?'No missed days in the last 30 days.':'Nothing logged yet.'}</p>
+      <p class="hl-missed">${habitLogMissed(s)}</p>
       <p class="faint fs-75">Forgot to tick it? Tap a day from the past week to fix it.</p>`};
   sheet(`<div class="hl-head"><span class="hr-ic">${esc(h.emoji)}</span><div class="minw-0"><h3>${esc(h.name)}</h3><div class="faint fs-75">${daysLabel(h.days)}</div></div></div><div class="hl-body">${body()}</div>
     <div class="acts"><button type="button" class="btn ghost" data-x="edit">Edit habit</button><button type="button" class="btn" data-close>Done</button></div>`,null,
-    (f,close)=>{f.parentElement.classList.add('hl-sh');const b=f.querySelector('.hl-body');
+    (f,close)=>{const b=f.querySelector('.hl-body');
+      const redraw=sel=>{b.innerHTML=body();const n=sel&&b.querySelector(sel);if(n)n.focus()};
       f.addEventListener('click',e=>{const mb=e.target.closest('[data-m]');
-        if(mb){const d=parseKey(m+'-01');d.setMonth(d.getMonth()+Number(mb.dataset.m));m=dkey(d).slice(0,7);b.innerHTML=body();return}
-        const db=e.target.closest('.hl-d[data-k]');if(db){toggleDaily(h.id,db.dataset.k);if(!getHabit(h.id))return close();b.innerHTML=body();const nb=b.querySelector(`[data-k="${db.dataset.k}"]`);if(nb)nb.focus();return}
+        if(mb){m=addMonths(m+'-01',Number(mb.dataset.m),1).slice(0,7);redraw(`.hl-nav [data-m="${mb.dataset.m}"]`);return}
+        const db=e.target.closest('button.hl-d[data-k]');if(db){toggleDaily(h.id,db.dataset.k);if(!getHabit(h.id))return close();s=habitLogSummary(h);redraw(`[data-k="${db.dataset.k}"]`);return}
         if(e.target.closest('[data-x=edit]')){close();openComposer('daily',{item:h})}})})}
 const DAY_ORDER=[1,2,3,4,5,6,0];
 function daysLabel(d){if(!d||!d.length||d.length===7)return'Every day';const j=[...d].sort().join();if(j==='1,2,3,4,5')return'Weekdays';if(j==='0,6')return'Weekends';return DAY_ORDER.filter(x=>d.includes(x)).map(x=>WDS[x]).join(', ')}
-function toggleDaily(id,day=dkey()){const h=getHabit(id);if(!h)return;const past=day!==dkey(),list=S.log[day]||[],i=list.findIndex(e=>e.type==='daily'&&e.habitId===id);
-  if(i>=0){const e=list.splice(i,1)[0];award(-e.xp,-e.gold,true);if(past)toast(`${h.name}: ${fmtDay(day)} unticked`)}
-  else{addLog({type:'daily',habitId:id,xp:DAILY_XP,gold:DAILY_GOLD,title:`Did ${h.name}`},day);award(DAILY_XP,DAILY_GOLD,true);vibrate(15);
-    if(past){toast(`${h.emoji} ${h.name} ticked for ${fmtDay(day)} · +${DAILY_XP} XP`);save();render();return}
+// The state change on its own: one entry in the day's log, and the matching XP/gold. Returns whether it changed.
+function setDailyDone(h,day,done){
+  const list=S.log[day]||[],i=list.findIndex(e=>e.type==='daily'&&e.habitId===h.id);
+  if(done===(i>=0))return false;
+  if(!done){const e=list.splice(i,1)[0];award(-e.xp,-e.gold,true);return true}
+  if(!habitDue(h,day))return false;
+  addLog({type:'daily',habitId:h.id,xp:DAILY_XP,gold:DAILY_GOLD,title:`Did ${h.name}`},day);award(DAILY_XP,DAILY_GOLD,true);return true;
+}
+function toggleDaily(id,day=dkey()){
+  const h=getHabit(id);if(!h)return;
+  const past=day!==dkey(),was=habitDone(h,day);
+  if(!setDailyDone(h,day,!was))return;
+  if(!was)vibrate(15);
+  if(past)toast(was?`${h.name}: ${fmtDay(day)} unticked`:`${h.emoji} ${h.name} ticked for ${fmtDay(day)} · +${DAILY_XP} XP`);
+  else if(!was){
     const due=S.habits.filter(x=>habitDue(x,day)),st=habitStreak(h);
     if(due.length>1&&due.every(x=>habitDone(x,day)))setTimeout(()=>celebrate('ALL DONE',`Every habit for today · +${DAILY_XP} XP`),200);
     else toast(`${h.emoji} ${h.name} · +${DAILY_XP} XP · +${DAILY_GOLD} 🪙${st>1?` · 🔥 ${st}`:''}`)}
@@ -744,7 +761,7 @@ function vCal(){const v=calView(),k=calDate(),today=dkey();
       <span class="cv-tools">${v==='day'?'<button class="btn sm ghost" data-act="cal-log">Day log</button>':''}<span class="seg cv-seg">${seg}</span><button class="btn sm cv-plan" data-act="cal-plan">+ Plan</button></span></div>
     <div class="cv-body">${calRail(k,today)}<div class="cv-main">${body}</div></div></div>`}
 function calRail(k,today){const m0=UI.calMini||k.slice(0,8)+'01',D=parseKey(m0),y=D.getFullYear(),m=D.getMonth(),ws=weekStart(k),v=calView();
-  let h='<span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>'+'<i></i>'.repeat((D.getDay()+6)%7);
+  let h='<span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>'+'<i></i>'.repeat(monthLead(m0));
   for(let i=1,n=daysIn(y,m);i<=n;i++){const d=`${y}-${pad(m+1)}-${pad(i)}`,on=v==='day'?d===k:v==='week'?d>=ws&&d<=addDays(ws,6):false;
     h+=`<button type="button" data-act="cal-go" data-v="${d}" class="${d===today?'td':''}${on?' on':''}" aria-label="${fmtLong(d)}">${i}</button>`}
   return`<aside class="cv-rail"><div class="cv-mini"><div class="mcal-h"><b>${D.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><span><button type="button" data-act="cal-mini" data-v="-1" aria-label="Previous month">‹</button><button type="button" data-act="cal-mini" data-v="1" aria-label="Next month">›</button></span></div><div class="mcal-g">${h}</div></div>
@@ -772,7 +789,7 @@ function calMonth(k,today){const first=k.slice(0,8)+'01',start=weekStart(first),
   return`<div class="cv-month"><div class="cv-mdow">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span>${x}</span>`).join('')}</div><div class="cv-mgrid">${cells}</div></div>`}
 function calYear(k,today){const y=k.slice(0,4),from=y+'-01-01',to=y+'-12-31',cnt={};
   for(const o of occurrences(from,to))cnt[o.d]=(cnt[o.d]||0)+1;for(const q of questsDue(from,to))cnt[q.due]=(cnt[q.due]||0)+1;
-  let h='';for(let m=0;m<12;m++){const f=`${y}-${pad(m+1)}-01`,D=parseKey(f);let g='<span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>'+'<i></i>'.repeat((D.getDay()+6)%7);
+  let h='';for(let m=0;m<12;m++){const f=`${y}-${pad(m+1)}-01`,D=parseKey(f);let g='<span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>'+'<i></i>'.repeat(monthLead(f));
     for(let i=1,n=daysIn(+y,m);i<=n;i++){const d=`${y}-${pad(m+1)}-${pad(i)}`,c=cnt[d]||0;g+=`<button type="button" data-act="cal-day" data-v="${d}" class="${c?'n'+Math.min(3,c):''}${d===today?' td':''}" aria-label="${fmtLong(d)}${c?`, ${c} planned`:''}">${i}</button>`}
     h+=`<div class="cv-ym"><button type="button" class="cv-ymh" data-act="cal-month" data-v="${f}">${D.toLocaleDateString(undefined,{month:'long'})}</button><div class="cv-ymg">${g}</div></div>`}
   return`<div class="cv-scroll cv-year">${h}</div>`}
@@ -1270,28 +1287,38 @@ function petReminders(now,add){const p=S.pet,st=PS();if(!petAlive(p)||!p.hatched
 /* ---------- chains (don't break the chain) ---------- */
 const MILESTONES=[3,7,14,30,50,100,365];
 function chainStart(sk){let st=sk.createdAt;for(const k in S.log)if(k<st&&S.log[k].some(e=>e.skillId===sk.id&&(e.type==='habit'||e.type==='time')))st=k;return st}
-// A chain "subject" is anything with done(day), created (date) and start() (first day to scan): habits and goals.
-const habitChain=sk=>({done:k=>doneOn(sk.id,k),created:sk.createdAt,start:()=>chainStart(sk)});
-function chainCalc(c){const t=dkey();let best=0,run=0;for(let d=c.start();d<=t;d=addDays(d,1)){if(c.done(d)){run++;if(run>best)best=run}else if(d!==t)run=0}
-  let d=t,cur=0;if(!c.done(d))d=addDays(d,-1);while(c.done(d)){cur++;d=addDays(d,-1)}return{current:cur,best:Math.max(best,cur)}}
-function cDayState(c,k,t){if(c.done(k))return'done';if(k===t)return'today';if(k<=c.created)return'pre';return'miss'}
-function cLinks(c,n=14){const t=dkey(),st=[];for(let i=n-1;i>=0;i--)st.push(cDayState(c,addDays(t,-i),t));
+// A chain subject has done(day), created (date), start() (first day to scan) and optionally due(day).
+// Skills and goals are due every day; daily habits skip their days off.
+const skillChain=sk=>({done:k=>doneOn(sk.id,k),created:sk.createdAt,start:()=>chainStart(sk)});
+const dailyChain=h=>({done:k=>habitDone(h,k),due:k=>habitDue(h,k),created:h.createdAt,start:()=>h.createdAt});
+const isDue=(c,k)=>!c.due||c.due(k);
+// streak: scheduled days done in a row; days off don't count, and an unticked today doesn't break it
+function chainCalc(c){const t=dkey(),start=c.start();let best=0,run=0;
+  for(let d=start;d<=t;d=addDays(d,1)){if(!isDue(c,d))continue;if(c.done(d)){run++;if(run>best)best=run}else if(d!==t)run=0}
+  let d=t,cur=0;if(!c.done(d))d=addDays(d,-1);
+  while(d>=start){if(!isDue(c,d)){d=addDays(d,-1);continue}if(!c.done(d))break;cur++;d=addDays(d,-1)}
+  return{current:cur,best:Math.max(best,cur)}}
+// the last n due days: done, missed and the completion rate (an unticked today isn't counted yet)
+function chainWindow(c,n=30){const t=dkey(),start=c.start();let due=0,done=0;const missed=[];
+  for(let i=0;i<n;i++){const k=addDays(t,-i);if(k<start)break;if(!isDue(c,k))continue;if(k===t&&!c.done(k))continue;due++;if(c.done(k))done++;else missed.push(k)}
+  return{due,done,missed,rate:due?Math.round(done/due*100):0}}
+function cDayState(c,k,t){
+  if(k>t)return'pre';
+  if(c.done(k))return'done';
+  if(c.due){if(k<c.created)return'pre';if(!c.due(k))return'off';return k===t?'today':'miss'}
+  if(k===t)return'today';if(k<=c.created)return'pre';return'miss'}
+function cStates(c,n=14,t=dkey()){const st=[];for(let i=n-1;i>=0;i--)st.push(cDayState(c,addDays(t,-i),t));return st}
+function cLinks(c,n=14){const st=cStates(c,n);
   return`<div class="chain">${st.map((x,i)=>`<i class="lk ${x}${x==='done'&&st[i-1]==='done'?' jl':''}${x==='done'&&st[i+1]==='done'?' jr':''}"></i>`).join('')}</div>`}
-function cStrip(c){const t=dkey(),r=chainCalc(c),broke=!r.current&&cDayState(c,addDays(t,-1),t)==='miss';
-  const msg=r.current?`🔗 ${r.current}-day chain${r.best>r.current?` · best ${r.best}`:r.current>2?' · personal best':''}${c.done(t)?'':' · keep it going today'}`
-    :broke?'<span class="broke">Chain broken. Start a new one today</span>':'🔗 Start your chain today';
-  return cLinks(c)+`<div class="sk-meta">${msg}</div>`}
 function cGrid(c){const t=dkey();let h='';for(let i=29;i>=0;i--){const k=addDays(t,-i);h+=`<i class="lk ${cDayState(c,k,t)}" title="${k}"></i>`}return`<div class="cgrid">${h}</div>`}
 function chainCheer(name,emoji,c,wasDone,prevBest){if(wasDone||!c.done(dkey()))return;const r=chainCalc(c),best=r.current>prevBest&&r.current>1;
   setTimeout(()=>toast(`🔗 ${name} chain: ${r.current} day${r.current>1?'s':''}${best?'. New best!':". Don't break it!"}`),350);
   if(MILESTONES.includes(r.current))setTimeout(()=>celebrate(`CHAIN ×${r.current}`,`${emoji} ${name}: ${r.current} days unbroken`),900)}
 // Habit versions (used across the app)
-function chainInfo(sid){const sk=getSkill(sid);return sk?chainCalc(habitChain(sk)):{current:0,best:0}}
-function dayState(sk,k,t){return cDayState(habitChain(sk),k,t)}
-function chainLinks(sk,n=14){return cLinks(habitChain(sk),n)}
-function chainStrip(sk){return cStrip(habitChain(sk))}
-function chainGrid(sk){return cGrid(habitChain(sk))}
-function afterChain(sid,wasDone,prevBest){const sk=getSkill(sid);if(sk)chainCheer(sk.name,sk.emoji,habitChain(sk),wasDone,prevBest)}
+function chainInfo(sid){const sk=getSkill(sid);return sk?chainCalc(skillChain(sk)):{current:0,best:0}}
+function chainLinks(sk,n=14){return cLinks(skillChain(sk),n)}
+function chainGrid(sk){return cGrid(skillChain(sk))}
+function afterChain(sid,wasDone,prevBest){const sk=getSkill(sid);if(sk)chainCheer(sk.name,sk.emoji,skillChain(sk),wasDone,prevBest)}
 /* goals: a day counts if you check the goal in, or do any of its linked habits */
 const goalSkillIds=tr=>[...new Set(tr.nodes.filter(n=>n.skillId).map(n=>n.skillId))];
 const goalChecked=(tr,k)=>(S.log[k]||[]).some(e=>e.type==='goalcheck'&&e.treeId===tr.id);
@@ -1331,12 +1358,11 @@ function vStats(){
       <rect x="${x+3}" y="${H-22-h}" width="${bw-6}" height="${h}" rx="4" fill="${cnt[i]?'url(#sbg)':'rgba(255,255,255,.08)'}"/>
       ${cnt[i]?`<text x="${x+bw/2}" y="${H-27-h}" text-anchor="middle" font-size="11" font-weight="700" fill="#e9d8ff">${cnt[i]}</text>`:''}
       ${i%7===1||i===29?`<text x="${x+bw/2}" y="${H-5}" text-anchor="${i===29?'end':'middle'}" font-size="11" fill="#7d6aa6">${i===29?'Today':parseKey(k).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</text>`:''}</g>`}).join('');
-  const chains=S.skills.map(sk=>{const c=chainInfo(sk.id);let done=0,tot=0;
-    for(let i=0;i<30;i++){const k=addDays(t,-i);if(k<sk.createdAt&&!doneOn(sk.id,k))break;if(k===t&&!doneOn(sk.id,k))continue;tot++;if(doneOn(sk.id,k))done++}
+  const chains=S.skills.map(sk=>{const c=skillChain(sk),r=chainCalc(c),w=chainWindow(c);
     return`<div class="srow"><span class="sk-emoji sm" style="background:${sk.color}2e">${esc(sk.emoji)}</span><div class="grow minw-0"><b>${esc(sk.name)}</b>${chainLinks(sk)}</div>
-      <div class="v"><b>🔗 ${c.current}</b><br><span class="faint">best ${c.best} · ${tot?Math.round(done/tot*100):0}%</span></div></div>`}).join('');
-  const hchains=(S.habits||[]).map(h=>`<div class="srow hl-open" data-act="daily-log" data-id="${h.id}" title="See the log"><span class="sk-emoji sm">${esc(h.emoji)}</span><div class="grow minw-0"><b>${esc(h.name)}</b><div class="faint fs-75">${daysLabel(h.days)}</div></div>
-      <div class="v"><b>🔥 ${habitStreak(h)}</b><br><span class="faint">${habitRate(h)}% · 30 days</span></div></div>`).join('');
+      <div class="v"><b>🔗 ${r.current}</b><br><span class="faint">best ${r.best} · ${w.rate}%</span></div></div>`}).join('');
+  const hchains=(S.habits||[]).map(h=>`<button type="button" class="srow hl-open" data-act="daily-log" data-id="${h.id}" title="See the log"><span class="sk-emoji sm">${esc(h.emoji)}</span><div class="grow minw-0"><b>${esc(h.name)}</b><div class="faint fs-75">${daysLabel(h.days)}</div></div>
+      <div class="v"><b>🔥 ${habitStreak(h)}</b><br><span class="faint">${habitRate(h)}% · 30 days</span></div></button>`).join('');
   const wk={};for(const k in S.log)if(k>=ws&&k<=t)for(const e of S.log[k])if(e.type==='time')wk[e.skillId]=(wk[e.skillId]||0)+e.minutes;
   const top=S.skills.map(sk=>({sk,m:wk[sk.id]||0})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m),tm=Math.max(1,...top.map(x=>x.m));
   return`${head}${sum}
@@ -1569,7 +1595,6 @@ function checkTrees(){let changed=false,loop=true,opened=[];
   const shown=opened.filter(n=>UI.booted&&!UI.quietUnlock&&n.id!==UI.freshNode);
   if(shown.length===1){toast(`🔓 ${shown[0].name} unlocked!`);UI.unlockPulse=[shown[0].id]}else if(shown.length>1){toast(`🔓 ${shown.length} skills unlocked!`);UI.unlockPulse=shown.map(n=>n.id)}
   if(changed)save();return changed}
-const fmtDay=k=>parseKey(k).toLocaleDateString(undefined,{month:'short',day:'numeric'});
 const nextNode=tr=>tr.nodes.find(n=>nodeState(n)==='active')||null;
 function vTree(){const tr=S.trees.find(x=>x.id===UI.treeId);if(tr)return treeView(tr);UI.treeId=null;const today=dkey();
   const cards=S.trees.map(t=>{if(isSlot('g:ed:'+t.id))return slotHTML('g:ed:'+t.id);const st=treeStats(t),c=goalChain(t),checked=goalChecked(t,today),part=!checked&&c.done(today),nx=nextNode(t);
@@ -1952,7 +1977,7 @@ try{Object.assign(SY,JSON.parse(localStorage.getItem(SYNC_KEY))||{})}catch(e){}
 if(!SY.device)SY.device=uid();
 const saveSY=()=>{try{localStorage.setItem(SYNC_KEY,JSON.stringify(SY))}catch(e){}};saveSY();
 let syncState=navigator.onLine?'pending':'offline',monthCache={},pushT=0,inFlight=false,unwatch=null,cloudOK=false,choosing=false;
-function setSync(st){syncState=st;const g=$('[data-act=settings]');if(g&&SY.uid)g.dataset.sync=st;const l=$('#sync-line');if(l)l.textContent=syncLabel()}
+function setSync(st){syncState=st;if(SY.uid)document.querySelectorAll('[data-act=settings]').forEach(g=>g.dataset.sync=st);const l=$('#sync-line');if(l)l.textContent=syncLabel()}
 function syncLabel(){return{synced:'✓ Synced',pending:'Syncing…',offline:'Offline. Changes will sync when you reconnect',error:'Sync problem. Will retry'}[syncState]||''}
 const hasBackup=()=>{try{return!!localStorage.getItem(BACKUP_KEY)}catch(e){return false}};
 function isPristine(){return!S.xp&&!S.tasks.length&&!(S.habits||[]).length&&!(S.trees||[]).length&&!(S.events||[]).length&&!Object.values(S.log||{}).some(d=>d.length)}
@@ -2065,6 +2090,7 @@ const RX_WD='(?:sun(?:day)?|mon(?:day)?|tue(?:s|sday)?|wed(?:nesday)?|thu(?:r|rs
 const RX_MO='(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t|tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
 const NUMW={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10};
 const daysIn=(y,m)=>new Date(y,m+1,0).getDate();
+const monthLead=k=>{const d=parseKey(k.slice(0,7)+'-01');return(d.getDay()+6)%7};   // blank cells before the 1st, Monday first
 const wdayOf=k=>parseKey(k).getDay();
 const wdIdx=s=>WD3.indexOf(s.slice(0,3).toLowerCase());
 const ordinal=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
@@ -2398,7 +2424,7 @@ function dateMenu(c,v){const t=dkey(),wk=k=>parseKey(k).toLocaleDateString(undef
     <button type="button" class="mi" data-rep="toggle" aria-expanded="${!!c.repOpen}"><i>🔁</i><span class="ml">Repeat</span><span class="r">${v.rep?esc(repLabel(v.rep)):'Never'} ▾</span></button>
     <div class="mn-reps"${c.repOpen?'':' hidden'}>${repOptions(c,v)}</div>`}
 function calHTML(c,v){const t=dkey(),cur=t.slice(0,8)+'01',m0=c.calM||(v.due&&v.due>t?v.due:t).slice(0,8)+'01',D=parseKey(m0),y=D.getFullYear(),m=D.getMonth();
-  let h='<span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>'+'<i></i>'.repeat((D.getDay()+6)%7);
+  let h='<span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>'+'<i></i>'.repeat(monthLead(m0));
   for(let i=1,n=daysIn(y,m);i<=n;i++){const k=`${y}-${pad(m+1)}-${pad(i)}`;h+=`<button type="button" data-day="${k}" class="${k===t?'td':''}${k===v.due?' on':''}"${k<t&&c.kind!=='event'?' disabled':''} aria-label="${fmtLong(k)}">${i}</button>`}
   return`<div class="mcal-h"><b>${D.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><span><button type="button" data-cal="-1"${m0<=cur&&c.kind!=='event'?' disabled':''} aria-label="Previous month">‹</button><button type="button" data-cal="1" aria-label="Next month">›</button></span></div><div class="mcal-g">${h}</div>`}
 function repOptions(c,v){const t=dkey(),a=v.due&&v.due>=t?v.due:t,D=parseKey(a),md=D.getDate();

@@ -98,7 +98,7 @@ ok(await kind(['home',null])==='daily'&&await kind(['tree',null])==='goal'&&awai
 ok(!(await ph.evaluate(()=>{UI.view='stats';render();return getComputedStyle($('#fab')).display!=='none'})),'no + on other pages');
 
 // ---- flags
-ok(await p.evaluate(()=>emojiOK('\u{1F60A}')&&emojiOK('\u{1F1E8}\u{1F1ED}'))&&await p.locator('#flagfont').count()===0,'this browser has colour flags, so the flag font is not loaded');
+ok(await p.evaluate(()=>!!document.getElementById('flagfont')===(emojiOK('\u{1F60A}')&&!emojiOK('\u{1F1E8}\u{1F1ED}'))),'the flag font loads only where this browser draws flags as letters');
 await p.evaluate(()=>flagFont());
 const fl=await p.evaluate(async()=>{const f=await document.fonts.load('40px "Twemoji Country Flags"','\u{1F1E8}\u{1F1ED}');const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d',{willReadFrequently:true});x.textBaseline='top';x.font='100px "Twemoji Country Flags",monospace';x.scale(.01,.01);
   const px=s=>{x.clearRect(0,0,100,100);x.fillStyle=s;x.fillText('\u{1F1E8}\u{1F1ED}',0,0);return x.getImageData(0,0,1,1).data.join()};return{n:f.length,w:px('#fff'),k:px('#000')}});

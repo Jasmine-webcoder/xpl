@@ -80,6 +80,10 @@ await q.screenshot({path:sp+'/tree-board-ipad.png'});
 // ---- touch: press-and-hold then drag moves the branch; a quick swipe does not
 const tp=await H.device(b,db,{errs,signedIn:true,touch:true});await tp.goto(H.URL);await wait(900);
 await tp.evaluate(()=>{UI.view='tree';UI.treeId='t1';render()});await wait(200);
+// Check the tap first: after a raw CDP drag, Chrome swallows the click from the next synthetic tap.
+await tp.tap('.tnode[data-node="b"] .tn-body');await wait(300);
+ok((await tp.textContent('.sheet h3'))==='Barre','a quick tap opens the sheet on touch screens');
+await tp.evaluate(()=>document.querySelectorAll('.backdrop').forEach(e=>e.remove()));await wait(300);
 const cdp=await tp.context().newCDPSession(tp);const tch=(type,x,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:type==='touchEnd'?[]:[{x:Math.round(x),y:Math.round(y)}]});
 const tpos=()=>tp.evaluate(()=>{const t=S.trees[0];const o={};for(const n of t.nodes)o[n.id]=[n.x,n.y];return o});
 let tb=await tpos();await tp.evaluate(()=>showNode($('#tboard'),S.trees[0],document.querySelector('.tnode[data-node="d"]')));await wait(120);[cx,cy]=await center(tp,'d');
@@ -89,8 +93,6 @@ const tz=await tp.evaluate(()=>UI.tv.t1.z);ok(Math.abs(md2[0]-80/tz)<=3&&Math.ab
 ok(await tp.locator('.sheet').count()===0,'touch drag does not open the sheet');
 tb=await tpos();await tp.evaluate(()=>showNode($('#tboard'),S.trees[0],document.querySelector('.tnode[data-node="a"]')));await wait(120);[cx,cy]=await center(tp,'a');await tch('touchStart',cx,cy);for(let i=1;i<=4;i++){await tch('touchMove',cx-15*i,cy);await wait(10)}await tch('touchEnd');await wait(250);
 ta=await tpos();ok(ta.a[0]===tb.a[0]&&ta.a[1]===tb.a[1],'a quick swipe does not move the skill (it moves the view instead)');await wait(900);
-await tp.evaluate(()=>showNode($('#tboard'),S.trees[0],document.querySelector('.tnode[data-node="b"]')));await wait(120);[cx,cy]=await center(tp,'b');await tch('touchStart',cx,cy);await tch('touchEnd');await wait(200);
-ok((await tp.textContent('.sheet h3'))==='Barre','a quick tap opens the sheet on touch screens');
 
 // ---- − removes a skill and its sub-skills (after asking)
 await p.evaluate(()=>{UI.view='tree';UI.treeId='t1';render()});await wait(1600);

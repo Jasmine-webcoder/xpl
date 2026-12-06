@@ -3,7 +3,7 @@
   "private": true,
   "description": "Browser tests for XP Life (Playwright). Run: npm test",
   "scripts": {
-    "test": "bash runall.sh $(ls *.js | grep -v harness.js | sed 's/\\.js$//') && cat reg.txt"
+    "test": "node runall.js"
   },
   "devDependencies": {
     "playwright": "1.63.0",
