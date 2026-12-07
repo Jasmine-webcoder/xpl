@@ -4,8 +4,9 @@ const sp=__dirname,ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.e
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{const b=await chromium.launch(),srv=await H.serve(),db=H.makeDB(),errs=[];
 const p=await H.device(b,db,{errs,signedIn:true,w:1180,h:820});await p.goto(H.URL);await wait(500);
-const fs=await p.evaluate(()=>({emoji:emojiOK('\u{1F60A}'),flag:emojiOK('\u{1F1E8}\u{1F1ED}'),injected:!!document.getElementById('flagfont')}));
-ok(fs.injected===(fs.emoji&&!fs.flag),fs.flag?'this browser draws colour flags, so the font is not injected':'this browser draws flags as letters, so the font is injected');
+const flagState=await p.evaluate(()=>({emoji:emojiOK('\u{1F60A}'),flag:emojiOK('\u{1F1E8}\u{1F1ED}'),injected:!!document.getElementById('flagfont')}));
+const flagMsg=!flagState.emoji?'no emoji font, so the flag font is not injected':flagState.flag?'this browser draws colour flags, so the font is not injected':'this browser draws flags as letters, so the font is injected';
+ok(flagState.injected===(flagState.emoji&&!flagState.flag),flagMsg);
 await p.evaluate(()=>flagFont());
 const r=await p.evaluate(async()=>{const f=await document.fonts.load('40px "Twemoji Country Flags"','\u{1F1E8}\u{1F1ED}');
   const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d',{willReadFrequently:true});x.textBaseline='top';x.font='100px "Twemoji Country Flags",monospace';x.scale(.01,.01);

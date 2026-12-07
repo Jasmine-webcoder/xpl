@@ -306,32 +306,32 @@ function habitStrip(h,t){
 function habitLogSummary(h){const c=dailyChain(h),r=chainCalc(c),w=chainWindow(c);return{streak:r.current,best:r.best,due:w.due,rate:w.rate,missed:w.missed}}
 function habitLogStats(s){
   return`<div class="stats hl-stats"><div><b>🔥 ${s.streak}</b><span>streak</span></div><div><b>🏆 ${s.best}</b><span>best</span></div><div><b>${s.rate}%</b><span>last 30 days</span></div><div><b${s.missed.length?' class="c-miss"':''}>${s.missed.length}</b><span>missed</span></div></div>`}
-function habitLogCalendar(h,m,t,fix){const first=parseKey(m+'-01'),c=dailyChain(h);
+function habitLogCalendar(h,m,t){const fix=addDays(t,-6),first=parseKey(m+'-01'),c=dailyChain(h);
   let cells=DAY_ORDER.map(x=>`<span class="hl-wd">${WDS[x].slice(0,2)}</span>`).join('')+'<span></span>'.repeat(monthLead(m));
   for(let d=1,n=daysIn(first.getFullYear(),first.getMonth());d<=n;d++){
     const k=`${m}-${pad(d)}`,s=cDayState(c,k,t),st=s==='pre'?'none':s,tl=fmtDay(k)+(HL_LABEL[st]?': '+HL_LABEL[st]:'');
     cells+=k>=fix&&st!=='none'&&st!=='off'?`<button type="button" class="hl-d hs-${st}${k===t?' now':''}" data-k="${k}" title="${tl}" aria-label="${tl}. Tap to ${st==='done'?'untick':'tick'} it">${d}</button>`:`<span class="hl-d hs-${st}${k===t?' now':''}" data-k="${k}" title="${tl}">${d}</span>`}
   return`<div class="hl-cal">${cells}</div>`}
 function habitLogMissed(s){return s.missed.length?`Missed in the last 30 days: ${s.missed.slice(0,8).map(fmtDay).join(', ')}${s.missed.length>8?` and ${s.missed.length-8} more`:''}`:s.due?'No missed days in the last 30 days.':'Nothing logged yet.'}
-function habitLogSheet(h){const t=dkey(),fix=addDays(t,-6);let m=t.slice(0,7),s=habitLogSummary(h);
+function habitLogSheet(h){const t=dkey();let m=t.slice(0,7),s=habitLogSummary(h);
   const body=()=>{const first=parseKey(m+'-01'),prev=m>h.createdAt.slice(0,7),next=m<t.slice(0,7);
     return`${habitLogStats(s)}
       <div class="hl-nav"><button type="button" class="icon-btn" data-m="-1"${prev?'':' disabled'} aria-label="Previous month">‹</button><b>${first.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><button type="button" class="icon-btn" data-m="1"${next?'':' disabled'} aria-label="Next month">›</button></div>
-      ${habitLogCalendar(h,m,t,fix)}
+      ${habitLogCalendar(h,m,t)}
       <div class="hl-key"><span><i class="hs-done"></i>Done</span><span><i class="hs-miss"></i>Missed</span><span><i class="hs-off"></i>Day off</span></div>
       <p class="hl-missed">${habitLogMissed(s)}</p>
       <p class="faint fs-75">Forgot to tick it? Tap a day from the past week to fix it.</p>`};
   sheet(`<div class="hl-head"><span class="hr-ic">${esc(h.emoji)}</span><div class="minw-0"><h3>${esc(h.name)}</h3><div class="faint fs-75">${daysLabel(h.days)}</div></div></div><div class="hl-body">${body()}</div>
     <div class="acts"><button type="button" class="btn ghost" data-x="edit">Edit habit</button><button type="button" class="btn" data-close>Done</button></div>`,null,
     (f,close)=>{const b=f.querySelector('.hl-body');
-      const redraw=sel=>{b.innerHTML=body();const n=sel&&b.querySelector(sel);if(n)n.focus()};
+      const redraw=sel=>{b.innerHTML=body();const n=b.querySelector(sel);if(n)n.focus()};
       f.addEventListener('click',e=>{const mb=e.target.closest('[data-m]');
         if(mb){m=addMonths(m+'-01',Number(mb.dataset.m),1).slice(0,7);redraw(`.hl-nav [data-m="${mb.dataset.m}"]`);return}
         const db=e.target.closest('button.hl-d[data-k]');if(db){toggleDaily(h.id,db.dataset.k);if(!getHabit(h.id))return close();s=habitLogSummary(h);redraw(`[data-k="${db.dataset.k}"]`);return}
         if(e.target.closest('[data-x=edit]')){close();openComposer('daily',{item:h})}})})}
 const DAY_ORDER=[1,2,3,4,5,6,0];
 function daysLabel(d){if(!d||!d.length||d.length===7)return'Every day';const j=[...d].sort().join();if(j==='1,2,3,4,5')return'Weekdays';if(j==='0,6')return'Weekends';return DAY_ORDER.filter(x=>d.includes(x)).map(x=>WDS[x]).join(', ')}
-// The state change on its own: one entry in the day's log, and the matching XP/gold. Returns whether it changed.
+// Tick or untick one day and adjust XP/gold. Returns whether it changed.
 function setDailyDone(h,day,done){
   const list=S.log[day]||[],i=list.findIndex(e=>e.type==='daily'&&e.habitId===h.id);
   if(done===(i>=0))return false;
