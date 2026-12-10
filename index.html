@@ -240,59 +240,279 @@ function defaultState(){const t=dkey(),attributes=defAttrs();return{
   purchases:[],log:{},events:[],habits:[],
   settings:{work:25,short:5,long:15,penalty:5,sound:true,alarmWork:'arcade',alarmBreak:'chime',volume:70,remind:{on:false,blocks:'0',quests:'480',timer:true}},
   timer:null}}
+function migrateTimer(){const t=T();if(t.questId&&!t.skillId){const q=findNode(t.questId);if(q&&q.node.skillId)t.skillId=q.node.skillId}}
 let S=null;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||typeof S!=='object'||!Array.isArray(S.skills))S=defaultState();
 else{const d=defaultState();S={...d,...S,settings:{...d.settings,...(S.settings||{})}}}
-function migrate(){if(!Array.isArray(S.attributes))S.attributes=defAttrs();if(!S.radarFloat||typeof S.radarFloat!=='object')S.radarFloat={on:false,min:false,x:null,y:null,mode:'attrs'};S.radarFloat.mode='attrs';if(!S.log||typeof S.log!=='object')S.log={};for(const s of S.skills){if(!Array.isArray(s.attrs))s.attrs=[];if(!s.asc||typeof s.asc!=='object')s.asc={}}if(!Array.isArray(S.trees))S.trees=[];if(!Array.isArray(S.events))S.events=[];if(!Array.isArray(S.habits))S.habits=[];if(!S.settings.remind||typeof S.settings.remind!=='object')S.settings.remind={on:false,blocks:'0',quests:'480',timer:true}}
+function migrate(){if(!Array.isArray(S.attributes))S.attributes=defAttrs();if(!S.radarFloat||typeof S.radarFloat!=='object')S.radarFloat={on:false,min:false,x:null,y:null,mode:'attrs'};S.radarFloat.mode='attrs';if(!S.log||typeof S.log!=='object')S.log={};for(const s of S.skills){if(!Array.isArray(s.attrs))s.attrs=[];if(!s.asc||typeof s.asc!=='object')s.asc={}}if(!Array.isArray(S.trees))S.trees=[];if(!Array.isArray(S.events))S.events=[];if(!Array.isArray(S.habits))S.habits=[];if(!S.settings.remind||typeof S.settings.remind!=='object')S.settings.remind={on:false,blocks:'0',quests:'480',timer:true};for(const q of S.tasks||[]){if(q.skillId==null)q.skillId=null;if(q.minutes==null)q.minutes=0}}
 migrate();
 let saveT=0;
 function persistLocal(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},120)}
 function save(){S._u=Date.now();persistLocal();schedulePush();schedulePushSync()}
-const UI={view:'home',calDate:null,calView:null,cvTop:null,timerMode:'pomo',today:dkey(),radarMode:'skills',decide:'dice',dice:null,coin:{a:'',b:'',result:null},rolling:false,treeId:null,drafts:{},fresh:null};
+const UI={view:'home',calDate:null,calView:null,cvTop:null,timerMode:'pomo',today:dkey(),radarMode:'skills',decide:'dice',dice:null,coin:{a:'',b:'',result:null},rolling:false,treeId:null,drafts:{},fresh:null,hist:[],scrollPos:{},prevView:null};
 
 const getSkill=id=>S.skills.find(s=>s.id===id);
+// Raw append. The app writes through DayLog; this is the module's own writer (tests seed with it).
 function addLog(entry,day=dkey()){const e={id:uid(),t:Date.now(),...entry};(S.log[day]||(S.log[day]=[])).push(e);return e}
-const doneOn=(sid,day)=>(S.log[day]||[]).some(e=>e.skillId===sid&&(e.type==='habit'||e.type==='time'));
+
+/* ---------- day log: every entry, the balance it moves, and its reversal ---------- */
+// One deep module owns entries, pay and reversal. Callers say what happened; the module updates the
+// entry-local state and returns events for presentDayLog to show. No DOM in here.
+const DayLog=(()=>{
+  const EDIT={time:1,habit:1,daily:1,task:1,goalcheck:1};
+  const dayList=day=>S.log[day]||(S.log[day]=[]);
+  const refOf=(kind,e)=>kind==='daily'?e.habitId:kind==='goalcheck'?e.treeId:kind==='task'?e.taskId:e.skillId;
+  const habitId=x=>x&&typeof x==='object'?x.id:x;
+  const dayOf=e=>{for(const k in S.log)if((S.log[k]||[]).indexOf(e)>=0)return k;return null};
+  function entries(day){return (S.log[day]||[]).slice().sort((a,b)=>(a.t||0)-(b.t||0))}
+  function find(kind,x,day=dkey()){return (S.log[day]||[]).find(e=>e.type===kind&&refOf(kind,e)===x)||null}
+  function skillDone(sid,day=dkey()){return!!(find('habit',sid,day)||find('time',sid,day))}
+  function habitDone(x,day=dkey()){return!!find('daily',habitId(x),day)}
+  function goalChecked(id,day=dkey()){return!!find('goalcheck',id,day)}
+  function goalWorked(id,ids,day=dkey()){return(S.log[day]||[]).some(e=>(e.type==='goalcheck'&&e.treeId===id)||((e.type==='habit'||e.type==='time')&&ids.includes(e.skillId)))}
+  function focusEntries(day=dkey()){return(S.log[day]||[]).filter(e=>e.type==='focus')}
+  function focusDone(day=dkey()){return focusEntries(day).some(e=>e.ok&&e.minutes>=5)}
+  function sessions(sid,limit=20){const rows=[];for(const k of Object.keys(S.log).sort().reverse()){for(const e of (S.log[k]||[]).filter(x=>x.type==='time'&&x.skillId===sid).sort((a,b)=>(b.t||0)-(a.t||0)))rows.push({day:k,entry:e});if(rows.length>=limit)break}return rows.slice(0,limit)}
+  function firstSkillDay(sid){let first=null;for(const k in S.log)if((S.log[k]||[]).some(e=>e.skillId===sid&&(e.type==='habit'||e.type==='time'))&&(!first||k<first))first=k;return first}
+  function count(kind,day=dkey()){return(S.log[day]||[]).filter(e=>e.type===kind).length}
+  function tally(from,to){const r={tasks:0,habits:0,minutes:0,xp:0};for(const k in S.log){if(k<from||k>to)continue;for(const e of S.log[k]){if(e.type==='task')r.tasks++;if(e.type==='daily')r.habits++;if(e.type==='time')r.minutes+=e.minutes||0;if(e.xp>0)r.xp+=e.xp}}return r}
+  function describe(e){const sk=getSkill(e.skillId);if(e.type==='time')return`${esc(sk?sk.name:'Skill')} · ${e.minutes} min <span class="faint">(${esc(e.title||'')})</span>`;if(e.type==='habit')return`${esc(sk?sk.name:'Habit')} · checked in`;return esc(e.title||'')}
+  function icon(e){return e.type==='goalcheck'?((S.trees.find(t=>t.id===e.treeId)||{}).emoji||'🎯'):e.type==='ascend'?'🏅':e.type==='tree'?'🌳':e.type==='task'?'⚔️':e.type==='purchase'?'🛍️':e.type==='penalty'?'💔':e.type==='daily'?(getHabit(e.habitId)?.emoji||'✅'):(getSkill(e.skillId)?.emoji||'✦')}
+  function canAmend(e){return!!(e&&EDIT[e.type])}
+  function canRevoke(e){return!!(e&&EDIT[e.type])}
+
+  function pay(xp,gold){
+    const before=levelInfo(S.xp).level;
+    S.xp=Math.max(0,S.xp+(xp||0));S.gold=Math.max(0,S.gold+(gold||0));
+    const after=levelInfo(S.xp).level;
+    return after>before?[{type:'level',from:before,to:after}]:[];
+  }
+  const payMsg=e=>`${e.xp>=0?'+':''}${e.xp} XP  ·  ${e.gold>=0?'+':''}${e.gold} 🪙`;
+  function penaltyOf(sk,day){return(S.log[day]||[]).find(e=>e.type==='penalty'&&e.skillId===sk.id)||null}
+  function takePenalty(sk,day){const p=penaltyOf(sk,day);if(!p)return null;const l=S.log[day]||[],i=l.indexOf(p);if(i>=0)l.splice(i,1);return p}
+
+  function taskState(node,day,rev){
+    rev.before={done:!!node.done,doneDay:node.doneDay,due:node.due,kids:JSON.stringify(node.children||[])};
+    if(node.rep){
+      let nx=repNext(node.rep,node.due||day);for(let i=0;i<4000&&nx<=day;i++)nx=repNext(node.rep,nx);
+      node.due=nx;resetDone(node.children||[]);
+      rev.after={due:node.due,kids:JSON.stringify(node.children||[])};
+    }else{node.done=true;node.doneDay=day}
+  }
+  function undotask(e,day){
+    const f=findNode(e.taskId),node=f&&f.node;if(!node)return;
+    const r=e.rev||{},b=r.before;
+    if(node.rep){
+      if(b&&(!r.after||node.due===r.after.due)){node.due=b.due;node.children=JSON.parse(b.kids||'[]')}
+    }else if(node.done&&node.doneDay===day){node.done=false;delete node.doneDay}
+  }
+  function redotask(e,day){
+    const f=findNode(e.taskId),node=f&&f.node;if(!node)return;
+    const b=e.rev&&e.rev.before;
+    if(node.rep){
+      if(!b)return;let nx=repNext(node.rep,b.due||day);for(let i=0;i<4000&&nx<=day;i++)nx=repNext(node.rep,nx);
+      node.due=nx;resetDone(node.children||[]);
+    }else{node.done=true;node.doneDay=day}
+  }
+  const chainEvent=(c,name,emoji,was,pb)=>({type:'chain',name,emoji,chain:c,wasDone:was,prevBest:pb});
+
+  // Each row: what makes a valid entry, what it earns, the state it moves, and the feedback it asks for.
+  const KINDS={
+    time:{
+      edit:1,
+      check(e){const sk=getSkill(e.skillId);e.minutes=Math.round((e.minutes||0)*10)/10;return!!sk&&e.minutes>=1},
+      amount(e){const sk=getSkill(e.skillId);return{xp:Math.round(e.minutes*XP_PER_MIN*rankInfo(sk).mult),gold:Math.round(e.minutes/MIN_PER_GOLD)}},
+      before(e,d){return{r0:rankInfo(getSkill(e.skillId)),was:skillDone(e.skillId,d),pb:chainInfo(e.skillId).best}},
+      apply(e){getSkill(e.skillId).minutes+=e.minutes},
+      after(e,d,rev){const p=takePenalty(getSkill(e.skillId),d);if(p){rev.penalty=p.gold||0;return pay(0,-(p.gold||0))}return[]},
+      effects(e,d,rev,ctx){const sk=getSkill(e.skillId),r1=rankInfo(sk),out=[{type:'toast',msg:`${sk.emoji} ${e.minutes} min · +${e.xp} XP · +${e.gold} 🪙`},chainEvent(skillChain(sk),sk.name,sk.emoji,ctx.was,ctx.pb)];
+        if(r1.i>ctx.r0.i)out.push({type:'rankup',name:sk.name,rank:r1.name,delay:900});
+        if(r1.gated&&!ctx.r0.gated)out.push({type:'quest',skillId:sk.id,quest:r1.quest,delay:1200});
+        return out},
+      undo(e){const sk=getSkill(e.skillId);if(sk)sk.minutes=Math.max(0,sk.minutes-e.minutes)},
+      redo(e){const sk=getSkill(e.skillId);if(sk)sk.minutes+=e.minutes},
+    },
+    habit:{
+      edit:1,
+      check(e,d){return!!getSkill(e.skillId)&&!find('habit',e.skillId,d)},
+      amount(e){return{xp:Math.round(HABIT_XP*rankInfo(getSkill(e.skillId)).mult),gold:HABIT_GOLD}},
+      before(e,d){return{was:skillDone(e.skillId,d),pb:chainInfo(e.skillId).best}},
+      effects(e,d,rev,ctx){const sk=getSkill(e.skillId);return[{type:'toast',msg:payMsg(e)},{type:'vibrate',ms:15},chainEvent(skillChain(sk),sk.name,sk.emoji,ctx.was,ctx.pb)]},
+    },
+    daily:{
+      edit:1,
+      check(e,d){const h=getHabit(e.habitId);return!!h&&habitDue(h,d)&&!find('daily',e.habitId,d)},
+      amount(){return{xp:DAILY_XP,gold:DAILY_GOLD}},
+    },
+    task:{
+      edit:1,
+      check(e){const f=findNode(e.taskId);return!!f&&(f.node.rep||!f.node.done)},
+      amount(e){const f=findNode(e.taskId),d=DIFF[f.node.diff]||DIFF.easy;return{xp:d.xp,gold:d.gold}},
+      apply(e,d,rev){taskState(findNode(e.taskId).node,d,rev)},
+      effects(e){return[{type:'toast',msg:payMsg(e)},{type:'vibrate',ms:15}]},
+      undo(e,d){undotask(e,d)},
+      redo(e,d){redotask(e,d)},
+    },
+    goalcheck:{
+      edit:1,
+      check(e,d){return!!S.trees.find(t=>t.id===e.treeId)&&!find('goalcheck',e.treeId,d)},
+      amount(){return{xp:HABIT_XP,gold:HABIT_GOLD}},
+      before(e,d){const tr=S.trees.find(t=>t.id===e.treeId);return{was:tr&&goalDoneOn(tr,d),pb:tr?chainCalc(goalChain(tr)).best:0}},
+      effects(e,d,rev,ctx){const tr=S.trees.find(t=>t.id===e.treeId);return[{type:'toast',msg:payMsg(e)},{type:'vibrate',ms:15},chainEvent(goalChain(tr),tr.goal,tr.emoji,ctx.was,ctx.pb)]},
+    },
+    tree:{},
+    ascend:{},
+    penalty:{},
+    purchase:{},
+    focus:{},
+  };
+
+  function record(kind,data={},day=dkey(),opts={}){
+    const rule=KINDS[kind];if(!rule)return{entry:null,events:[]};
+    const e={id:uid(),t:Date.now(),...data,type:kind};
+    if(rule.check&&!rule.check(e,day))return{entry:null,events:[]};
+    const ctx=rule.before?rule.before(e,day):{};
+    const amt=rule.amount?rule.amount(e,day):{xp:e.xp||0,gold:e.gold||0};
+    e.xp=amt.xp;e.gold=amt.gold;
+    const rev={};
+    if(rule.apply)rule.apply(e,day,rev);
+    dayList(day).push(e);
+    let events=pay(e.xp,e.gold);
+    if(rule.after)events=events.concat(rule.after(e,day,rev)||[]);
+    if(EDIT[kind])e.rev=rev;
+    if(rule.effects&&opts.feedback!==false)events=events.concat(rule.effects(e,day,rev,ctx));
+    if(EDIT[kind])events.push({type:'checkTrees'});
+    return{entry:e,events};
+  }
+
+  function summary(e){
+    if(e.type==='time')return`${e.minutes} min`;
+    if(e.type==='habit')return'check-in';
+    if(e.type==='daily'){const h=getHabit(e.habitId);return h?h.name:(e.title||'habit')}
+    return e.title||e.type;
+  }
+
+  function revoke(entry,opts={}){
+    const day=dayOf(entry);if(day==null)return{entry:null,events:[],undo:null};
+    const l=S.log[day]||[],at=l.indexOf(entry);if(at<0)return{entry:null,events:[],undo:null};
+    const rule=KINDS[entry.type]||{};
+    l.splice(at,1);
+    const rev=entry.rev||{};
+    if(rule.undo)rule.undo(entry,day);
+    let events=pay(-(entry.xp||0),-(entry.gold||0));
+    let penalty=null;
+    if(entry.type==='time'&&rev.penalty){
+      const sk=getSkill(entry.skillId);
+      penalty=addLog({type:'penalty',skillId:entry.skillId,xp:0,gold:rev.penalty,title:`Missed ${sk?sk.name:'skill'}`},day);
+      events=events.concat(pay(0,rev.penalty));
+    }
+    const undo={entry,day,at,penalty};
+    if(EDIT[entry.type]&&opts.feedback!==false)events.push({type:'action',msg:`Removed: ${summary(entry)}`,label:'Undo',undo:()=>restore(undo)});
+    return{entry,events,undo};
+  }
+
+  function restore(u){
+    if(!u||!u.entry)return{entry:null,events:[]};
+    const e=u.entry,day=u.day,l=dayList(day);
+    if(l.includes(e))return{entry:e,events:[]};
+    l.splice(Math.min(u.at,l.length),0,e);
+    const rule=KINDS[e.type]||{};
+    if(rule.redo)rule.redo(e,day);
+    let events=pay(e.xp||0,e.gold||0);
+    if(u.penalty){const i=l.indexOf(u.penalty);if(i>=0){l.splice(i,1);events=events.concat(pay(0,-(u.penalty.gold||0)))}}
+    if(EDIT[e.type])events.push({type:'checkTrees'});
+    return{entry:e,events};
+  }
+
+  function amend(entry,changes={},opts={}){
+    const kind=entry.type,rule=KINDS[kind];
+    if(!rule||!EDIT[kind])return{entry:null,events:[]};
+    const day=dayOf(entry);if(day==null)return{entry:null,events:[]};
+    if(kind==='time')return amendTime(entry,day,changes,opts);
+    const xp=changes.xp!=null?changes.xp:(entry.xp||0),gold=changes.gold!=null?changes.gold:(entry.gold||0);
+    let events=pay(xp-(entry.xp||0),gold-(entry.gold||0));
+    if(changes.title!=null)entry.title=changes.title;
+    entry.xp=xp;entry.gold=gold;
+    events.push({type:'checkTrees'});
+    return{entry,events};
+  }
+  function amendTime(e,day,ch,opts){
+    const sk=getSkill(ch.skillId||e.skillId),oldSk=getSkill(e.skillId);
+    if(!sk)return{entry:null,events:[]};
+    const m=Math.round((ch.minutes!=null?ch.minutes:e.minutes)*10)/10,nd=ch.day||day;
+    if(!(m>=1&&m<=1440)||!/^\d{4}-\d\d-\d\d$/.test(nd)||nd>dkey())return{entry:null,events:[]};
+    const moved=oldSk!==sk,dayMoved=nd!==day,r0=rankInfo(sk);
+    const was=(S.log[nd]||[]).some(x=>x!==e&&(x.type==='habit'||x.type==='time')&&x.skillId===sk.id),pb=chainInfo(sk.id).best;
+    const xp=moved?Math.round(m*XP_PER_MIN*r0.mult):Math.round((e.xp||0)*m/e.minutes),gold=Math.round(m/MIN_PER_GOLD);
+    let dx=0,dg=0,events=[];
+    // put back a penalty this session had refunded before it leaves the old day/skill
+    if((dayMoved||moved)&&e.rev&&e.rev.penalty){
+      const base=oldSk||sk;
+      if(!takePenalty(base,day))addLog({type:'penalty',skillId:base.id,xp:0,gold:e.rev.penalty,title:`Missed ${base.name}`},day);
+      dg+=e.rev.penalty;e.rev.penalty=0;
+    }
+    if(oldSk)oldSk.minutes=Math.max(0,oldSk.minutes-e.minutes);
+    sk.minutes+=m;
+    if(dayMoved){const l=S.log[day]||[],i=l.indexOf(e);if(i>=0)l.splice(i,1);dayList(nd).push(e)}
+    // time now on a penalised day/skill: give that gold back
+    if(dayMoved||moved){
+      const p=takePenalty(sk,nd);
+      if(p){dg-=p.gold||0;e.rev=e.rev||{};e.rev.penalty=p.gold||0}
+    }
+    dx+=xp-(e.xp||0);dg+=gold-(e.gold||0);
+    events=events.concat(pay(dx,dg));
+    Object.assign(e,{skillId:sk.id,minutes:m,xp,gold,t:ch.t!=null?ch.t:e.t});
+    const r1=rankInfo(sk);
+    if(opts.feedback!==false){
+      events.push({type:'toast',msg:`Saved: ${sk.emoji} ${m} min on ${fmtDay(nd)}`});
+      events.push(chainEvent(skillChain(sk),sk.name,sk.emoji,was,pb));
+      if(r1.i>r0.i)events.push({type:'rankup',name:sk.name,rank:r1.name,delay:900});
+      if(r1.gated&&!r0.gated)events.push({type:'quest',skillId:sk.id,quest:r1.quest,delay:1200});
+    }
+    events.push({type:'checkTrees'});
+    return{entry:e,events};
+  }
+
+  return{record,amend,revoke,restore,entries,find,skillDone,habitDone,goalChecked,goalWorked,focusEntries,focusDone,sessions,firstSkillDay,count,tally,describe,icon,canAmend,canRevoke};
+})();
+const doneOn=(sid,day=dkey())=>DayLog.skillDone(sid,day);
 function streak(sid){let d=dkey(),n=0;if(!doneOn(sid,d))d=addDays(d,-1);while(doneOn(sid,d)){n++;d=addDays(d,-1)}return n}
 
-/* ---------- rewards / penalties ---------- */
-function award(xp,gold,silent){
-  const before=levelInfo(S.xp).level;
-  S.xp=Math.max(0,S.xp+xp);S.gold=Math.max(0,S.gold+gold);
-  const li=levelInfo(S.xp);
-  if(li.level>before)celebrate('LEVEL UP',`You reached level ${li.level}`);
-  if(!silent&&(xp||gold))toast(`${xp>=0?'+':''}${xp} XP  ·  ${gold>=0?'+':''}${gold} 🪙`);
-  save();
+// The one adapter that turns DayLog events into toast/celebrate/vibrate/Undo, then saves and redraws.
+function presentEvents(events){
+  for(const ev of events||[]){
+    if(ev.type==='toast')toast(ev.msg,!!ev.bad);
+    else if(ev.type==='celebrate'){const go=()=>celebrate(ev.big,ev.sub);if(ev.delay)setTimeout(go,ev.delay);else go()}
+    else if(ev.type==='vibrate')vibrate(ev.ms);
+    else if(ev.type==='level')celebrate('LEVEL UP',`You reached level ${ev.to}`);
+    else if(ev.type==='rankup')setTimeout(()=>celebrate('RANK UP',`${ev.name} is now ${ev.rank}`),ev.delay||900);
+    else if(ev.type==='quest')setTimeout(()=>{const s=getSkill(ev.skillId);if(s)questReady(s,ev)},ev.delay||1200);
+    else if(ev.type==='chain')chainCheer(ev.name,ev.emoji,ev.chain,ev.wasDone,ev.prevBest);
+    else if(ev.type==='action')toastAction(ev.msg,ev.label||'Undo',()=>presentDayLog(ev.undo()),ev.ms);
+  }
+}
+function presentDayLog(res){
+  if(!res||!res.entry)return;
+  const events=res.events||[];
+  if(events.some(e=>e.type==='checkTrees'))events.push(...checkTrees({present:false}));
+  save();render();
+  presentEvents(events);
 }
 function logTime(sid,minutes,source){
-  const sk=getSkill(sid);minutes=Math.round(minutes*10)/10;if(!sk||minutes<1)return false;
-  const r0=rankInfo(sk);
-  const xp=Math.round(minutes*XP_PER_MIN*r0.mult),gold=Math.round(minutes/MIN_PER_GOLD);
-  const was=doneOn(sid,dkey()),pb=chainInfo(sid).best;
-  sk.minutes+=minutes;
-  addLog({type:'time',skillId:sid,minutes,xp,gold,title:source||'Focus session'});
-  award(xp,gold,true);
-  toast(`${sk.emoji} ${minutes} min · +${xp} XP · +${gold} 🪙`);
-  afterChain(sid,was,pb);
-  const r1=rankInfo(sk);
-  if(r1.i>r0.i)setTimeout(()=>celebrate('RANK UP',`${sk.name} is now ${r1.name}`),900);
-  if(r1.gated&&!r0.gated)setTimeout(()=>questReady(sk,r1),1200);
-  checkTrees();
-  render();return true;
+  const r=DayLog.record('time',{skillId:sid,minutes,title:source||'Focus session'});
+  if(!r.entry)return false;
+  presentDayLog(r);return true;
 }
 function toggleHabit(sid){
-  const day=dkey(),list=S.log[day]||[],i=list.findIndex(e=>e.type==='habit'&&e.skillId===sid);
-  if(i>=0){const e=list.splice(i,1)[0];award(-e.xp,-e.gold)}
-  else{const sk=getSkill(sid),was=doneOn(sid,day),pb=chainInfo(sid).best;const m=rankInfo(sk).mult;const xp=Math.round(HABIT_XP*m);
-    addLog({type:'habit',skillId:sid,xp,gold:HABIT_GOLD,title:'Checked in'});award(xp,HABIT_GOLD);vibrate(15);afterChain(sid,was,pb)}
-  render();
+  const e=DayLog.find('habit',sid,dkey());
+  presentDayLog(e?DayLog.revoke(e):DayLog.record('habit',{skillId:sid,title:'Checked in'}));
 }
 /* ---------- daily habits: a checklist (vitamins, stretch…), separate from skills ---------- */
 // h = {id, name, emoji, days: null (every day) or weekday numbers 0–6, createdAt}. A tick logs {type:'daily', habitId}.
 const getHabit=id=>(S.habits||[]).find(h=>h.id===id);
 const habitDue=(h,k)=>k>=h.createdAt&&(!h.days||!h.days.length||h.days.includes(wdayOf(k)));
-const habitDone=(h,k)=>(S.log[k]||[]).some(e=>e.type==='daily'&&e.habitId===h.id);
+const habitDone=(h,k=dkey())=>DayLog.habitDone(h,k);
 // A habit is a chain with a schedule: due() skips its days off, and its creation day counts.
 const habitStreak=h=>chainCalc(dailyChain(h)).current;
 const habitRate=(h,n=30)=>chainWindow(dailyChain(h),n).rate;
@@ -331,25 +551,19 @@ function habitLogSheet(h){const t=dkey();let m=t.slice(0,7),s=habitLogSummary(h)
         if(e.target.closest('[data-x=edit]')){close();openComposer('daily',{item:h})}})})}
 const DAY_ORDER=[1,2,3,4,5,6,0];
 function daysLabel(d){if(!d||!d.length||d.length===7)return'Every day';const j=[...d].sort().join();if(j==='1,2,3,4,5')return'Weekdays';if(j==='0,6')return'Weekends';return DAY_ORDER.filter(x=>d.includes(x)).map(x=>WDS[x]).join(', ')}
-// Tick or untick one day and adjust XP/gold. Returns whether it changed.
-function setDailyDone(h,day,done){
-  const list=S.log[day]||[],i=list.findIndex(e=>e.type==='daily'&&e.habitId===h.id);
-  if(done===(i>=0))return false;
-  if(!done){const e=list.splice(i,1)[0];award(-e.xp,-e.gold,true);return true}
-  if(!habitDue(h,day))return false;
-  addLog({type:'daily',habitId:h.id,xp:DAILY_XP,gold:DAILY_GOLD,title:`Did ${h.name}`},day);award(DAILY_XP,DAILY_GOLD,true);return true;
-}
 function toggleDaily(id,day=dkey()){
   const h=getHabit(id);if(!h)return;
-  const past=day!==dkey(),was=habitDone(h,day);
-  if(!setDailyDone(h,day,!was))return;
-  if(!was)vibrate(15);
-  if(past)toast(was?`${h.name}: ${fmtDay(day)} unticked`:`${h.emoji} ${h.name} ticked for ${fmtDay(day)} · +${DAILY_XP} XP`);
-  else if(!was){
-    const due=S.habits.filter(x=>habitDue(x,day)),st=habitStreak(h);
-    if(due.length>1&&due.every(x=>habitDone(x,day)))setTimeout(()=>celebrate('ALL DONE',`Every habit for today · +${DAILY_XP} XP`),200);
-    else toast(`${h.emoji} ${h.name} · +${DAILY_XP} XP · +${DAILY_GOLD} 🪙${st>1?` · 🔥 ${st}`:''}`)}
-  save();render()}
+  const past=day!==dkey(),was=DayLog.habitDone(h,day);
+  const r=was?DayLog.revoke(DayLog.find('daily',h.id,day),{feedback:false})
+    :DayLog.record('daily',{habitId:h.id,title:`Did ${h.name}`},day,{feedback:false});
+  if(!r.entry)return;
+  if(was){r.events.push({type:'action',msg:past?`${h.name}: ${fmtDay(day)} unticked`:`Unticked ${h.name}`,label:'Undo',undo:()=>DayLog.restore(r.undo)})}
+  else{vibrate(15);
+    if(past)r.events.push({type:'toast',msg:`${h.emoji} ${h.name} ticked for ${fmtDay(day)} · +${DAILY_XP} XP`});
+    else{const due=S.habits.filter(x=>habitDue(x,day)),st=habitStreak(h);
+      if(due.length>1&&due.every(x=>DayLog.habitDone(x,day)))r.events.push({type:'celebrate',big:'ALL DONE',sub:`Every habit for today · +${DAILY_XP} XP`,delay:200});
+      else r.events.push({type:'toast',msg:`${h.emoji} ${h.name} · +${DAILY_XP} XP · +${DAILY_GOLD} 🪙${st>1?` · 🔥 ${st}`:''}`})}}
+  presentDayLog(r)}
 function deleteDaily(h){const at=S.habits.indexOf(h);if(at<0)return;S.habits.splice(at,1);save();closeComposer(false);render();
   toastAction(`Deleted ${h.name}`,'Undo',()=>{if(getHabit(h.id))return;S.habits.splice(Math.min(at,S.habits.length),0,h);save();render();toast(`Restored ${h.name}`)})}
 function applyPenalties(){
@@ -357,8 +571,8 @@ function applyPenalties(){
   for(const sk of S.skills){
     let d=addDays(sk.penalizedThrough||sk.createdAt,1);
     while(d<=y){
-      if(!doneOn(sk.id,d)){const p=Math.min(S.settings.penalty,S.gold);S.gold-=p;lost+=p;days++;
-        addLog({type:'penalty',skillId:sk.id,xp:0,gold:-p,title:`Missed ${sk.name}`},d)}
+      if(!DayLog.skillDone(sk.id,d)){const p=Math.min(S.settings.penalty,S.gold);lost+=p;days++;
+        DayLog.record('penalty',{skillId:sk.id,gold:-p,title:`Missed ${sk.name}`},d,{feedback:false})}
       d=addDays(d,1)}
     if(!sk.penalizedThrough||sk.penalizedThrough<y)sk.penalizedThrough=y;
   }
@@ -413,7 +627,7 @@ function notify(title,body){try{if(NATIVE||!('Notification' in window)||Notifica
 
 
 /* ---------- timer ---------- */
-function T(){if(!S.timer)S.timer={mode:'pomo',skillId:S.skills[0]?.id||'',running:false,startedAt:0,acc:0,duration:S.settings.work*60000,phase:'work',cycles:0,cdMin:25};return S.timer}
+function T(){if(!S.timer)S.timer={mode:'pomo',skillId:S.skills[0]?.id||'',questId:'',running:false,startedAt:0,acc:0,duration:S.settings.work*60000,phase:'work',cycles:0,cdMin:25};return S.timer}
 const elapsed=()=>{const t=T();return t.acc+(t.running?Date.now()-t.startedAt:0)};
 function timerStart(){const t=T();if(t.running)return;try{audio()}catch(e){}t.running=true;t.startedAt=Date.now();save();pushSyncSoon();render();
   try{if(!NATIVE&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}
@@ -421,14 +635,14 @@ function timerStart(){const t=T();if(t.running)return;try{audio()}catch(e){}t.ru
   try{if(NATIVE&&NATIVE.mobile&&!localStorage.getItem('xplife.liveAsked')){localStorage.setItem('xplife.liveAsked','1');
     NATIVE.notify.allow().then(ok=>{if(ok){liveSig=null;lastLocal='';localSync(true)}}).catch(()=>{})}}catch(e){}}
 function timerPause(){const t=T();if(!t.running)return;t.acc=elapsed();t.running=false;save();pushSyncSoon();render()}
-function timerReset(keepPhase){const t=T();t.running=false;t.acc=0;
+function timerReset(keepPhase){const t=T();t.running=false;t.acc=0;t.questId='';
   if(!keepPhase&&t.mode==='pomo'){t.phase='work'}
   t.duration=t.mode==='pomo'?S.settings[t.phase==='work'?'work':t.phase]*60000:t.mode==='countdown'?t.cdMin*60000:0;save();pushSyncSoon();render()}
 // giveUp: Strict focus failed it (stopping a Pomodoro or countdown early always counts as giving up; a stopwatch round is finished when you stop it)
 function timerStop(giveUp){const t=T(),ms=elapsed();const isWork=t.mode!=='pomo'||t.phase==='work';
   if(isWork&&ms>=60000)petFocus(ms/60000,t.mode==='stopwatch'&&!giveUp,t.skillId);
-  const ok=isWork&&t.skillId&&ms>=60000&&logTime(t.skillId,ms/60000,label(t.mode));
-  if(isWork&&ms>0&&!ok)toast(t.skillId?'Sessions under 1 minute are not logged':'Pick a skill to earn XP from timers');
+  if(t.questId){const q=findNode(t.questId);if(q){const sk=q.node.skillId?getSkill(q.node.skillId):null;const min=Math.round(ms/60000*100)/100;if(min>0){q.node.minutes=(q.node.minutes||0)+min;if(min>=1&&sk)logTime(sk.id,min,`Quest: ${q.node.title}`);}}}
+  else{const ok=isWork&&t.skillId&&ms>=60000&&logTime(t.skillId,ms/60000,label(t.mode));if(isWork&&ms>0&&!ok)toast(t.skillId?'Sessions under 1 minute are not logged':'Pick a skill or quest to earn XP from timers');}
   timerReset()}
 function timerStopOrSkip(){const t=T();if(t.mode==='pomo'&&t.phase!=='work'){t.phase='work';timerReset(true)}else timerStop()}
 /* ---------- pop-out timer: floats over other apps ---------- */
@@ -571,6 +785,7 @@ Object.assign(IC,{
 IC.progress=IC.stats;
 IC.skills=sv('<path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9L3.5 9.2l5.9-.8z"/>');
 IC.pet=sv('<circle cx="6" cy="10" r="2"/><circle cx="10" cy="5.5" r="2"/><circle cx="14" cy="5.5" r="2"/><circle cx="18" cy="10" r="2"/><path d="M12 11c-3 0-6 4.5-6 7 0 1.7 1.3 2.5 3 2.5 1.2 0 2-.6 3-.6s1.8.6 3 .6c1.7 0 3-.8 3-2.5 0-2.5-3-7-6-7z"/>');
+IC.chevron=sv('<path d="M15 18l-6-6 6-6"/>');
 const PAGES={home:'Home',tasks:'Quests',cal:'Calendar',tree:'Goals',skills:'Skills',pet:'Pet',progress:'Progress',shop:'Shop'};
 const BAR=['home','tasks','cal','tree'],MENU=['skills','pet','progress','shop'];   // phone: BAR in the bottom bar, MENU under More
 
@@ -581,8 +796,9 @@ function render(){applyTheme();petTick();
   const cf=cmpFocusSnap();
   const li=levelInfo(S.xp);
   // phones/tablets: ☰ (Progress, Shop, Settings) · XP Life (→ Home) · … Lv and coins at the right; computers keep the gear here
-  $('#hdr').innerHTML=`<button type="button" class="icon-btn hdr-menu" data-act="menu" aria-label="Menu: Skills, Pet, Progress, Shop and Settings">${IC.menu}</button>
+  $('#hdr').innerHTML=`${UI.hist.length?`<button type="button" class="icon-btn hdr-back" data-act="back" aria-label="Go back">${IC.chevron}</button>`:''}<button type="button" class="icon-btn hdr-menu" data-act="menu" aria-label="Menu: Skills, Pet, Progress, Shop and Settings">${IC.menu}</button>
     <button type="button" class="brand" data-act="tab" data-v="home" aria-label="XP Life: go to Home"><i>✦</i><span class="bt">XP Life</span></button>
+    ${UI.treeId?`<span class="bc" style="font-size:.72rem;color:var(--faint);margin:0 10px">Home · Goals · ${esc((S.trees.find(t=>t.id===UI.treeId)||{}).goal||'')}</span>`:''}
     <span class="pill timer hidden" id="tpill" data-act="tab" data-v="home"></span>
     <span class="pill">Lv ${li.level}</span><span class="pill gold">🪙 ${S.gold}</span>
     <button class="icon-btn hdr-gear" data-act="settings" aria-label="Settings" ${SY.uid?`data-sync="${syncState}"`:''}>${IC.gear}</button>`;
@@ -592,10 +808,13 @@ function render(){applyTheme();petTick();
   $('#tabs').innerHTML=Object.entries(PAGES).filter(([k])=>k!=='pet'||petUnlocked()).map(([k,l])=>`<button class="${navOn(k)?'on':''} ${BAR.includes(k)?'':'x'}" data-act="tab" data-v="${k}">${IC[k]}<span>${l}</span></button>`).join('')
     +`<button class="set-b" data-act="settings" aria-label="Settings" ${SY.uid?`data-sync="${syncState}"`:''}>${IC.gear}<span>Settings</span></button>`;
   const v=$('#view'),wy=window.scrollY;
+  const viewChanged=UI.prevView!==UI.view;
+  if(viewChanged){if(UI.prevView!=null)UI.scrollPos[UI.prevView]=wy;UI.prevView=UI.view}
   if(UI.view!=='cal')UI.cvTop=null;
   if(UI.view==='timer')UI.view='home';
   if(UI.view!=='tree'||!UI.treeId){UI.treeSel=null;UI.selMode=false}
   v.innerHTML=(({home:vHome,tasks:vTasks,cal:vCal,shop:vShop,progress:vProgress,decide:vDecide,tree:vTree,pet:vPet,skills:vSkills})[UI.view]||vHome)();
+  if(viewChanged&&UI.view!=='tree')window.scrollTo(0,UI.scrollPos[UI.view]||0);
   if(UI.lenPopEl&&UI.lenPopEl.isConnected)UI.lenPopEl.innerHTML=timerLenHTML();
   document.body.classList.toggle('fit',(UI.view==='tree'&&!!UI.treeId&&S.trees.some(t=>t.id===UI.treeId))||UI.view==='cal');
   if(UI.view==='tree'){mountTree();if(UI.treeId&&window.scrollY!==wy)window.scrollTo(0,wy)}   // redraws never move the page on the tree
@@ -667,10 +886,13 @@ function vSkills(){
 
 function taskHTML(n){
   const kids=n.children||[],dn=kids.filter(k=>k.done).length,sub=isSlot('q:sub:'+n.id),due=n.due?dueInfo(n.due):null,d1=n.desc?n.desc.split('\n')[0]:'';
+  const timing=T().questId===n.id&&T().running;
+  const qt=n.minutes?` <span class="qt">${Math.round(n.minutes*10)/10} min</span>`:'';
   const row=isSlot('q:ed:'+n.id)?slotHTML('q:ed:'+n.id):`<div class="trow ${n.done?'done':''}${glow(n.id)}">
     <button class="tog" data-act="t-open" data-id="${n.id}" aria-label="Expand">${kids.length?(n.open===false?'▸':'▾'):'·'}</button>
     <button class="tcheck" data-act="t-done" data-id="${n.id}" aria-label="Complete">✓</button>
-    <div class="ttitle" data-act="t-edit" data-id="${n.id}"><span class="tt">${esc(n.title)}</span><span class="dtag d-${n.diff}">${DIFF[n.diff].label}</span>${kids.length?`<span class="tcount">${dn}/${kids.length}</span>`:''}${d1?`<span class="tdesc">${esc(d1)}</span>`:''}${due?`<span class="tdue due-${due.c}"${n.rep?` title="${esc(repLabel(n.rep))}"`:''}>📅 ${esc(due.l)}${n.start!=null?' · '+fmtT(n.start):''}${n.rep?' 🔁':''}</span>`:''}</div>
+    ${timing?'<button class="tstop" data-act="t-qt" data-id="'+n.id+'" aria-label="Stop timing">■</button>':'<button class="tstart" data-act="t-qt" data-id="'+n.id+'" aria-label="Start timing">▶</button>'}
+    <div class="ttitle" data-act="t-edit" data-id="${n.id}"><span class="tt">${esc(n.title)}</span>${qt}<span class="dtag d-${n.diff}">${DIFF[n.diff].label}</span>${kids.length?`<span class="tcount">${dn}/${kids.length}</span>`:''}${d1?`<span class="tdesc">${esc(d1)}</span>`:''}${due?`<span class="tdue due-${due.c}"${n.rep?` title="${esc(repLabel(n.rep))}"`:''}>📅 ${esc(due.l)}${n.start!=null?' · '+fmtT(n.start):''}${n.rep?' 🔁':''}</span>`:''}</div>
     <button class="tadd" data-act="t-sub" data-id="${n.id}" aria-label="Add subtask">＋</button></div>`;
   return `<li>${row}${(kids.length&&n.open!==false)||sub?`<ul>${kids.map(taskHTML).join('')}${sub?`<li class="cmp-li">${slotHTML('q:sub:'+n.id)}</li>`:''}</ul>`:''}</li>`}
 const hasDone=l=>l.some(n=>n.done||hasDone(n.children||[]));
@@ -691,19 +913,22 @@ function timerCard(){
   const active=t.running||t.acc>0;
   const phaseLbl=t.mode==='pomo'?({work:'Focus',short:'Short break',long:'Long break'}[t.phase]):t.mode==='stopwatch'?'Stopwatch':'Countdown';
   const sk=getSkill(t.skillId);
-  const rate=sk?Math.round(XP_PER_MIN*rankInfo(sk).mult*10)/10:0;
+  const q=t.questId?findNode(t.questId):null;
+  const qs=q?getSkill(q.node.skillId||'')||null:null;
+  const targetSk=qs||sk;
+  const rate=targetSk?Math.round(XP_PER_MIN*rankInfo(targetSk).mult*10)/10:0;
   const len=t.mode==='pomo'?`${S.settings.work}m focus · ${S.settings.short}m break`:t.mode==='countdown'?`${t.cdMin}m`:'';
   const pop=canPop()?'<button type="button" class="btn ghost t-pop" data-act="t-pop" aria-label="Pop out the timer" title="Pop out: keep the timer on screen while you use other apps">⧉</button>':'';
   return `<div class="card timer-card">
     <div class="seg">${[['pomo','Pomodoro'],['stopwatch','Stopwatch'],['countdown','Countdown']].map(([k,l])=>`<button class="${t.mode===k?'on':''}" data-act="t-mode" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="ring"><svg viewBox="0 0 260 260" shape-rendering="crispEdges" aria-hidden="true"><g id="tm-ring">${TICKS}</g></svg>
       <div class="tt">${petAlive(S.pet)&&active&&(t.mode!=='pomo'||t.phase==='work')?`<span class="tt-pet" id="tt-pet">${petFig(S.pet,{size:48,crack:S.pet.hatched?0:Math.min(4,Math.floor(elapsed()/75000))})}</span>`:''}<span>${phaseLbl}</span><b id="tm-time">00:00</b>${t.mode==='pomo'?`<span class="fs-75">${'●'.repeat(t.cycles%4)}${'○'.repeat(4-t.cycles%4)}</span>`:''}</div></div>
-    ${active?'':`<div class="t-chips">${len?`<button type="button" class="chip t-chip" data-act="t-len" aria-haspopup="dialog"><i class="ce">⏱</i>${len} ▾</button>`:''}<button type="button" class="chip t-chip" data-act="t-sk" aria-haspopup="menu">${sk?`<i class="ce">${esc(sk.emoji)}</i>${esc(sk.name)}`:'<i class="ce">✦</i>No skill'} ▾</button></div>`}
+    ${active?'':`<div class="t-chips">${len?`<button type="button" class="chip t-chip" data-act="t-len" aria-haspopup="dialog"><i class="ce">⏱</i>${len} ▾</button>`:''}<button type="button" class="chip t-chip" data-act="t-sk" aria-haspopup="menu">${targetSk?`<i class="ce">${esc(targetSk.emoji)}</i>${esc(targetSk.name)}${q?' · Quest: '+esc(q.node.title):''}`:`<i class="ce">✦</i>No skill or quest picked`} ▾</button></div>`}
     <div class="t-ctrl">
       ${t.running?`<button class="btn" data-act="t-pause">Pause</button>`:`<button class="btn" data-act="t-start">${t.acc>0?'Resume':'Start'}</button>`}
       ${active?`<button class="btn ghost" data-act="t-stop">${t.mode==='pomo'&&t.phase!=='work'?'Skip break':'Stop & log'}</button><button class="btn ghost" data-act="t-reset">Discard</button>`:''}${pop}
     </div>
-    ${active?`<button type="button" class="t-rate" data-act="t-sk">${sk?`${esc(sk.emoji)} ${esc(sk.name)} · ${rate} XP/min`:'No skill picked: tap to pick one and earn XP'}</button>`:''}
+    ${active?`<button type="button" class="t-rate" data-act="t-sk">${targetSk?`${esc(targetSk.emoji)} ${esc(targetSk.name)}${q?' · timing '+esc(q.node.title):''} · ${rate} XP/min`:'No skill or quest picked: tap to pick one and earn XP'}</button>`:''}
   </div>`;
 }
 // The timer's length menu (Pomodoro lengths or a countdown) and its habit menu, opened from the chips under the dial.
@@ -714,8 +939,9 @@ function timerLenHTML(){const t=T();
     <div class="mn-foot">A long break comes after every 4 focus rounds.</div>`}
 function timerLenPop(anchor){popover(anchor,timerLenHTML(),el=>{UI.lenPopEl=el},{cls:'menu tlen',label:'Timer length',onClose:()=>{UI.lenPopEl=null}})}
 function timerSkillPop(anchor){const t=T();
-  popover(anchor,mi('','<i>✦</i>','No skill','',!t.skillId)+S.skills.map(s=>mi(s.id,`<i>${esc(s.emoji)}</i>`,esc(s.name),`${rankInfo(s).name} · ×${rankInfo(s).mult}`,s.id===t.skillId)).join('')+`<div class="mn-foot">Time on the timer earns XP for this skill, and 1 🪙 per ${MIN_PER_GOLD} min.</div>`,
-    (el,close)=>el.addEventListener('click',e=>{const b=e.target.closest('.mi');if(!b)return;T().skillId=b.dataset.v;save();close();render()}),{cls:'menu',label:'Skill for this session'})}
+  const quests=openQuests();
+  popover(anchor,mi('','<i>✦</i>','None','',!t.skillId&&!t.questId)+S.skills.map(s=>mi(s.id,`<i>${esc(s.emoji)}</i>`,esc(s.name),`Skill · ${rankInfo(s).name} · ×${rankInfo(s).mult}`,s.id===t.skillId)).join('')+quests.map(q=>mi('q:'+q.id,`<i class="ce">${esc(q.emoji||'📋')}</i>`,esc(q.title),`Quest · ${q.minutes||0} min logged${q.skillId?' · '+getSkill(q.skillId)?.name||'':''}`,q.id===t.questId)).join('')+`<div class="mn-foot">Time on the timer earns XP for this skill, and 1 🪙 per ${MIN_PER_GOLD} min.</div>`,
+    (el,close)=>el.addEventListener('click',e=>{const b=e.target.closest('.mi');if(!b)return;if(b.dataset.v.startsWith('q:')){const qid=b.dataset.v.slice(2);const q=findNode(qid);if(q){t.questId=qid;t.skillId=q.skillId||'';}}else{t.questId='';t.skillId=b.dataset.v;}save();close();render()}),{cls:'menu',label:'Skill or quest for this session'})}
 
 /* ---------- calendar: plan your time in blocks (day, week, month, year), like Google Calendar ---------- */
 // S.events: {id,title,date,start,end,allDay?,color?,skillId?,rep?,desc?}. start/end are minutes after midnight (15-minute steps).
@@ -821,11 +1047,9 @@ function questPop(anchor,id){const f=findNode(id);if(!f)return;const n=f.node,du
   (el,close)=>{el.querySelector('[data-p=done]').onclick=()=>{close();toggleTask(id)};
     el.querySelector('[data-p=open]').onclick=()=>{close();UI.view='tasks';render();window.scrollTo(0,0);const g=findNode(id);if(g)openComposer('quest',{item:g.node})}},{label:'Quest'})}
 /* the day's log (what you actually did), with ✎ to fix an entry */
-function dayLogHTML(day){const today=dkey(),ents=(S.log[day]||[]).slice().sort((a,b)=>a.t-b.t),missSel=S.skills.filter(s=>day>s.createdAt&&day<today&&!doneOn(s.id,day));
-  const icon=e=>e.type==='goalcheck'?((S.trees.find(t=>t.id===e.treeId)||{}).emoji||'🎯'):e.type==='ascend'?'🏅':e.type==='tree'?'🌳':e.type==='task'?'⚔️':e.type==='purchase'?'🛍️':e.type==='penalty'?'💔':e.type==='daily'?(getHabit(e.habitId)?.emoji||'✅'):(getSkill(e.skillId)?.emoji||'✦');
-  const desc=e=>{const sk=getSkill(e.skillId);if(e.type==='time')return`${esc(sk?.name||'Skill')} · ${e.minutes} min <span class="faint">(${esc(e.title)})</span>`;if(e.type==='habit')return`${esc(sk?.name||'Habit')} · checked in`;return esc(e.title)};
+function dayLogHTML(day){const today=dkey(),ents=DayLog.entries(day),missSel=S.skills.filter(s=>day>s.createdAt&&day<today&&!DayLog.skillDone(s.id,day));
   return`${missSel.map(s=>`<div class="e"><span>💔</span><span>Skipped ${esc(s.name)}</span></div>`).join('')}
-    ${ents.map(e=>`<div class="e"><span>${icon(e)}</span><span>${desc(e)}</span>${LOG_EDIT.includes(e.type)?`<button type="button" class="log-ed" data-act="log-edit" data-v="${day}" data-id="${e.id}" aria-label="Edit this entry" title="Edit">✎</button>`:''}<span class="v">${e.xp?`<span class="c-accent2">${e.xp>0?'+':''}${e.xp} XP</span><br>`:''}${e.gold?`<span style="color:${e.gold<0?'var(--danger)':'var(--gold)'}">${e.gold>0?'+':''}${e.gold} 🪙</span>`:''}</span></div>`).join('')}
+    ${ents.map(e=>`<div class="e"><span>${DayLog.icon(e)}</span><span>${DayLog.describe(e)}</span>${DayLog.canAmend(e)?`<button type="button" class="log-ed" data-act="log-edit" data-v="${day}" data-id="${e.id}" aria-label="Edit this entry" title="Edit">✎</button>`:''}<span class="v">${e.xp?`<span class="c-accent2">${e.xp>0?'+':''}${e.xp} XP</span><br>`:''}${e.gold?`<span style="color:${e.gold<0?'var(--danger)':'var(--gold)'}">${e.gold>0?'+':''}${e.gold} 🪙</span>`:''}</span></div>`).join('')}
     ${!ents.length&&!missSel.length?'<div class="faint cal-empty">Nothing logged this day.</div>':''}`}
 function dayLogSheet(day){sheet(`<h3>Day log</h3><div class="muted fs-82">${parseKey(day).toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</div>
     <div class="entries daylog" data-day="${day}">${dayLogHTML(day)}</div><div class="acts"><button type="button" class="btn ghost" data-x="addsess"${day>dkey()?' disabled':''}>+ Add a session</button><button type="button" class="btn" data-close>Done</button></div>`,null,
@@ -936,7 +1160,7 @@ function petMigrate(){if(!S||S.petV>=2)return;let g=0;const b=S.petBag||{},o=S.p
   for(const k of ['berry','cake','feather'])if(b[k]>0){g+=b[k]*PET_RETIRED[k];delete b[k]}
   if(o.ball)g+=PET_RETIRED.ball;for(const k of [...(o.hats||[]),...(o.rooms||[])])g+=PET_RETIRED[k]||0;
   delete S.petOwned;if(S.pet){S.pet.hat=null;S.pet.room=null}S.petV=2;
-  if(g){S.gold+=g;addLog({type:'purchase',title:'Pet shop refund: hats, rooms, toys and feathers are gone',xp:0,gold:g});setTimeout(()=>toast(`🪙 +${fmtNum(g)} gold: the pet shop now sells just meals, snacks and medicine`),900)}
+  if(g){DayLog.record('purchase',{title:'Pet shop refund: hats, rooms, toys and feathers are gone',gold:g});setTimeout(()=>toast(`🪙 +${fmtNum(g)} gold: the pet shop now sells just meals, snacks and medicine`),900)}
   return true}
 const petNeed=L=>20+10*L;   // focus minutes from pet level L to L+1
 function petLevel(xp){let L=1,x=xp||0;while(x>=petNeed(L)){x-=petNeed(L);L++}return{level:L,into:Math.floor(x),need:petNeed(L),pct:x/petNeed(L)}}
@@ -945,7 +1169,7 @@ function petStage(p){if(!p||!p.hatched)return 0;const L=petLevel(p.xp).level;ret
 const petAlive=p=>!!p&&!p.dead;
 function petAsleep(ms){const s=PS(),d=new Date(ms),m=d.getHours()*60+d.getMinutes();return s.bed>s.wake?(m>=s.bed||m<s.wake):(m>=s.bed&&m<s.wake)}
 const hash01=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return((h>>>0)%10000)/10000};
-const focusedOn=k=>(S.log[k]||[]).some(e=>e.type==='focus'&&e.ok&&e.minutes>=5);
+const focusedOn=k=>DayLog.focusDone(k);
 function newPet(species,name){const now=Date.now();return{id:uid(),species,name:(String(name||'').trim()||PET_SP[species].name).slice(0,20),born:now,hatched:null,at:now,
   xp:0,full:4,joy:4,hp:4,weight:5,poop:0,poopSince:null,sick:false,sickT:0,hungerT:0,joyT:0,poopT:0,mistakes:0,patAt:0,light:true,asleep:false,
   zero:{},marks:{},checkedThrough:addDays(dkey(),-1),miss:0,dead:null,games:{d:'',n:0},focusMin:0,form:null,mood:null}}
@@ -1189,7 +1413,7 @@ function petAlbumHTML(){const tab=UI.albumTab||'stars',rg=UI.petRange||'week';
         <div><b>${esc(e.name)}</b> <span class="faint fs-78">${PET_SP[e.species]?PET_SP[e.species].kind:''} · Lv ${lv}</span><br><span class="faint fs-78">${e.live?'With you now':`${new Date(e.hatched||e.born).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})} – ${new Date(e.died).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})} · ${e.cause==='missed'?'missed days':'sickness'}`} · ${fmtH(e.focusMin||0)} focus</span></div></div>`}).join('')||'<p class="muted">No pets yet.</p>'}
   else{const t=dkey(),from=rg==='day'?t:rg==='week'?weekStart(t):rg==='month'?t.slice(0,8)+'01':t.slice(0,5)+'01-01';
     const days=[];for(let d=from;d<=t;d=addDays(d,1))days.push(d);
-    const ents=k=>(S.log[k]||[]).filter(e=>e.type==='focus');
+    const ents=k=>DayLog.focusEntries(k);
     const star=(e,k)=>{const sk=getSkill(e.skillId),tip=`${e.ok?'Finished':'Gave up'} · ${e.minutes} min${sk?` · ${sk.name}`:''} · ${fmtDay(k)} ${new Date(e.t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}`;
       return`<button type="button" class="star-b" data-act="pet-star" data-v="${esc(tip)}" title="${esc(tip)}" aria-label="${esc(tip)}"><img src="${starArt(!!e.ok)}" alt=""></button>`};
     const all=days.flatMap(k=>ents(k)),ok=all.filter(e=>e.ok),mins=ok.reduce((a,e)=>a+e.minutes,0);
@@ -1203,7 +1427,7 @@ function petAlbumHTML(){const tab=UI.albumTab||'stars',rg=UI.petRange||'week';
 
 /* focus rounds: finished ones feed the pet's XP; giving up (or leaving in Strict mode) makes it sad */
 function petFocus(min,ok,skillId){min=Math.round(min*10)/10;if(min<1)return;
-  addLog({type:'focus',minutes:Math.round(min),ok:!!ok,skillId:skillId||null,xp:0,gold:0,title:ok?`⭐ Focus round · ${Math.round(min)} min`:`💔 Gave up after ${Math.round(min)} min`});
+  DayLog.record('focus',{minutes:Math.round(min),ok:!!ok,skillId:skillId||null,title:ok?`⭐ Focus round · ${Math.round(min)} min`:`💔 Gave up after ${Math.round(min)} min`});
   const p=S.pet;if(!petAlive(p))return;petSim();const now=Date.now();
   if(!ok){p.joy=Math.max(0,p.joy-1);p.mood={k:'sad',t:now};petSound('sad');setTimeout(()=>toast(`${p.name} is sad you stopped early 😢`,true),400);return}
   if(!p.hatched){if(min<5)return;p.hatched=now;p.at=now;p.checkedThrough=addDays(dkey(),-1);p.mood={k:'happy',t:now};petSound('hatch');setTimeout(()=>celebrate('IT HATCHED!',`Say hi to ${p.name}!`),600)}
@@ -1240,9 +1464,9 @@ function petAct(kind,v){const p=S.pet;if(!petAlive(p))return;if(!p.hatched){if(k
   // a brief reaction wears off by itself
   if(p.mood&&p.mood.t===now)setTimeout(()=>{if(UI.view==='pet'&&S.pet===p&&!document.querySelector('.backdrop'))render()},(p.mood.k==='loved'?2500:6000)+100)}
 function petBuy(id){const it=petItem(id);if(!it||S.gold<it.cost)return;const b=petBag();
-  S.gold-=it.cost;const e=addLog({type:'purchase',title:`Pet shop: ${it.name}`,xp:0,gold:-it.cost});b[id]=(b[id]||0)+1;
+  const r=DayLog.record('purchase',{title:`Pet shop: ${it.name}`,gold:-it.cost});b[id]=(b[id]||0)+1;
   save();render();petSound('clean');
-  toastAction(`Bought ${it.e} ${it.name}`,'Undo',()=>{S.gold+=it.cost;const l=S.log[dkey()]||[],i=l.indexOf(e);if(i>=0)l.splice(i,1);b[id]=Math.max(0,(b[id]||0)-1);save();render()})}
+  toastAction(`Bought ${it.e} ${it.name}`,'Undo',()=>{const u=DayLog.revoke(r.entry,{feedback:false});b[id]=Math.max(0,(b[id]||0)-1);save();render();presentEvents(u.events)})}
 function petShopHTML(){const b=petBag();
   return`<div class="shop">${PET_ITEMS.map(i=>{const short=i.cost-S.gold,n=b[i.id]||0;
     return`<div class="card reward pet-item"><div class="em"><img src="${sprite(i.e)}" alt="" width="40" height="40"></div><div class="nm">${i.name}<small>${i.what}${n?` · ${n} in your bag`:''}${short>0?` · ${fmtNum(short)} more gold needed`:''}</small></div>
@@ -1286,7 +1510,7 @@ function petReminders(now,add){const p=S.pet,st=PS();if(!petAlive(p)||!p.hatched
 
 /* ---------- chains (don't break the chain) ---------- */
 const MILESTONES=[3,7,14,30,50,100,365];
-function chainStart(sk){let st=sk.createdAt;for(const k in S.log)if(k<st&&S.log[k].some(e=>e.skillId===sk.id&&(e.type==='habit'||e.type==='time')))st=k;return st}
+function chainStart(sk){const first=DayLog.firstSkillDay(sk.id);return first&&first<sk.createdAt?first:sk.createdAt}
 // A chain subject has done(day), created (date), start() (first day to scan) and optionally due(day).
 // Skills and goals are due every day; daily habits skip their days off.
 const skillChain=sk=>({done:k=>doneOn(sk.id,k),created:sk.createdAt,start:()=>chainStart(sk)});
@@ -1321,23 +1545,16 @@ function chainGrid(sk){return cGrid(skillChain(sk))}
 function afterChain(sid,wasDone,prevBest){const sk=getSkill(sid);if(sk)chainCheer(sk.name,sk.emoji,skillChain(sk),wasDone,prevBest)}
 /* goals: a day counts if you check the goal in, or do any of its linked habits */
 const goalSkillIds=tr=>[...new Set(tr.nodes.filter(n=>n.skillId).map(n=>n.skillId))];
-const goalChecked=(tr,k)=>(S.log[k]||[]).some(e=>e.type==='goalcheck'&&e.treeId===tr.id);
-function goalDoneOn(tr,k){const ids=goalSkillIds(tr);return(S.log[k]||[]).some(e=>(e.type==='goalcheck'&&e.treeId===tr.id)||((e.type==='habit'||e.type==='time')&&ids.includes(e.skillId)))}
+const goalChecked=(tr,k)=>DayLog.goalChecked(tr.id,k);
+function goalDoneOn(tr,k){return DayLog.goalWorked(tr.id,goalSkillIds(tr),k)}
 const goalChain=tr=>({done:k=>goalDoneOn(tr,k),created:tr.createdAt,start:()=>tr.createdAt});
-function toggleGoal(id){const tr=S.trees.find(x=>x.id===id);if(!tr)return;const day=dkey(),list=S.log[day]||[],i=list.findIndex(e=>e.type==='goalcheck'&&e.treeId===id);
-  if(i>=0){const e=list.splice(i,1)[0];award(-e.xp,-e.gold)}
-  else{const c=goalChain(tr),was=c.done(day),pb=chainCalc(c).best;addLog({type:'goalcheck',treeId:id,title:`Worked on ${tr.goal}`,xp:HABIT_XP,gold:HABIT_GOLD});
-    award(HABIT_XP,HABIT_GOLD);vibrate(15);chainCheer(tr.goal,tr.emoji,c,was,pb)}
-  render()}
+function toggleGoal(id){const tr=S.trees.find(x=>x.id===id);if(!tr)return;
+  const e=DayLog.find('goalcheck',id,dkey());
+  presentDayLog(e?DayLog.revoke(e):DayLog.record('goalcheck',{treeId:id,title:`Worked on ${tr.goal}`}))}
 
 /* ---------- stats ---------- */
 function weekStart(k){return addDays(k,-((parseKey(k).getDay()+6)%7))}
-function rangeStats(from,to){const r={tasks:0,habits:0,minutes:0,xp:0};
-  for(const k in S.log){if(k<from||k>to)continue;const seen=new Set();
-    for(const e of S.log[k]){if(e.type==='task')r.tasks++;
-      if(e.type==='daily')r.habits++;
-      if(e.type==='time')r.minutes+=e.minutes||0;if(e.xp>0)r.xp+=e.xp}}
-  return r}
+function rangeStats(from,to){return DayLog.tally(from,to)}
 // Progress: Overview (one summary card for a chosen period, the 30-day chart, chains, focus) and Radar.
 function progHead(){const tab=UI.progTab||'overview';
   return`<div class="sec-h"><h2>Progress</h2>${tab==='radar'?`<span class="row-g">${UI.radarMode==='attrs'?'<button class="btn sm ghost" data-act="radar-pop">⧉ Pop out</button>':''}<button type="button" class="icon-btn info-b" data-act="info" data-v="radar" aria-label="About the radar">ⓘ</button></span>`:''}</div>
@@ -1352,7 +1569,7 @@ function vStats(){
     <div class="psum-g"><div><b>${cur.tasks}</b><span>quests ${dl(cur.tasks,prev&&prev.tasks)}</span></div><div><b>${cur.habits}</b><span>habits ${dl(cur.habits,prev&&prev.habits)}</span></div><div><b>${fmtH(cur.minutes)}</b><span>focus</span></div></div>
     <div class="faint fs-78 t-center">+${cur.xp} XP${prev?` · compared with ${R[P][3]}`:''}</div></div>`,sum='';
   const days=[];for(let i=29;i>=0;i--)days.push(addDays(t,-i));
-  const cnt=days.map(k=>(S.log[k]||[]).filter(e=>e.type==='task').length),mx=Math.max(1,...cnt),W=600,H=170,bw=W/30;
+  const cnt=days.map(k=>DayLog.count('task',k)),mx=Math.max(1,...cnt),W=600,H=170,bw=W/30;
   const bars=days.map((k,i)=>{const h=cnt[i]?Math.max(6,(H-46)*cnt[i]/mx):3,x=i*bw;
     return`<g data-act="stat-bar" data-v="${k}" class="pointer"><rect x="${x}" y="0" width="${bw}" height="${H}" fill="transparent"/>
       <rect x="${x+3}" y="${H-22-h}" width="${bw-6}" height="${h}" rx="4" fill="${cnt[i]?'url(#sbg)':'rgba(255,255,255,.08)'}"/>
@@ -1363,7 +1580,7 @@ function vStats(){
       <div class="v"><b>🔗 ${r.current}</b><br><span class="faint">best ${r.best} · ${w.rate}%</span></div></div>`}).join('');
   const hchains=(S.habits||[]).map(h=>`<button type="button" class="srow hl-open" data-act="daily-log" data-id="${h.id}" title="See the log"><span class="sk-emoji sm">${esc(h.emoji)}</span><div class="grow minw-0"><b>${esc(h.name)}</b><div class="faint fs-75">${daysLabel(h.days)}</div></div>
       <div class="v"><b>🔥 ${habitStreak(h)}</b><br><span class="faint">${habitRate(h)}% · 30 days</span></div></button>`).join('');
-  const wk={};for(const k in S.log)if(k>=ws&&k<=t)for(const e of S.log[k])if(e.type==='time')wk[e.skillId]=(wk[e.skillId]||0)+e.minutes;
+  const wk={};for(const k in S.log)if(k>=ws&&k<=t)for(const e of DayLog.entries(k))if(e.type==='time')wk[e.skillId]=(wk[e.skillId]||0)+e.minutes;
   const top=S.skills.map(sk=>({sk,m:wk[sk.id]||0})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m),tm=Math.max(1,...top.map(x=>x.m));
   return`${head}${sum}
   <div class="sec-h"><h2>Quests · last 30 days</h2></div>
@@ -1578,7 +1795,7 @@ let celebQ=[],celebBusy=false;
 function celebrate(a,b){celebQ.push([a,b]);if(!celebBusy){celebBusy=true;nextCeleb()}}
 const queueCelebrate=celebrate;
 function nextCeleb(){const x=celebQ.shift();if(!x){celebBusy=false;return}showCeleb(...x);setTimeout(nextCeleb,2400)}
-function checkTrees(){let changed=false,loop=true,opened=[];
+function checkTrees(opts={}){const evs=[];let changed=false,loop=true,opened=[];
   while(loop){loop=false;
     for(const tr of S.trees){
       const L=syncLocks(tr);if(L.changed)changed=true;opened.push(...L.unlocked);
@@ -1586,15 +1803,18 @@ function checkTrees(){let changed=false,loop=true,opened=[];
         if(isTopic(n))continue;
         if(n.doneAt||n.unlockedAt==null||!getSkill(n.skillId))continue;
         if(nodeMin(n)>=n.hours*60-1e-6){n.doneAt=dkey();const xp=Math.round(TREE_XP*n.hours),g=Math.round(TREE_GOLD*n.hours);
-          addLog({type:'tree',skillId:n.skillId,title:`Completed skill: ${n.name}`,xp,gold:g});award(xp,g,true);
-          toast(`🌳 ${n.name} complete · +${xp} XP · +${g} 🪙`);queueCelebrate('SKILL COMPLETE',`${n.emoji} ${n.name}`);
+          const r=DayLog.record('tree',{skillId:n.skillId,title:`Completed skill: ${n.name}`,xp,gold:g});
+          evs.push(...r.events,{type:'toast',msg:`🌳 ${n.name} complete · +${xp} XP · +${g} 🪙`},{type:'celebrate',big:'SKILL COMPLETE',sub:`${n.emoji} ${n.name}`});
           loop=changed=true}}   // the next pass unlocks what it leads to
       if(!tr.doneAt&&tr.nodes.some(x=>!isTopic(x))&&tr.nodes.every(x=>x.doneAt)){tr.doneAt=dkey();const H=tr.nodes.reduce((a,x)=>a+x.hours,0),xp=Math.max(100,Math.round(25*H)),g=Math.max(20,Math.round(5*H));
-        addLog({type:'tree',title:`Achieved goal: ${tr.goal}`,xp,gold:g});award(xp,g,true);toast(`🏆 Goal achieved · +${xp} XP · +${g} 🪙`);queueCelebrate('GOAL ACHIEVED',`${tr.emoji} ${tr.goal}`);changed=true}}}
+        const r=DayLog.record('tree',{title:`Achieved goal: ${tr.goal}`,xp,gold:g});
+        evs.push(...r.events,{type:'toast',msg:`🏆 Goal achieved · +${xp} XP · +${g} 🪙`},{type:'celebrate',big:'GOAL ACHIEVED',sub:`${tr.emoji} ${tr.goal}`});changed=true}}}
   // 🔓 a skill opened up (not for brand-new or freshly imported items, and not on start-up)
   const shown=opened.filter(n=>UI.booted&&!UI.quietUnlock&&n.id!==UI.freshNode);
-  if(shown.length===1){toast(`🔓 ${shown[0].name} unlocked!`);UI.unlockPulse=[shown[0].id]}else if(shown.length>1){toast(`🔓 ${shown.length} skills unlocked!`);UI.unlockPulse=shown.map(n=>n.id)}
-  if(changed)save();return changed}
+  if(shown.length===1){evs.push({type:'toast',msg:`🔓 ${shown[0].name} unlocked!`});UI.unlockPulse=[shown[0].id]}else if(shown.length>1){evs.push({type:'toast',msg:`🔓 ${shown.length} skills unlocked!`});UI.unlockPulse=shown.map(n=>n.id)}
+  if(changed)save();
+  if(opts.present===false)return evs;
+  presentEvents(evs);return changed}
 const nextNode=tr=>tr.nodes.find(n=>nodeState(n)==='active')||null;
 function vTree(){const tr=S.trees.find(x=>x.id===UI.treeId);if(tr)return treeView(tr);UI.treeId=null;const today=dkey();
   const cards=S.trees.map(t=>{if(isSlot('g:ed:'+t.id))return slotHTML('g:ed:'+t.id);const st=treeStats(t),c=goalChain(t),checked=goalChecked(t,today),part=!checked&&c.done(today),nx=nextNode(t);
@@ -1614,7 +1834,7 @@ function vTree(){const tr=S.trees.find(x=>x.id===UI.treeId);if(tr)return treeVie
 function goalHeatmap(tr){const t=dkey(),ids=goalSkillIds(tr),start=addDays(weekStart(t),-77);let cols='',months='',prev='',total=0,active=0;
   for(let w=0;w<12;w++){const ws=addDays(start,w*7),m=parseKey(ws).toLocaleDateString(undefined,{month:'short'});months+=`<span>${m!==prev?m:''}</span>`;prev=m;let cells='';
     for(let d=0;d<7;d++){const k=addDays(ws,d);if(k>t||k<tr.createdAt){cells+='<i class="out"></i>';continue}
-      const min=(S.log[k]||[]).filter(e=>e.type==='time'&&ids.includes(e.skillId)).reduce((a,e)=>a+e.minutes,0),done=goalDoneOn(tr,k),lv=min>=120?4:min>=60?3:min>=30?2:min>0||done?1:0;
+      const min=DayLog.entries(k).filter(e=>e.type==='time'&&ids.includes(e.skillId)).reduce((a,e)=>a+e.minutes,0),done=goalDoneOn(tr,k),lv=min>=120?4:min>=60?3:min>=30?2:min>0||done?1:0;
       total+=min;if(lv)active++;cells+=`<i class="h${lv}" title="${fmtDay(k)} · ${min?fmtH(min):done?'checked in':'no activity'}"></i>`}
     cols+=`<div class="hm-col">${cells}</div>`}
   return`<div class="hm"><div class="hm-months">${months}</div><div class="hm-body"><div class="hm-days"><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span></span></div><div class="hm-grid">${cols}</div></div>
@@ -1944,7 +2164,7 @@ function deleteNodes(tr,picked){const set=new Set(picked),top=picked.filter(id=>
   save();render();
   const name=top.length>1?`${top.length} skills`:n.name,extra=ids.length-top.length;
   toastAction(extra?`Removed ${name} and ${extra} sub-skill${extra>1?'s':''}`:`Removed ${name}`,'Undo',()=>{const t=S.trees.find(x=>x.id===tr.id);if(!t)return;
-    t.nodes=snap;if(bonus){t.doneAt=null;const l=S.log[dkey()]||[],i=l.indexOf(bonus);if(i>=0){l.splice(i,1);award(-bonus.xp,-bonus.gold,true)}}
+    t.nodes=snap;if(bonus){t.doneAt=null;const l=S.log[dkey()]||[],i=l.indexOf(bonus);if(i>=0){l.splice(i,1);DayLog.pay(-bonus.xp,-bonus.gold)}}
     save();render();toast(`Restored ${name}`)});
   return true}
 function undoTidy(tr){const snap={gx:tr.gx,gy:tr.gy,pos:tr.nodes.map(n=>[n.id,n.x,n.y])};
@@ -2549,8 +2769,9 @@ function quickAdd(){if(UI.view==='home')return openComposer('daily');if(UI.view=
   if(UI.view==='cal')return planAt();
   if(UI.view==='tree'){const tr=S.trees.find(x=>x.id===UI.treeId);return tr?openComposer('node',{tree:tr,anchor:$('.tnode[data-node="goal"] .tn-add')||$('#fab')}):openComposer('goal')}
   if(UI.view!=='tasks'){UI.view='tasks';render();window.scrollTo(0,0)}openComposer('quest')}
-function fabUpdate(){const f=$('#fab');if(!f)return;const on=['home','tasks','tree','cal','skills'].includes(UI.view);f.classList.toggle('hidden',!on);document.body.classList.toggle('has-fab',on);
-  f.setAttribute('aria-label',UI.view==='cal'?'Plan a block':UI.view==='home'?'Add habit':UI.view==='skills'?'Add skill':UI.view==='tree'?(UI.treeId?'Add skill':'Add goal'):'Add quest')}
+function fabUpdate(){const f=$('#fab');if(!f)return;const on=['home','tasks','tree','cal','skills','decide'].includes(UI.view);f.classList.toggle('hidden',!on);document.body.classList.toggle('has-fab',on);
+  const label=UI.view==='cal'?'Plan a block':UI.view==='home'?'Add habit':UI.view==='skills'?'Add skill':UI.view==='tree'?(UI.treeId?'Add skill':'Add goal'):UI.view==='decide'?'Roll a dice':'Add quest';
+  f.setAttribute('aria-label',label);f.setAttribute('title',label)}
 function cmpFocusSnap(){const c=CX,a=document.activeElement;return c&&c.host==='inline'&&a&&c.el.contains(a)?{a,s:a.selectionStart,e:a.selectionEnd}:null}
 // After render(): put an inline box back into its slot (with its focus and caret). If its place isn't on this page, float it.
 function cmpMount(f){const c=CX;if(!c||c.host!=='inline')return;const s=document.querySelector(`.cmp-slot[data-slot="${c.slot}"]`);
@@ -2568,12 +2789,12 @@ document.addEventListener('keydown',e=>{if(e.key!=='q'&&e.key!=='Q'||e.ctrlKey||
 
 /* ---------- fixing a log entry (Calendar → a day → ✎) ---------- */
 // Time can be changed or removed; check-ins and completed quests can be removed. XP, gold and hours follow.
-const LOG_EDIT=['time','habit','daily','task','goalcheck'];
+// LOG_EDIT (time, habit, daily, task, goalcheck) = the kinds DayLog can amend/revoke; each entry carries a rev snapshot.
 function editLog(anchor,day,id){const list=S.log[day]||[],e=list.find(x=>x.id===id);if(!e)return;
   if(e.type==='time')return logSheet({day,e});
   const sk=getSkill(e.skillId),hb=e.type==='daily'&&getHabit(e.habitId),what=e.type==='habit'?`${esc(sk?sk.name:'Skill')} check-in`:hb?`${esc(hb.emoji)} ${esc(hb.name)}`:esc(e.title);
   popover(anchor,`<div class="pt"><b>${what}</b><br>${fmtDay(day)}</div><div class="pa"><button type="button" class="btn sm danger" data-p="del">Delete</button></div>`,
-    (el,close)=>{el.querySelector('[data-p=del]').onclick=()=>{close();deleteLog(day,e)}},{label:'Edit log entry'})}
+    (el,close)=>{el.querySelector('[data-p=del]').onclick=()=>{close();const r=DayLog.revoke(e);presentDayLog(r)}},{label:'Edit log entry'})}
 // Edit a focus session (skill, date, time, minutes) or add one you forgot to track. XP, gold, hours, ranks and trees follow.
 function logSheet(o){const e=o.e,editing=!!e;if(!S.skills.length){toast('Add a skill on the Skills page first',true);return}
   const day=editing?o.day:(o.day||dkey()),at=editing?new Date(e.t):(()=>{const x=parseKey(day),n=new Date();x.setHours(day===dkey()?Math.max(0,n.getHours()-1):12,0,0,0);return x})();
@@ -2591,28 +2812,16 @@ function logSheet(o){const e=o.e,editing=!!e;if(!S.skills.length){toast('Add a s
     const t=parseKey(nd);t.setHours(hh||0,mm||0,0,0);
     if(editing)saveLogEdit(o.day,e,sk,nd,t.getTime(),m);else addPastSession(sk,nd,t.getTime(),m)},
   f=>{f.classList.add('logsheet')})}
-function saveLogEdit(day,e,sk,nd,t,m){const old=getSkill(e.skillId),moved=old!==sk;
-  const xp=moved?Math.round(m*XP_PER_MIN*rankInfo(sk).mult):Math.round((e.xp||0)*m/e.minutes),gold=Math.round(m/MIN_PER_GOLD);
-  if(old)old.minutes=Math.max(0,old.minutes-e.minutes);sk.minutes+=m;award(xp-(e.xp||0),gold-(e.gold||0),true);
-  Object.assign(e,{skillId:sk.id,minutes:m,xp,gold,t});
-  if(nd!==day){const l=S.log[day]||[],i=l.indexOf(e);if(i>=0)l.splice(i,1);(S.log[nd]||(S.log[nd]=[])).push(e);refundPenalty(sk,nd)}
-  else if(moved)refundPenalty(sk,nd);
-  checkTrees();save();render();toast(`Saved: ${sk.emoji} ${m} min on ${fmtDay(nd)}`)}
-function addPastSession(sk,nd,t,m){const xp=Math.round(m*XP_PER_MIN*rankInfo(sk).mult),gold=Math.round(m/MIN_PER_GOLD);
-  sk.minutes+=m;const e=addLog({type:'time',skillId:sk.id,minutes:m,xp,gold,title:'Added later'},nd);e.t=t;award(xp,gold,true);refundPenalty(sk,nd);
-  checkTrees();save();render();toast(`Added: ${sk.emoji} ${m} min on ${fmtDay(nd)} · +${xp} XP`)}
-// time now logged on a day that was charged a missed-day penalty: give that gold back
-function refundPenalty(sk,day){const l=S.log[day]||[],i=l.findIndex(x=>x.type==='penalty'&&x.skillId===sk.id);if(i<0)return;const p=l.splice(i,1)[0];award(0,-(p.gold||0),true)}
+function saveLogEdit(day,e,sk,nd,t,m){const r=DayLog.amend(e,{skillId:sk.id,minutes:m,day:nd,t});
+  if(!r.entry)return;presentDayLog(r)}
+function addPastSession(sk,nd,t,m){const r=DayLog.record('time',{skillId:sk.id,minutes:m,title:'Added later',t},nd);
+  if(!r.entry)return;presentDayLog(r)}
 // a skill's recent sessions (Home → skill details → History)
 function skillLogHTML(sid){const rows=[];for(const k of Object.keys(S.log).sort().reverse()){for(const e of (S.log[k]||[]).filter(x=>x.type==='time'&&x.skillId===sid).sort((a,b)=>b.t-a.t))rows.push([k,e]);if(rows.length>=20)break}
   return rows.slice(0,20).map(([k,e])=>`<div class="e"><span class="sl-d">${fmtDay(k)}<br><small>${new Date(e.t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}</small></span><span>${e.minutes} min <span class="faint">(${esc(e.title||'')})</span></span><button type="button" class="log-ed" data-v="${k}" data-id="${e.id}" aria-label="Edit this session" title="Edit">✎</button><span class="v c-accent2">+${e.xp||0} XP</span></div>`).join('')
     ||'<div class="faint fs-82 py-8">No sessions yet. Start the timer or add one below.</div>'}
 function refreshSkillLog(){document.querySelectorAll('.sheet .slog').forEach(el=>{el.innerHTML=skillLogHTML(el.dataset.sid)})}
-function deleteLog(day,e){const list=S.log[day]||[],at=list.indexOf(e);if(at<0)return;const sk=getSkill(e.skillId),f=e.type==='task'&&findNode(e.taskId),undone=f&&f.node.done&&f.node.doneDay===day;
-  list.splice(at,1);if(e.type==='time'&&sk)sk.minutes=Math.max(0,sk.minutes-e.minutes);if(undone){f.node.done=false;delete f.node.doneDay}
-  award(-(e.xp||0),-(e.gold||0),true);checkTrees();save();render();
-  toastAction(`Removed: ${e.type==='time'?`${e.minutes} min`:e.type==='habit'?'check-in':e.title}`,'Undo',()=>{const l=S.log[day]||(S.log[day]=[]);if(l.includes(e))return;l.splice(Math.min(at,l.length),0,e);
-    if(e.type==='time'&&sk&&getSkill(sk.id))sk.minutes+=e.minutes;if(undone){const g=findNode(e.taskId);if(g){g.node.done=true;g.node.doneDay=day}}award(e.xp||0,e.gold||0,true);checkTrees();save();render()})}
+function deleteLog(day,e){const r=DayLog.revoke(e);if(!r.entry)return;presentDayLog(r)}
 
 /* ---------- ascension quests ---------- */
 function questReady(s,r){if(r.quest)toastAction(`⚑ ${s.name}: Ascension quest ready (${r.quest.from} → ${r.quest.to})`,'Open',()=>{const x=getSkill(s.id);if(x)skillSheet(x)},9000)}
@@ -2638,11 +2847,11 @@ function questHTML(s,r){const q=r.quest,A=ascOf(s);let h='';
   return h}
 function completeAscension(s,t){const before=rankInfo(s);if(!before.gated||!before.quest||before.quest.tier!==t)return;
   const q=ascOf(s)[t]||(s.asc[t]={title:''}),hrs=RANK_T[3*t+3],xp=Math.round(hrs*ASC_XP_PER_H),gold=Math.round(hrs*ASC_GOLD_PER_H);q.doneAt=dkey();
-  addLog({type:'ascend',skillId:s.id,title:`Ascension: ${s.name} ${TIERS[t][0]} → ${TIERS[t+1][0]}${q.title?' · '+q.title:''}`,xp,gold});award(xp,gold,true);
+  const r=DayLog.record('ascend',{skillId:s.id,title:`Ascension: ${s.name} ${TIERS[t][0]} → ${TIERS[t+1][0]}${q.title?' · '+q.title:''}`,xp,gold});
   toast(`⚑ Ascension complete · +${fmtNum(xp)} XP · +${fmtNum(gold)} 🪙`);celebrate('ASCENSION',`${s.emoji} ${s.name}: ${q.title||TIERS[t][0]+' quest'}`);
   const after=rankInfo(s);if(after.i>before.i)celebrate('RANK UP',`${s.name} is now ${after.name}`);
   if(after.gated)setTimeout(()=>questReady(s,after),5200);
-  save();render()}
+  presentDayLog(r)}
 
 /* ---------- sheets ---------- */
 function sheet(html,onSubmit,onMount){
@@ -2840,14 +3049,13 @@ function settingsSheet(){
 function findNode(id,list=S.tasks,parent=null){for(const n of list){if(n.id===id)return{node:n,list,parent};const r=findNode(id,n.children||[],n);if(r)return r}return null}
 function removeNode(id){const r=findNode(id);if(r)r.list.splice(r.list.indexOf(r.node),1)}
 const countNodes=l=>l.reduce((a,n)=>a+1+countNodes(n.children||[]),0);
-function toggleTask(id){const {node}=findNode(id);const d=DIFF[node.diff];
-  if(!node.done&&node.rep){const day=dkey(),was={due:node.due,kids:JSON.stringify(node.children||[])},e=addLog({type:'task',taskId:id,title:node.title,xp:d.xp,gold:d.gold},day);award(d.xp,d.gold);vibrate(15);
-    let nx=repNext(node.rep,node.due||day);for(let i=0;i<4000&&nx<=day;i++)nx=repNext(node.rep,nx);node.due=nx;resetDone(node.children||[]);flash(id);save();render();
-    toastAction(`✓ ${node.title} · next: ${dueInfo(nx).l}`,'Undo',()=>{const f=findNode(id),l=S.log[day]||[],i=l.indexOf(e);if(!f)return;f.node.due=was.due;f.node.children=JSON.parse(was.kids);if(i>=0){l.splice(i,1);award(-e.xp,-e.gold,true)}save();render()});return}
-  if(!node.done){node.done=true;node.doneDay=dkey();addLog({type:'task',taskId:id,title:node.title,xp:d.xp,gold:d.gold},node.doneDay);award(d.xp,d.gold);vibrate(15)}
-  else{node.done=false;const l=S.log[node.doneDay]||[];const i=l.findIndex(e=>e.type==='task'&&e.taskId===id);
-    if(i>=0){const e=l.splice(i,1)[0];award(-e.xp,-e.gold)}delete node.doneDay}
-  save();render()}
+function toggleTask(id){const {node}=findNode(id);const d=DIFF[node.diff];const day=dkey();
+  const e=node.done?DayLog.find('task',id,node.doneDay||day):DayLog.find('task',id,day);
+  if(e){const r=DayLog.revoke(e,{feedback:false});presentDayLog(r);return}
+  const r=DayLog.record('task',{taskId:id,title:node.title,xp:d.xp,gold:d.gold},day);
+  if(!r.entry)return;
+  if(node.rep){r.events.push({type:'action',msg:`✓ ${node.title} · next: ${dueInfo(node.due).l}`,label:'Undo',undo:()=>presentDayLog(DayLog.revoke(r.entry))});flash(id)}
+  presentDayLog(r)}
 function resetDone(l){for(const n of l){if(n.done){n.done=false;delete n.doneDay}resetDone(n.children||[])}}
 function clearDone(list){return list.filter(n=>!n.done).map(n=>({...n,children:clearDone(n.children||[])}))}
 
@@ -2860,7 +3068,8 @@ document.addEventListener('click',e=>{
       if(!em.trim()){err.textContent='Type your email above first, then tap Forgot password.';break}
       if(!cloudOK){err.textContent='Not connected yet. Try again in a moment.';break}
       window.Cloud.reset(em.trim()).then(()=>{err.textContent='';toast('Password reset email sent. Check your inbox.')}).catch(x=>{err.textContent=authMsg(x)});break}
-    case 'tab':document.querySelector('.drawer-wrap')?.remove();UI.view=v;render();window.scrollTo(0,0);break;
+    case 'back':UI.view=UI.hist.pop()||'home';render();window.scrollTo(0,0);break;
+case 'tab':document.querySelector('.drawer-wrap')?.remove();if(UI.view!==v){UI.hist.push(UI.view);}UI.view=v;render();window.scrollTo(0,0);break;
     case 'menu':openMenu();break;
     case 'settings':settingsSheet();break;
     case 'shop-tab':UI.shopTab=v;render();break;
@@ -2889,6 +3098,7 @@ document.addEventListener('click',e=>{
     case 't-done':toggleTask(id);break;
     case 't-edit':{const f=findNode(id);if(f)openComposer('quest',{item:f.node});break}
     case 't-sub':openComposer('quest',{parentId:id});break;
+case 't-qt':{const t=T();if(t.questId===id&&t.running){timerStopOrSkip();break}if(t.running||t.acc>0)timerStopOrSkip();t.questId=id;const q=findNode(id);if(q)t.skillId=q.node.skillId||'';else t.skillId='';timerStart();break}
     case 't-clear':S.tasks=clearDone(S.tasks);save();render();break;
     case 't-mode':{const t=T();if((t.running||t.acc>0)&&t.mode!==v){toast('Stop or discard the current timer first');break}UI.timerMode=v;t.mode=v;t.phase='work';timerReset();break}
     case 't-start':timerStart();break;
@@ -2959,7 +3169,8 @@ document.addEventListener('click',e=>{
     case 'rw-new':rewardForm();break;
     case 'rw-edit':rewardForm(S.rewards.find(r=>r.id===id));break;
     case 'rw-buy':{const r=S.rewards.find(r=>r.id===id);if(!r||S.gold<r.cost)break;if(!confirm(`Redeem "${r.name}" for ${r.cost} gold?`))break;
-      S.gold-=r.cost;S.purchases.push({name:r.name,emoji:r.emoji,cost:r.cost,t:Date.now()});addLog({type:'purchase',title:`Redeemed ${r.name}`,xp:0,gold:-r.cost});save();render();celebrate('ENJOY!',`${r.emoji} ${r.name}`);break}
+      const l=DayLog.record('purchase',{title:`Redeemed ${r.name}`,gold:-r.cost});S.purchases.push({name:r.name,emoji:r.emoji,cost:r.cost,t:Date.now()});
+      presentDayLog(l);celebrate('ENJOY!',`${r.emoji} ${r.name}`);break}
   }
 });
 document.addEventListener('submit',e=>{const f=e.target;if(f.dataset.form==='signin'){e.preventDefault();doSignIn(f);return}});

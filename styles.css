@@ -195,6 +195,11 @@ label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
 .tcount{font-size:.72rem;color:var(--faint);margin-left:6px}
 .tadd{width:30px;height:30px;border-radius:10px;color:var(--muted);font-size:1.1rem;flex:none}
 .tadd:hover{background:var(--card2)}
+.tstart,.tstop{width:26px;height:26px;border-radius:9px;flex:none;display:grid;place-items:center;font-size:.9rem;font-weight:700;color:var(--muted);border:1px solid var(--line)}
+.tstart:hover{background:rgba(var(--ok),.15);color:var(--ok);border-color:var(--ok)}
+.tstop:hover{background:rgba(var(--danger),.15);color:var(--danger);border-color:var(--danger)}
+.tstart:active,.tstop:active{transform:scale(.92)}
+.trow .qt{font-size:.82rem;color:var(--muted);margin-left:8px}
 
 /* =====================================================================
    6. Focus timer
