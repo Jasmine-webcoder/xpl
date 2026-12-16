@@ -43,7 +43,10 @@ const {chromium}=require('playwright');const H=require('./harness');
   const before=await p.textContent('.hl-nav b');
   await p.click('.hl-nav [data-m="-1"]');await wait(100);
   ok(await p.textContent('.hl-nav b')!==before&&await p.$$eval('.hl-cal .hl-d',x=>x.length)>=28,n+': previous month shows');
-  ok(await p.evaluate(()=>document.activeElement&&document.activeElement.dataset.m==='-1'),n+': month button keeps focus');
+  ok(await p.evaluate(()=>{const a=document.activeElement;return!!a&&!!a.closest('.hl-nav')&&'m' in a.dataset}),n+': a month arrow keeps focus');
+  // back to the habit's first month: ‹ turns off, and focus moves to › instead of getting lost
+  for(let i=0;i<4&&!(await p.isDisabled('.hl-nav [data-m="-1"]'));i++){await p.click('.hl-nav [data-m="-1"]');await wait(80)}
+  ok(await p.isDisabled('.hl-nav [data-m="-1"]')&&await p.evaluate(()=>document.activeElement&&document.activeElement.dataset.m==='1'),n+': at the first month, focus moves to the next-month arrow');
   // edit from the log
   await p.click('.backdrop [data-x=edit]');await wait(250);ok(!(await p.$('.backdrop .hl-head'))&&await p.evaluate(()=>CX&&CX.kind==='daily'&&CX.item.id==='hv'),n+': Edit habit opens the edit box');
   await p.keyboard.press('Escape');await wait(200);

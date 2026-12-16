@@ -544,7 +544,8 @@ function habitLogSheet(h){const t=dkey();let m=t.slice(0,7),s=habitLogSummary(h)
   sheet(`<div class="hl-head"><span class="hr-ic">${esc(h.emoji)}</span><div class="minw-0"><h3>${esc(h.name)}</h3><div class="faint fs-75">${daysLabel(h.days)}</div></div></div><div class="hl-body">${body()}</div>
     <div class="acts"><button type="button" class="btn ghost" data-x="edit">Edit habit</button><button type="button" class="btn" data-close>Done</button></div>`,null,
     (f,close)=>{const b=f.querySelector('.hl-body');
-      const redraw=sel=>{b.innerHTML=body();const n=b.querySelector(sel);if(n)n.focus()};
+      // keep keyboard focus: on the same control, or on the other month arrow when this one just turned off (first or last month)
+      const redraw=sel=>{b.innerHTML=body();const n=b.querySelector(sel);if(n&&!n.disabled)n.focus();else if(n){const o=b.querySelector('.hl-nav [data-m]:not([disabled])');if(o)o.focus()}};
       f.addEventListener('click',e=>{const mb=e.target.closest('[data-m]');
         if(mb){m=addMonths(m+'-01',Number(mb.dataset.m),1).slice(0,7);redraw(`.hl-nav [data-m="${mb.dataset.m}"]`);return}
         const db=e.target.closest('button.hl-d[data-k]');if(db){toggleDaily(h.id,db.dataset.k);if(!getHabit(h.id))return close();s=habitLogSummary(h);redraw(`[data-k="${db.dataset.k}"]`);return}
