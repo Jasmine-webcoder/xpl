@@ -33,11 +33,12 @@ XP Life is a game-style habit tracker: a focus timer, daily habits, skills with 
   npm install
   npx playwright install chromium
   ```
-  `nativecheck` and `livecheck` also need `native/www`, made with `cd native && npm ci && node build.mjs`.
-- **Run the suite:** `npm test`, which runs every test and writes one line per test to `tests/reg.txt`.
+- **Run the suite:** `npm test` (that's `runall.js`). It runs every test in turn, writes one line per test to `tests/reg.txt`, and ends with "ALL TESTS PASSED" or "TESTS FAILED", exiting nonzero when anything fails or crashes.
+- **Skipped unless you ask:**
+  - `test4` talks to the live Firebase SDK and only runs with `LIVE=1 npm test`.
+  - `nativecheck` and `livecheck` need `native/www`, made with `cd native && npm ci && node build.mjs`. Without it they're skipped.
 - **Run one test:** `node <name>.js`.
 - `harness.js` serves the repo on port 8765 and gives each test a fake signed-in device (`H.device(browser, H.makeDB(), {signedIn, w, h, touch, ...})`). Run tests one at a time, because they share that port.
-- **Known old failure:** `test3` ends in a crash on the header Settings button, which phones hide. Ignore it.
 
 ## Working with the owner
 - Answer short and in plain language.
