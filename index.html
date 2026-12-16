@@ -656,10 +656,12 @@ const canVidPip=()=>{const v=document.createElement('video');return!!((document.
 // computers only: no Pop out on phones and tablets (apps or touch-only browsers)
 const touchOnly=()=>matchMedia('(pointer:coarse)').matches&&!matchMedia('(any-pointer:fine)').matches;
 const canPop=()=>NATIVE?!!NATIVE.pop:!touchOnly()&&(canDocPip()||canVidPip());
+function timerTarget(){const t=T(),f=t.questId?findNode(t.questId):null,q=f?f.node:null,sk=q?getSkill(q.skillId||'')||null:getSkill(t.skillId)||null;
+  return{q,sk,emoji:q?(q.emoji||'📋'):sk?sk.emoji:'',name:q?q.title:sk?sk.name:''}}
 function timerState(){const t=T(),e=elapsed(),active=t.running||t.acc>0;let shown,pct;
   if(t.mode==='stopwatch'){shown=e;pct=(e%3600000)/3600000}else{shown=t.duration-e;pct=t.duration?Math.min(1,e/t.duration):0}
   const label=t.mode==='pomo'?({work:'Focus',short:'Short break',long:'Long break'}[t.phase]):t.mode==='stopwatch'?'Stopwatch':'Countdown';
-  return{t,active,shown,pct,label:label+(active&&!t.running?' · paused':''),sk:getSkill(t.skillId)}}
+  return{t,active,shown,pct,label:label+(active&&!t.running?' · paused':''),sk:getSkill(t.skillId),tg:timerTarget()}}
 const popFont=f=>new URL('fonts/'+f,location.href).href;
 const POP_CSS=()=>`@font-face{font-family:"ArcadeClassic";src:url(${popFont('ArcadeClassic.ttf')})}@font-face{font-family:"DotGothic16";src:url(${popFont('DotGothic16.woff2')})}@font-face{font-family:"Pixelify Sans";src:url(${popFont('PixelifySans-600.woff2')})}
   html,body{margin:0;height:100%;background:#151026;color:#e2dcef;font-family:"DotGothic16",system-ui,sans-serif;overflow:hidden;user-select:none}
@@ -705,14 +707,14 @@ async function popVideo(){const c=document.createElement('canvas');c.width=c.hei
 function popClear(){if(!POP)return;if(POP.v){clearInterval(POP.tick);POP.v.srcObject=null;POP.v.remove()}POP=null}
 function popUpdate(){if(!POP||!S||!SY.uid)return;const s=timerState(),txt=fmtClock(s.shown);
   if(POP.kind==='doc'){const w=POP.win;if(!w||w.closed){POP=null;return}const d=w.document,g=d.getElementById('pr');if(!g)return;
-    const pv=d.getElementById('pv');pv.textContent=txt;pv.classList.toggle('long',txt.length>5);d.getElementById('pl').textContent=s.label;d.getElementById('ps').textContent=s.sk?s.sk.emoji+' '+s.sk.name:'';
+    const pv=d.getElementById('pv');pv.textContent=txt;pv.classList.toggle('long',txt.length>5);d.getElementById('pl').textContent=s.label;d.getElementById('ps').textContent=s.tg.name?s.tg.emoji+' '+s.tg.name:'';
     const n=Math.round(s.pct*g.children.length);if(g._n!==n){g._n=n;[...g.children].forEach((r,i)=>r.classList.toggle('on',i<n))}
     d.getElementById('pa').textContent=s.t.running?'Pause':s.t.acc>0?'Resume':'Start';const o=d.getElementById('po');o.hidden=!s.active;o.textContent=s.t.mode==='pomo'&&s.t.phase!=='work'?'Skip break':'Stop & log';
     d.title=txt+' · '+s.label;if(POP.mirror)POP.send();return}
   const x=POP.x,n=Math.round(s.pct*RING_CELLS.length);x.fillStyle='#151026';x.fillRect(0,0,260,260);
   RING_CELLS.forEach(([cx,cy],q)=>{x.fillStyle=q<n?'#a594e0':'#2b2244';x.fillRect(cx,cy,8,8)});
   x.textAlign='center';x.textBaseline='middle';x.fillStyle='#ffffff';x.font=`${s.shown>=3600000?40:56}px ArcadeClassic, "Pixelify Sans", monospace`;x.fillText(txt,130,134);
-  x.fillStyle='#b9a8e6';x.font='15px DotGothic16, sans-serif';x.fillText(s.label,130,88);if(s.sk)x.fillText(s.sk.name.slice(0,22),130,180)}
+  x.fillStyle='#b9a8e6';x.font='15px DotGothic16, sans-serif';x.fillText(s.label,130,88);if(s.tg.name)x.fillText(s.tg.name.slice(0,22),130,180)}
 const label=m=>({pomo:'Pomodoro',stopwatch:'Stopwatch',countdown:'Countdown'}[m]);
 function timerFinish(){const t=T();playAlarm(alarmFor(t.mode==='pomo'&&t.phase!=='work'?'break':'work'));vibrate([200,100,200]);
   const logged=()=>{const e=[...(S.log[dkey()]||[])].reverse().find(x=>x.type==='time');const sk=e&&getSkill(e.skillId);return e&&sk&&Date.now()-e.t<5000?`${e.minutes} min of ${sk.name} logged · +${e.xp} XP · +${e.gold} 🪙`:''};
@@ -739,7 +741,7 @@ setInterval(()=>{const t=S.timer;if(t&&t.running&&t.mode!=='stopwatch'&&elapsed(
 /* Phone apps: the running timer outside the app (iPhone Lock Screen + Dynamic Island Live Activity, Android
    notification). Their clocks count by themselves, so this only sends a change: start, pause, resume, a new phase, stop. */
 var liveSig=null;   // var: updateTimerUI can run during start-up
-function liveState(){const t=T(),now=Date.now(),e=elapsed(),sw=t.mode==='stopwatch',sk=getSkill(t.skillId);
+function liveState(){const t=T(),now=Date.now(),e=elapsed(),sw=t.mode==='stopwatch',tg=timerTarget(),sk=tg.name?tg:null;
   const phase=t.mode==='pomo'?({work:'Focus',short:'Short break',long:'Long break'}[t.phase]||'Focus'):label(t.mode);
   const ends=t.running&&!sw?now+Math.max(0,t.duration-e):0;
   return{title:sk?sk.name:phase,emoji:sk?sk.emoji:(t.mode==='pomo'&&t.phase!=='work'?'☕':'⏱'),label:phase,mode:t.mode,running:!!t.running,
@@ -747,7 +749,7 @@ function liveState(){const t=T(),now=Date.now(),e=elapsed(),sw=t.mode==='stopwat
     shown:Math.round((sw?e:Math.max(0,t.duration-e))/1000),total:sw?0:Math.round(t.duration/1000),
     progress:sw?(e%3600000)/3600000:(t.duration?Math.min(1,e/t.duration):0)}}
 function liveTick(){if(!NATIVE||!NATIVE.live||!S)return;const t=S.timer,active=!!t&&!!(t.running||t.acc>0),sk=active&&getSkill(t.skillId);
-  const sig=active?[t.running,t.startedAt,t.acc,t.duration,t.phase,t.mode,t.skillId,sk&&sk.name,sk&&sk.emoji].join('|'):'';
+  const tg=active&&timerTarget(),sig=active?[t.running,t.startedAt,t.acc,t.duration,t.phase,t.mode,t.skillId,t.questId,sk&&sk.name,sk&&sk.emoji,tg&&tg.name].join('|'):'';
   if(sig===liveSig)return;liveSig=sig;
   if(!active){NATIVE.live.end().catch(()=>{});return}
   NATIVE.live.sync(liveState()).then(r=>liveResult(r)).catch(e=>liveResult(null,e))}
@@ -913,10 +915,7 @@ function timerCard(){
   if(!t.running&&t.acc===0)t.duration=t.mode==='pomo'?S.settings[t.phase==='work'?'work':t.phase]*60000:t.mode==='countdown'?t.cdMin*60000:0;
   const active=t.running||t.acc>0;
   const phaseLbl=t.mode==='pomo'?({work:'Focus',short:'Short break',long:'Long break'}[t.phase]):t.mode==='stopwatch'?'Stopwatch':'Countdown';
-  const sk=getSkill(t.skillId);
-  const q=t.questId?findNode(t.questId):null;
-  const qs=q?getSkill(q.node.skillId||'')||null:null;
-  const targetSk=qs||sk;
+  const tg=timerTarget(),q=tg.q,targetSk=tg.sk;
   const rate=targetSk?Math.round(XP_PER_MIN*rankInfo(targetSk).mult*10)/10:0;
   const len=t.mode==='pomo'?`${S.settings.work}m focus · ${S.settings.short}m break`:t.mode==='countdown'?`${t.cdMin}m`:'';
   const pop=canPop()?'<button type="button" class="btn ghost t-pop" data-act="t-pop" aria-label="Pop out the timer" title="Pop out: keep the timer on screen while you use other apps">⧉</button>':'';
@@ -924,12 +923,12 @@ function timerCard(){
     <div class="seg">${[['pomo','Pomodoro'],['stopwatch','Stopwatch'],['countdown','Countdown']].map(([k,l])=>`<button class="${t.mode===k?'on':''}" data-act="t-mode" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="ring"><svg viewBox="0 0 260 260" shape-rendering="crispEdges" aria-hidden="true"><g id="tm-ring">${TICKS}</g></svg>
       <div class="tt">${petAlive(S.pet)&&active&&(t.mode!=='pomo'||t.phase==='work')?`<span class="tt-pet" id="tt-pet">${petFig(S.pet,{size:48,crack:S.pet.hatched?0:Math.min(4,Math.floor(elapsed()/75000))})}</span>`:''}<span>${phaseLbl}</span><b id="tm-time">00:00</b>${t.mode==='pomo'?`<span class="fs-75">${'●'.repeat(t.cycles%4)}${'○'.repeat(4-t.cycles%4)}</span>`:''}</div></div>
-    ${active?'':`<div class="t-chips">${len?`<button type="button" class="chip t-chip" data-act="t-len" aria-haspopup="dialog"><i class="ce">⏱</i>${len} ▾</button>`:''}<button type="button" class="chip t-chip" data-act="t-sk" aria-haspopup="menu">${targetSk?`<i class="ce">${esc(targetSk.emoji)}</i>${esc(targetSk.name)}${q?' · Quest: '+esc(q.node.title):''}`:`<i class="ce">✦</i>No skill or quest picked`} ▾</button></div>`}
+    ${active?'':`<div class="t-chips">${len?`<button type="button" class="chip t-chip" data-act="t-len" aria-haspopup="dialog"><i class="ce">⏱</i>${len} ▾</button>`:''}<button type="button" class="chip t-chip" data-act="t-sk" aria-haspopup="menu">${q?`<i class="ce">${esc(tg.emoji)}</i>Quest: ${esc(q.title)}${targetSk?' · '+esc(targetSk.name):''}`:targetSk?`<i class="ce">${esc(targetSk.emoji)}</i>${esc(targetSk.name)}`:`<i class="ce">✦</i>No skill or quest picked`} ▾</button></div>`}
     <div class="t-ctrl">
       ${t.running?`<button class="btn" data-act="t-pause">Pause</button>`:`<button class="btn" data-act="t-start">${t.acc>0?'Resume':'Start'}</button>`}
       ${active?`<button class="btn ghost" data-act="t-stop">${t.mode==='pomo'&&t.phase!=='work'?'Skip break':'Stop & log'}</button><button class="btn ghost" data-act="t-reset">Discard</button>`:''}${pop}
     </div>
-    ${active?`<button type="button" class="t-rate" data-act="t-sk">${targetSk?`${esc(targetSk.emoji)} ${esc(targetSk.name)}${q?' · timing '+esc(q.node.title):''} · ${rate} XP/min`:'No skill or quest picked: tap to pick one and earn XP'}</button>`:''}
+    ${active?`<button type="button" class="t-rate" data-act="t-sk">${q?`${esc(tg.emoji)} Timing ${esc(q.title)}${targetSk?` · ${esc(targetSk.name)} · ${rate} XP/min`:' · link a skill to this quest to earn XP'}`:targetSk?`${esc(targetSk.emoji)} ${esc(targetSk.name)} · ${rate} XP/min`:'No skill or quest picked: tap to pick one and earn XP'}</button>`:''}
   </div>`;
 }
 // The timer's length menu (Pomodoro lengths or a countdown) and its habit menu, opened from the chips under the dial.
@@ -942,7 +941,7 @@ function timerLenPop(anchor){popover(anchor,timerLenHTML(),el=>{UI.lenPopEl=el},
 function timerSkillPop(anchor){const t=T();
   const quests=openQuests();
   popover(anchor,mi('','<i>✦</i>','None','',!t.skillId&&!t.questId)+S.skills.map(s=>mi(s.id,`<i>${esc(s.emoji)}</i>`,esc(s.name),`Skill · ${rankInfo(s).name} · ×${rankInfo(s).mult}`,s.id===t.skillId)).join('')+quests.map(q=>mi('q:'+q.id,`<i class="ce">${esc(q.emoji||'📋')}</i>`,esc(q.title),`Quest · ${q.minutes||0} min logged${q.skillId?' · '+getSkill(q.skillId)?.name||'':''}`,q.id===t.questId)).join('')+`<div class="mn-foot">Time on the timer earns XP for this skill, and 1 🪙 per ${MIN_PER_GOLD} min.</div>`,
-    (el,close)=>el.addEventListener('click',e=>{const b=e.target.closest('.mi');if(!b)return;if(b.dataset.v.startsWith('q:')){const qid=b.dataset.v.slice(2);const q=findNode(qid);if(q){t.questId=qid;t.skillId=q.skillId||'';}}else{t.questId='';t.skillId=b.dataset.v;}save();close();render()}),{cls:'menu',label:'Skill or quest for this session'})}
+    (el,close)=>el.addEventListener('click',e=>{const b=e.target.closest('.mi');if(!b)return;if(b.dataset.v.startsWith('q:')){const qid=b.dataset.v.slice(2);const q=findNode(qid);if(q){t.questId=qid;t.skillId=q.node.skillId||'';}}else{t.questId='';t.skillId=b.dataset.v;}save();close();render()}),{cls:'menu',label:'Skill or quest for this session'})}
 
 /* ---------- calendar: plan your time in blocks (day, week, month, year), like Google Calendar ---------- */
 // S.events: {id,title,date,start,end,allDay?,color?,skillId?,rep?,desc?}. start/end are minutes after midnight (15-minute steps).

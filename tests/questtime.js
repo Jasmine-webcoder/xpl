@@ -50,5 +50,19 @@ await p.evaluate(()=>{
   UI.view='home';save();render()});await wait(300);
 ok(await p.evaluate(()=>document.querySelector('.t-rate').textContent.includes('Timer test')),'timer card shows quest name');
 
+// ---- picking a quest from the timer's menu shows it on the chip (idle) ----
+for(const [qid,title,sk] of [['q4','Learn a riff','g1'],['q5','Clean desk',null]]){
+  await p.evaluate(([qid,title,sk])=>{S.tasks=[{id:qid,title,diff:'easy',done:false,open:true,children:[],skillId:sk,minutes:0,due:null,rep:null}];
+    S.timer={mode:'pomo',skillId:'',questId:'',running:false,startedAt:0,acc:0,duration:25*60000,phase:'work',cycles:0,cdMin:25};UI.view='home';save();render()},[qid,title,sk]);await wait(200);
+  await p.click('.t-chip[data-act=t-sk]');await wait(150);await p.click(`.pop .mi[data-v="q:${qid}"]`);await wait(200);
+  const chip=await p.textContent('.t-chip[data-act=t-sk]');
+  ok(chip.includes(title)&&!chip.includes('No skill'),`picked quest shows on the timer chip (${sk?'with':'without'} a skill): ${chip.trim()}`);
+  ok(await p.evaluate(([qid,sk])=>S.timer.questId===qid&&S.timer.skillId===(sk||''),[qid,sk]),`picking keeps the quest's linked skill (${sk||'none'})`);
+  if(sk)ok(chip.includes('Guitar'),'chip names the linked skill too');
+  await p.click('[data-act=t-start]');await wait(200);
+  ok((await p.textContent('.t-rate')).includes(title),'running: the line under the timer names the quest');
+  if(!sk)ok((await p.textContent('.t-rate')).includes('link a skill'),'no skill: says how to earn XP');
+  await p.evaluate(()=>timerReset());await wait(100)}
+
 console.log(fails===0?'\nALL QUEST TIMING TESTS PASSED':`\n${fails} QUEST TIMING TEST(S) FAILED`);
 process.exitCode=fails?1:0;await b.close();srv.close();})();
