@@ -11,6 +11,7 @@ await p.click('[data-act=cmp-add][data-slot="d:add"]');await p.fill('.cmp-name',
 // add Gym on two days that are not today
 await p.click('[data-act=cmp-add][data-slot="d:add"]');await p.fill('.cmp-name','Gym');await p.click('.cmp-chip[data-k=days]');await wait(80);
 const others=[(wd+1)%7,(wd+3)%7],keep=new Set(others);for(const d of [0,1,2,3,4,5,6])if(!keep.has(d))await p.click(`.pop .dayt[data-d="${d}"]`);
+ok(await p.locator('.mn-ev, .mn-con, .every, .cycle').count()===0,'the Days menu has no "Every N days" or cycle row');
 ok((await p.textContent('.cmp-chip[data-k=days]')).trim().length>0&&!(await p.textContent('.cmp-chip[data-k=days]')).includes('Every day'),'Days chip shows the picked days');
 await p.keyboard.press('Escape');await p.press('.cmp-name','Enter');await wait(150);await p.press('.cmp-name','Escape');await wait(100);
 const hs=await p.evaluate(()=>S.habits.map(h=>({n:h.name,d:h.days||null})));
@@ -53,4 +54,6 @@ await wait(1500);
 const q=await H.device(b,db,{errs,signedIn:true});await q.goto(URL);await wait(900);
 ok(await q.evaluate(()=>S.habits.length)===3,'habits sync to the second device');
 await q.evaluate(()=>{UI.view='home';render()});await q.click('#fab');await wait(150);ok(await q.locator('.cmp.dock').count()===1&&(await q.getAttribute('.cmp-name','placeholder')).includes('Daily habit'),'phone + opens the habit box');
+ok(await q.evaluate(()=>{S.habits.push({id:'hx',name:'Old',emoji:'💊',createdAt:dkey(),every:21},{id:'hy',name:'Old2',emoji:'💊',createdAt:dkey(),cycle:{on:21,off:7,from:dkey()}});migrate();
+  return S.habits.filter(h=>h.id==='hx'||h.id==='hy').every(h=>h.every===undefined&&h.cycle===undefined&&habitDue(h,dkey())&&habitDue(h,addDays(dkey(),3)))}),'a saved "every N days" or cycle habit loads as an every-day habit');
 console.log('errors',errs);ok(!errs.length,'no page errors');await b.close();srv.close()})();
