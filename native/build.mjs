@@ -17,6 +17,7 @@ rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
 for (const f of FILES) cpSync(join(root, f), join(out, f));
 cpSync(join(root, 'fonts'), join(out, 'fonts'), { recursive: true });
+cpSync(join(root, 'vendor'), join(out, 'vendor'), { recursive: true });   // pdf.js for the goal import (loaded only when a PDF is picked)
 cpSync(join(here, 'src', 'pop.html'), join(out, 'pop.html'));
 
 // index.html: no web manifest or gstatic preconnect (no service worker in the apps); load the bridge after version.js
