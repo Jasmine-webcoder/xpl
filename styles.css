@@ -1073,6 +1073,7 @@ nav.tabs .more-b.on{color:var(--accent)}
 .dayts{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;padding:2px 4px}
 .dayt{padding:8px 0;font-size:.78rem;color:var(--muted);background:rgba(var(--tint),.06);clip-path:var(--cut-s)}
 .dayt.on{background:var(--lav);color:var(--ink)}
+.every{display:flex;align-items:center;gap:4px;padding:2px 4px;font-size:.85rem;color:var(--muted)}.every .hstep{flex:1;padding:0}.every.on{color:var(--text)}.every.on input{border-color:var(--lav)!important}
 .card-list .grp{font-size:.72rem;color:var(--faint);padding:10px 2px 2px}
 .card-list .grp:first-child{padding-top:0}
 /* Settings → Reminders */

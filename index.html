@@ -509,9 +509,16 @@ function toggleHabit(sid){
   presentDayLog(e?DayLog.revoke(e):DayLog.record('habit',{skillId:sid,title:'Checked in'}));
 }
 /* ---------- daily habits: a checklist (vitamins, stretch…), separate from skills ---------- */
-// h = {id, name, emoji, days: null (every day) or weekday numbers 0–6, createdAt}. A tick logs {type:'daily', habitId}.
+// h = {id, name, emoji, days: null (every day) or weekday numbers 0–6, every: N (optional: due N days after its last tick, then each day until ticked; days is null), createdAt}.
+// A tick logs {type:'daily', habitId}.
 const getHabit=id=>(S.habits||[]).find(h=>h.id===id);
-const habitDue=(h,k)=>k>=h.createdAt&&(!h.days||!h.days.length||h.days.includes(wdayOf(k)));
+// an "every N days" habit is due on a day unless it was ticked in the N−1 days before it, so a late one stays due until it's done
+const habitDue=(h,k)=>{if(k<h.createdAt)return false;
+  if(h.every>1){for(let i=1;i<h.every;i++){const d=addDays(k,-i);if(d<h.createdAt)break;if(DayLog.habitDone(h,d))return false}return true}
+  return!h.days||!h.days.length||h.days.includes(wdayOf(k))};
+const habitSchedLabel=h=>h.every>1?`Every ${h.every} days`:daysLabel(h.days);
+// the next day after t it's due (assuming nothing else gets ticked in between)
+function habitNextDue(h,t=dkey()){for(let i=1;i<=366;i++){const k=addDays(t,i);if(habitDue(h,k))return k}return null}
 const habitDone=(h,k=dkey())=>DayLog.habitDone(h,k);
 // A habit is a chain with a schedule: due() skips its days off, and its creation day counts.
 const habitStreak=h=>chainCalc(dailyChain(h)).current;
@@ -541,7 +548,7 @@ function habitLogSheet(h){const t=dkey();let m=t.slice(0,7),s=habitLogSummary(h)
       <div class="hl-key"><span><i class="hs-done"></i>Done</span><span><i class="hs-miss"></i>Missed</span><span><i class="hs-off"></i>Day off</span></div>
       <p class="hl-missed">${habitLogMissed(s)}</p>
       <p class="faint fs-75">Forgot to tick it? Tap a day from the past week to fix it.</p>`};
-  sheet(`<div class="hl-head"><span class="hr-ic">${esc(h.emoji)}</span><div class="minw-0"><h3>${esc(h.name)}</h3><div class="faint fs-75">${daysLabel(h.days)}</div></div></div><div class="hl-body">${body()}</div>
+  sheet(`<div class="hl-head"><span class="hr-ic">${esc(h.emoji)}</span><div class="minw-0"><h3>${esc(h.name)}</h3><div class="faint fs-75">${habitSchedLabel(h)}</div></div></div><div class="hl-body">${body()}</div>
     <div class="acts"><button type="button" class="btn ghost" data-x="edit">Edit habit</button><button type="button" class="btn" data-close>Done</button></div>`,null,
     (f,close)=>{const b=f.querySelector('.hl-body');
       // keep keyboard focus: on the same control, or on the other month arrow when this one just turned off (first or last month)
@@ -854,7 +861,7 @@ function infoSheet(k){const f=INFO[k];if(!f)return;const[t,h]=f();sheet(`<h3>${t
 const PX_PLAY='<svg class="pxg" viewBox="0 0 6 7" width="12" height="14" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="1" height="7" fill="currentColor"/><rect x="2" y="1" width="1" height="5" fill="currentColor"/><rect x="3" y="2" width="1" height="3" fill="currentColor"/><rect x="4" y="3" width="1" height="1" fill="currentColor"/></svg>';
 function habitRow(h,today,due){if(isSlot('d:ed:'+h.id))return slotHTML('d:ed:'+h.id);const d=due&&habitDone(h,today),st=habitStreak(h);
   return`<div class="hrow${d?' done':''}${due?'':' later'}${glow(h.id)}" data-act="daily-edit" data-id="${h.id}" title="Edit ${esc(h.name)}"><span class="hr-ic">${esc(h.emoji)}</span><span class="hr-main"><b>${esc(h.name)}</b>${habitStrip(h,today)}</span>
-    ${due?`${h.remind!=null&&!d?`<span class="hr-days">⏰ ${fmtT(h.remind)}</span>`:''}${st>1?`<span class="hr-st" title="${st}-day streak">🔥 ${st}</span>`:''}<button type="button" class="hcheck${d?' on':''}" data-act="daily" data-id="${h.id}" aria-pressed="${d}" aria-label="${d?'Undo':'Tick off'} ${esc(h.name)}">✓</button>`:`<span class="hr-days">${daysLabel(h.days)}</span>`}</div>`}
+    ${due?`${h.remind!=null&&!d?`<span class="hr-days">⏰ ${fmtT(h.remind)}</span>`:''}${st>1?`<span class="hr-st" title="${h.every>1?`${st} in a row on time`:`${st}-day streak`}">🔥 ${st}</span>`:''}<button type="button" class="hcheck${d?' on':''}" data-act="daily" data-id="${h.id}" aria-pressed="${d}" aria-label="${d?'Undo':'Tick off'} ${esc(h.name)}">✓</button>`:`<span class="hr-days">${habitSchedLabel(h)}${h.every>1?(n=>n?` · next ${parseKey(n).toLocaleDateString(undefined,{month:'short',day:'numeric'})}`:'')(habitNextDue(h,today)):''}</span>`}</div>`}
 function vHome(){
   const li=levelInfo(S.xp),today=dkey(),hs=S.habits||[];
   const totalMin=S.skills.reduce((a,s)=>a+s.minutes,0),due=hs.filter(h=>habitDue(h,today)),later=hs.filter(h=>!habitDue(h,today)),doneH=due.filter(h=>habitDone(h,today)).length;
@@ -1655,7 +1662,7 @@ function vStats(){
   const chains=S.skills.map(sk=>{const c=skillChain(sk),r=chainCalc(c),w=chainWindow(c);
     return`<div class="srow"><span class="sk-emoji sm" style="background:${sk.color}2e">${esc(sk.emoji)}</span><div class="grow minw-0"><b>${esc(sk.name)}</b>${chainLinks(sk)}</div>
       <div class="v"><b>🔗 ${r.current}</b><br><span class="faint">best ${r.best} · ${w.rate}%</span></div></div>`}).join('');
-  const hchains=(S.habits||[]).map(h=>`<button type="button" class="srow hl-open" data-act="daily-log" data-id="${h.id}" title="See the log"><span class="sk-emoji sm">${esc(h.emoji)}</span><div class="grow minw-0"><b>${esc(h.name)}</b><div class="faint fs-75">${daysLabel(h.days)}</div></div>
+  const hchains=(S.habits||[]).map(h=>`<button type="button" class="srow hl-open" data-act="daily-log" data-id="${h.id}" title="See the log"><span class="sk-emoji sm">${esc(h.emoji)}</span><div class="grow minw-0"><b>${esc(h.name)}</b><div class="faint fs-75">${habitSchedLabel(h)}</div></div>
       <div class="v"><b>🔥 ${habitStreak(h)}</b><br><span class="faint">${habitRate(h)}% · 30 days</span></div></button>`).join('');
   const wk={};for(const k in S.log)if(k>=ws&&k<=t)for(const e of DayLog.entries(k))if(e.type==='time')wk[e.skillId]=(wk[e.skillId]||0)+e.minutes;
   const top=S.skills.map(sk=>({sk,m:wk[sk.id]||0})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m),tm=Math.max(1,...top.map(x=>x.m));
@@ -2507,11 +2514,11 @@ const CMP={
       setOpt(s,'desc',c.desc.trim());return s},
     del:c=>deleteHabit(c.item),delLabel:()=>'Delete skill'},
   daily:{noun:'habit',max:60,keep:60,ph:()=>'Daily habit, e.g. Take vitamins or Stretch',chips:()=>['icon','days','remind'],autoIcon:()=>'✅',
-    init(c,o){const h=o.item;c.name=h?h.name:'';c.desc=h&&h.desc||'';c.emoji=h?h.emoji:'';c.base={days:h&&h.days?[...h.days]:null,remind:h&&h.remind!=null?h.remind:null}},
-    reset(c){c.emoji='';c.base.days=null;c.base.remind=null},
-    commit(c,name){const emoji=c.emoji||'✅',d=c.base.days,days=d&&d.length&&d.length<7?[...d].sort():null;let h=c.item;
+    init(c,o){const h=o.item;c.name=h?h.name:'';c.desc=h&&h.desc||'';c.emoji=h?h.emoji:'';c.base={days:h&&h.days?[...h.days]:null,every:h&&h.every>1?h.every:null,remind:h&&h.remind!=null?h.remind:null}},
+    reset(c){c.emoji='';c.base.days=null;c.base.every=null;c.base.remind=null},
+    commit(c,name){const emoji=c.emoji||'✅',ev=c.base.every>1?c.base.every:null,d=c.base.days,days=!ev&&d&&d.length&&d.length<7?[...d].sort():null;let h=c.item;
       if(h)Object.assign(h,{name,emoji});else{h={id:uid(),name,emoji,createdAt:dkey()};S.habits.push(h);flash(h.id)}
-      setOpt(h,'days',days);setOpt(h,'remind',c.base.remind);setOpt(h,'desc',c.desc.trim());return h},
+      setOpt(h,'days',days);setOpt(h,'every',ev);setOpt(h,'remind',c.base.remind);setOpt(h,'desc',c.desc.trim());return h},
     del:c=>deleteDaily(c.item),delLabel:()=>'Delete habit'},
   goal:{noun:'goal',max:60,keep:60,ph:()=>'Main goal, e.g. Become a guitarist',chips:()=>['icon','color'],autoIcon:()=>'🎯',
     init(c,o){const t=o.item;c.name=t?t.goal:'';c.desc=t&&t.desc||'';c.emoji=t?t.emoji:'';c.color=t?t.color:COLORS[S.trees.length%COLORS.length]},
@@ -2625,7 +2632,7 @@ function chipView(c,k,v){const ce=x=>`<i class="ce">${esc(x)}</i>`,cx=(w,l)=>`<s
     case'color':return{h:`<i class="sw" style="background:${c.color||(getSkill(c.skillId)||{}).color||'#b08cff'}"></i>Colour`+(c.kind==='event'&&c.color?cx('color','Use the automatic colour'):'')};
     case'shape':{const sh=SHAPES[c.base.shape]||SHAPES.box;return{h:`<i class="ce" style="color:${c.color}">${sh[0]}</i>${sh[1]}`}}
     case'remind':return c.base.remind!=null?{h:`<i class="ce">⏰</i>${fmtT(c.base.remind)}`+cx('remind','No reminder'),set:1,tip:'Reminder if not ticked yet'}:{h:'<i class="ce">⏰</i>Remind'};
-    case'days':return{h:`<i class="ce">📆</i>${esc(daysLabel(c.base.days))}`,set:!!(c.base.days&&c.base.days.length&&c.base.days.length<7)};
+    case'days':return{h:`<i class="ce">📆</i>${esc(habitSchedLabel(c.base))}`,set:!!(c.base.every>1||c.base.days&&c.base.days.length&&c.base.days.length<7)};
     case'attrs':{const a=c.attrs.map(id=>S.attributes.find(t=>t.id===id)).filter(Boolean);return a.length?{h:ce(a[0].emoji)+esc(a[0].name)+(a.length>1?` +${a.length-1}`:''),set:1}:{h:ce('⚔️')+'Attributes'}}
     case'link':{if(c.kind==='event'){const s=getSkill(c.skillId);return s?{h:ce('🔗')+esc(s.emoji)+' '+esc(s.name)+cx('link','Unlink the skill'),set:1,cc:s.color,tip:'Linked skill: the block gets a Start focus button'}:{h:ce('🔗')+'Skill'}}
       const s=getSkill(c.skillId)||S.skills[0];return{h:ce('🔗')+esc(s.emoji)+' '+esc(s.name),set:1,tip:'Linked skill: hours you log on it count toward this tree skill'}}
@@ -2701,9 +2708,12 @@ function menuHTML(c,k){const v=cmpVals(c);
     case'shape':return Object.entries(SHAPES).map(([k,[ic,l]])=>mi(k,`<i style="color:${c.color}">${ic}</i>`,l,'',c.base.shape===k)).join('');
     case'remind':{const ts=[];for(let m=300;m<1440;m+=30)ts.push(m);
       return mi('none','<i>🔕</i>','No reminder','',c.base.remind==null)+`<div class="mn-list rem-list">${ts.map(m=>mi(String(m),'<i>⏰</i>',fmtT(m),'',c.base.remind===m)).join('')}</div><div class="mn-foot">A notification at this time if the habit isn't ticked yet. Turn notifications on in Settings → Reminders.</div>`}
-    case'days':{const d=c.base.days&&c.base.days.length?c.base.days:[0,1,2,3,4,5,6],j=[...d].sort().join();
+    case'days':{const ev=c.base.every>1?c.base.every:0,d=ev?[]:c.base.days&&c.base.days.length?c.base.days:[0,1,2,3,4,5,6],j=[...d].sort().join();
       return mi('all','<i>🗓️</i>','Every day','',d.length===7)+mi('wkd','<i>💼</i>','Weekdays','Mon–Fri',j==='1,2,3,4,5')+mi('wke','<i>🛋️</i>','Weekends','Sat, Sun',j==='0,6')+
-        `<div class="mn-sep"></div><div class="dayts">${DAY_ORDER.map(x=>`<button type="button" class="dayt${d.includes(x)?' on':''}" data-d="${x}" aria-pressed="${d.includes(x)}">${WDS[x].slice(0,2)}</button>`).join('')}</div><div class="mn-foot">The habit shows, and counts for its streak, only on these days.</div>`}
+        `<div class="mn-sep"></div><div class="dayts">${DAY_ORDER.map(x=>`<button type="button" class="dayt${d.includes(x)?' on':''}" data-d="${x}" aria-pressed="${d.includes(x)}">${WDS[x].slice(0,2)}</button>`).join('')}</div>
+        <div class="mn-sep"></div><div class="every${ev?' on':''}"><span>Every</span><div class="hstep"><button type="button" data-ev="-1" aria-label="Fewer days">−</button><input type="number" class="mn-ev" min="2" max="365" step="1" value="${ev||21}" inputmode="numeric" aria-label="Every how many days"><button type="button" data-ev="1" aria-label="More days">+</button></div><span>days</span></div>
+        <div class="chips mn-hv">${[2,3,7,14,21,30].map(n=>`<button type="button" class="chip${n===ev?' on':''}" data-evn="${n}">${n}</button>`).join('')}</div>
+        <div class="mn-foot">${ev?`Due ${ev} days after you last tick it. If you're late it stays on Home until you do it.`:'The habit shows, and counts for its streak, only on these days.'}</div>`}
     case'attrs':return S.attributes.length?S.attributes.map(a=>mi(a.id,`<i>${esc(a.emoji)}</i>`,esc(a.name),'',c.attrs.includes(a.id))).join('')+'<div class="mn-foot">Tick every attribute this habit trains.</div>':'<div class="mn-foot">No attributes yet. Add some on the Radar page.</div>';
     case'link':if(c.kind==='event')return mi('','<i>🚫</i>','No skill','',!c.skillId)+S.skills.map(s=>mi(s.id,`<i>${esc(s.emoji)}</i>`,esc(s.name),'',s.id===c.skillId)).join('')+'<div class="mn-foot">A linked block takes the skill\'s colour and gets a Start focus button.</div>';
       return S.skills.map(s=>mi(s.id,`<i>${esc(s.emoji)}</i>`,esc(s.name),'',s.id===c.skillId)).join('')+'<div class="mn-foot">Hours you log on this skill count toward this tree skill.</div>';
@@ -2778,7 +2788,11 @@ function menuBind(c,k,root,done,place){
       case'remind':c.base.remind=v==='none'?null:+v;break;
       case'shape':c.base.shape=v;break;
       case'days':{let d=c.base.days&&c.base.days.length?[...c.base.days]:[0,1,2,3,4,5,6];
-        if(b.dataset.d!=null){const x=+b.dataset.d;d=d.includes(x)?d.filter(y=>y!==x):[...d,x];if(!d.length)return;c.base.days=d.length===7?null:d;cmpUpdate(c);root.innerHTML=menuHTML(c,'days');if(place)place();return}
+        const setEv=n=>{c.base.every=Math.max(2,Math.min(365,Math.round(n)||21));c.base.days=null;cmpUpdate(c);root.innerHTML=menuHTML(c,'days');bindEvery(c,root,done);if(place)place()};
+        if(b.dataset.evn){setEv(+b.dataset.evn);return done()}
+        if(b.dataset.ev){setEv((c.base.every>1?c.base.every:20)+Number(b.dataset.ev));const i=root.querySelector('.mn-ev');if(i)i.focus();return}
+        if(c.base.every>1){c.base.every=null;if(b.dataset.d!=null)d=[]}
+        if(b.dataset.d!=null){const x=+b.dataset.d;d=d.includes(x)?d.filter(y=>y!==x):[...d,x];if(!d.length)return;c.base.days=d.length===7?null:d;cmpUpdate(c);root.innerHTML=menuHTML(c,'days');bindEvery(c,root,done);if(place)place();return}
         c.base.days=v==='wkd'?[1,2,3,4,5]:v==='wke'?[0,6]:null;break}
       case'attrs':if(!v)return;c.attrs=c.attrs.includes(v)?c.attrs.filter(x=>x!==v):[...c.attrs,v];cmpUpdate(c);root.innerHTML=menuHTML(c,'attrs');if(place)place();return;
       case'link':c.skillId=v;break;
@@ -2799,8 +2813,16 @@ function menuBind(c,k,root,done,place){
       hint.textContent=found?'→ '+(found.rep?repLabel(found.rep)+' · next '+fmtLong(found.due):fmtLong(found.due)):'Try fri, dec 5, in 3 days or every mon';if(place)place()});
     q.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();e.stopPropagation();if(!found)return;if(found.rep)setRep(c,found.rep,found.due);else setDate(c,found.due,false);done()})}
   if(k==='where'&&q)q.addEventListener('input',()=>{const s=q.value.trim().toLowerCase();root.querySelectorAll('.mi').forEach(b=>b.hidden=!!s&&!b.textContent.toLowerCase().includes(s));if(place)place()});
+  if(k==='days')bindEvery(c,root,done);
   if(k==='hours'){const i=root.querySelector('.mn-h');i.addEventListener('input',()=>{const h=Math.round(Number(i.value)*2)/2;if(h>=.5){setHours(c,h);root.querySelector('.mn-pays').textContent=paysTxt(cmpVals(c).hours)}});
     i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();done()}})}}
+
+// the "Every N days" number field in a habit's Days menu (typing a number switches the habit to that schedule)
+function bindEvery(c,root,done){const i=root.querySelector('.mn-ev');if(!i)return;
+  i.addEventListener('input',()=>{const n=Math.round(Number(i.value));if(n>=2&&n<=365){c.base.every=n;c.base.days=null;cmpUpdate(c);
+    root.querySelectorAll('.mi.on,.dayt.on').forEach(x=>{x.classList.remove('on');x.setAttribute('aria-pressed','false')});root.querySelector('.every').classList.add('on');
+    root.querySelectorAll('[data-evn]').forEach(x=>x.classList.toggle('on',+x.dataset.evn===n));root.querySelector('.mn-foot').textContent=`Due ${n} days after you last tick it. If you're late it stays on Home until you do it.`}});
+  i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();done()}})}
 
 /* "#" in a name: pick the quest (or tree skill) to put the new one under */
 function acCheck(c){if(!CMP[c.kind].where||(c.kind==='node'&&c.item)){if(c.ac)acClose(c);return}
