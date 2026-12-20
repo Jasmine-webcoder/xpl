@@ -3223,7 +3223,8 @@ function settingsSheet(){
         lt.disabled=false}}
     // alarms: hear a sound when you pick it, ▶ plays it again, the slider sets the volume (heard when you let go)
     const vr=f.querySelector('[name=vol]'),vo=f.querySelector('.vol output'),an=f.querySelector('#alarm-note');
-    const hear=k=>{const id=f.querySelector(`[name=${k}]`).value;an.textContent=`${(ALARMS.find(a=>a[0]===id)||[])[2]||''}. ${NATIVE&&NATIVE.mobile?'Plays even in Silent mode while XP Life is open. When it’s closed, the “timer done” notification plays this sound (on iPhone, Silent mode only vibrates).':'When XP Life is closed, your device’s notification sound plays instead.'}`;playAlarm(id,{preview:true,volume:vr.value/100})};
+    const hear=k=>{const id=f.querySelector(`[name=${k}]`).value;an.textContent=`${(ALARMS.find(a=>a[0]===id)||[])[2]||''}. ${NATIVE&&NATIVE.mobile?'Plays even in Silent mode while XP Life is open. When it’s closed, the “timer done” notification plays this sound (on iPhone, Silent mode only vibrates).':'When XP Life is closed, your device’s notification sound plays instead.'}`;playAlarm(id,{preview:true,volume:vr.value/100});
+      if(id!=='none')setTimeout(()=>{if(!actx||actx.state!=='running')an.textContent='🔇 This device isn’t playing sound. Check the volume, or update the app.'},700)};   // say so instead of staying silent
     f.querySelectorAll('select[name=aw],select[name=ab]').forEach(sel=>sel.addEventListener('change',()=>hear(sel.name)));
     f.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>hear(b.dataset.play));
     vr.addEventListener('input',()=>{vo.textContent=vr.value+'%'});vr.addEventListener('change',()=>hear('aw'));
