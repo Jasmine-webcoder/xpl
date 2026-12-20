@@ -27,7 +27,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await get(P,()=>{S.rewards.push({id:'rw1',name:'Movie night',emoji:'🎬',cost:80});logTime(S.skills[0].id,30,'Manual');S.gold+=5;save()});await wait(400);
   const xP=await get(P,()=>S.xp);
   await get(L,()=>{S.tasks=S.tasks.filter(t=>t.id!=='q1');S.tasks.push({id:'q4',title:'Second Linux quest',diff:'easy',done:false,open:true,children:[]});S.gold+=10;save()});await wait(2000);
-  db.offline.delete(P);await get(P,()=>pushNow());await wait(3500);   // the stale phone tries to upload straight away
+  db.offline.delete(P);await get(P,()=>requestSync());await wait(3500);   // the stale phone tries to upload straight away
   const st=p=>get(p,()=>({t:S.tasks.map(t=>t.id).sort().join(),rw:S.rewards.some(r=>r.id==='rw1'),gold:S.gold,xp:S.xp,logs:Object.values(S.log).flat().filter(e=>e.type==='time').length}));
   const sp=await st(P),sl=await st(L);
   ok(sp.t==='q2,q3,q4'&&sl.t==='q2,q3,q4','quests merged on both: Linux\'s new quest kept, its deleted quest stays deleted ('+sp.t+' / '+sl.t+')');
@@ -43,5 +43,16 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   ok(await get(P,()=>S.tasks.some(t=>t.id==='q5')),'upload from an older app version is picked up');
   await wait(1500);await resume(L);await wait(1500);
   ok(await get(L,()=>S.tasks.some(t=>t.id==='q5')),'...and reaches the other device too');
+  // ---- merge rule: only the listed counters add up, not any field that happens to share a name
+  const m=await get(P,()=>merge3({xp:1,pet:{xp:10},skills:[{id:'a',minutes:5}],other:{minutes:3}},{xp:3,pet:{xp:12},skills:[{id:'a',minutes:8}],other:{minutes:4}},{xp:2,pet:{xp:15},skills:[{id:'a',minutes:6}],other:{minutes:9}}));
+  ok(m.xp===4&&m.pet.xp===17&&m.skills[0].minutes===9,'counters from both devices add up (XP, pet XP, skill minutes)');
+  ok(m.other.minutes===4,'an unrelated field called "minutes" is not added up (this device\'s edit wins)');
+  // ---- a burst of saves and a watcher event during an upload: one sync at a time, ends synced
+  await wait(2500);const n0=db.pushes;
+  await get(P,()=>{for(let i=0;i<5;i++){S.gold+=1;save()}requestSync();requestSync({pull:true});window.__fireWatch({u:1,device:'zz'},'other');S.gold+=1;save()});
+  await wait(4000);
+  ok(db.pushes-n0>=1&&db.pushes-n0<=3,'burst of saves: '+(db.pushes-n0)+' upload(s), not one per save');
+  ok(await get(P,()=>syncState==='synced'&&!syncRun&&!localDirty()),'...and it ends synced, nothing left running');
+  const ag=JSON.parse(db.users.u1.core.json).gold,pg=await get(P,()=>S.gold);ok(ag===pg,'the account has the last save ('+ag+' / '+pg+')');
   ok(errs.length===0,'no page errors '+errs.join(' | '));
   await b.close();srv.close()})().catch(e=>{console.error(e);process.exit(1)});

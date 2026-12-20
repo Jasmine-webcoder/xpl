@@ -208,7 +208,10 @@ Total hours logged on a skill when it reaches each rank. Moving from a 3 rank to
 |---|---|
 | `index.html` | The page and all the app logic (JavaScript) |
 | `styles.css` | All the styling, in numbered sections (contents list at the top) |
-| `cloud.js` | Sign-in and cloud sync (Firebase) |
+| `cloud.js` | Sign-in and the cloud storage calls (Firebase) |
+| `sync.js` | Keeping devices in sync: one sync at a time, version ids instead of clocks, merging when two devices both changed things |
+| `sound.js` | Sound effects and timer alarms, made on the fly (the Linux app plays them through its own player) |
+| `import.js` | Reading .md, .docx and .pdf outlines for "Import a file" in the skill tree |
 | `emoji.json` | Data for the icon picker, built by `tools/build-emoji.mjs` |
 | `fonts/` | The arcade and pixel fonts, and the flag emoji font loaded only on devices without flag emoji (Windows), with their licences |
 | `version.js` | The app version. Bump it whenever you change any file (open apps then offer Reload) |

@@ -23,19 +23,21 @@ try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabMana
 catch (e) { db = initializeFirestore(app, { localCache: memoryLocalCache() }); }
 
 const coreRef = uid => doc(db, 'users', uid, 'data', 'core');
+// The account's version id. Uploads from older app versions have no rev, so their save stamp and device stand in.
+const versionOf = c => c ? (c.rev || ('u' + c.u + '.' + (c.device || ''))) : null;
 
 window.Cloud = {
   onAuth: cb => onAuthStateChanged(auth, u => cb(u ? { uid: u.uid, email: u.email } : null)),
   signIn: (email, password) => signInWithEmailAndPassword(auth, email, password),
   signOut: () => signOut(auth),
   reset: email => sendPasswordResetEmail(auth, email),
-  // Returns null when the account has no data yet, else { core, months: { 'YYYY-MM': json } }
+  // Returns null when the account has no data yet, else { core, months: { 'YYYY-MM': json }, ver }
   async pull(uid) {
     const c = await getDoc(coreRef(uid));
     if (!c.exists()) return null;
     const months = {};
     (await getDocs(collection(db, 'users', uid, 'log'))).forEach(d => { months[d.id] = d.data().json; });
-    return { core: c.data(), months };
+    return { core: c.data(), months, ver: versionOf(c.data()) };
   },
   // p = { core: { u, device, json, months: [...] }, months: { 'YYYY-MM': json (only changed ones) } }
   // Uploads only if the account is still at version baseVer (what this device last synced); otherwise throws code 'conflict'
@@ -43,8 +45,8 @@ window.Cloud = {
   async pushIf(uid, p, baseVer) {
     const ref = coreRef(uid), ver = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
     await runTransaction(db, async t => {
-      const s = await t.get(ref), c = s.exists() ? s.data() : null, cur = c ? (c.rev || ('u' + c.u + '.' + (c.device || ''))) : null;
-      if (cur !== baseVer) throw Object.assign(new Error('conflict'), { code: 'conflict' });
+      const s = await t.get(ref);
+      if (versionOf(s.exists() ? s.data() : null) !== baseVer) throw Object.assign(new Error('conflict'), { code: 'conflict' });
       for (const [m, json] of Object.entries(p.months)) t.set(doc(db, 'users', uid, 'log', m), { json, u: p.core.u });
       t.set(ref, { ...p.core, rev: ver });
     });
@@ -68,7 +70,7 @@ window.Cloud = {
   addToken: (uid, token, info) => setDoc(doc(db, 'users', uid, 'push', 'schedule'), { tokens: { [token]: info } }, { merge: true }),
   removeToken: (uid, token) => updateDoc(doc(db, 'users', uid, 'push', 'schedule'), new FieldPath('tokens', token), deleteField()),
   watch(uid, cb) {
-    return onSnapshot(coreRef(uid), s => { if (s.metadata.hasPendingWrites || !s.exists()) return; cb(s.data()); }, e => console.warn('watch', e));
+    return onSnapshot(coreRef(uid), s => { if (s.metadata.hasPendingWrites || !s.exists()) return; cb(s.data(), versionOf(s.data())); }, e => console.warn('watch', e));
   }
 };
 window.dispatchEvent(new Event('cloud-ready'));
