@@ -1841,7 +1841,7 @@ function descIds(tr,id){const out=[id];for(const n of tr.nodes)if(n.parentId===i
 /* Rewiring: every skill/topic hangs off one parent: another skill or topic, the goal, or nothing (free: true, no line).
    target: a node id, 'goal', or null for "not connected". Its new place decides if it's locked (syncLocks). One Undo puts it back. */
 const linkOf=n=>n.free?null:(n.parentId||'goal');
-function setParent(tr,n,target,quiet){
+function setParent(tr,n,target,quiet){delete n.wrap;
   if(target&&target!=='goal'&&descIds(tr,n.id).includes(target)){toast(`Can't connect ${n.name} under its own branch`,true);return false}
   const par=target&&target!=='goal'?tr.nodes.find(x=>x.id===target):null;if(target&&target!=='goal'&&!par)return false;
   if(linkOf(n)===target)return false;
@@ -2089,6 +2089,8 @@ function doImport(out,o){let sk=getSkill(o.sk),newSkill=null,tr=o.tree;const cre
   for(const it of out.items){const par=it.parent?map[it.parent]:null,base={id:uid(),parentId:par?par.id:null,unlockedAt:null,startMin:null,doneAt:null};
     const n=it.kind==='topic'?{...base,kind:'topic',name:it.name,emoji:'',shape:'box',color:'#ffb35c',skillId:null,hours:0}:{...base,name:it.name,emoji:sk.emoji,skillId:sk.id,hours:it.hours||5};
     map[it.key]=n;tr.nodes.push(n);added.push(n.id)}
+  if(!created&&tr.gx!=null){const old=tr.nodes.filter(n=>!added.includes(n.id)&&n.x!=null),b=treeBlocks(tr,treeCap()).row(tr.nodes.filter(n=>added.includes(n.id)&&!n.parentId)),y0=Math.max(tr.gy,...old.map(n=>n.y))+TB.H;
+    putBlock(b,tr.gx-b.w/2,y0);if(y0>tr.gy+TB.H*1.5)for(const[n,,y]of b.pos)if(y===0)n.wrap=1}   // below what's there, not off to the side
   UI.quietUnlock=true;checkTrees();UI.quietUnlock=false;UI.view='tree';UI.treeId=tr.id;if(created)resetTreeView(tr.id);save();render();window.scrollTo(0,0);
   const nt=out.items.filter(i=>i.kind==='topic').length,ns=out.items.length-nt;
   toastAction(`Imported ${ns} skill${ns===1?'':'s'} and ${nt} topic${nt===1?'':'s'}`,'Undo',()=>{
@@ -2096,14 +2098,33 @@ function doImport(out,o){let sk=getSkill(o.sk),newSkill=null,tr=o.tree;const cre
     if(newSkill&&!S.trees.some(t=>t.nodes.some(n=>n.skillId===newSkill.id)))S.skills=S.skills.filter(x=>x!==newSkill);
     if(created&&UI.treeId===tr.id)UI.treeId=null;save();render();toast('Import undone')},9000)}
 /* ---------- skill tree board: layout, lines, dragging ---------- */
-const TB={W:112,H:184};
-// Places skills that have no position yet (or all of them when full=true) in a tidy top-down tree.
+const TB={W:112,H:184,GAP:56};   // column, row (tree level or wrapped row), gap between branches
+// How wide a tidy tree may grow: about 4 columns on a phone, up to 10 on a computer.
+const treeCap=()=>{const bd=document.getElementById('tboard'),bw=bd&&bd.clientWidth||innerWidth;return Math.max(4,Math.min(10,Math.floor((bw-24)/(TB.W*.7))))*TB.W};
+// Block layout. A subtree is a box {w,h,pos:[[node,x,y,wrap]]} (x, y inside the box; its own node at the top centre).
+// A parent's plain skills wrap into rows of 3; topics and skills with sub-skills sit side by side up to `cap` wide, then wrap.
+// Anything on a wrapped row gets wrap=true, and drawLinks runs its line down the side instead of through the rows above.
+function treeBlocks(tr,cap){const free=n=>n.free&&!n.parentId,kids=pid=>tr.nodes.filter(n=>(n.parentId||null)===pid&&!(pid===null&&free(n))),leaf=n=>!tr.nodes.some(m=>m.parentId===n.id);
+  const node=n=>{const kb=row(kids(n.id));if(!kb.pos.length)return{w:TB.W,h:0,pos:[[n,TB.W/2,0,false]]};const w=Math.max(TB.W,kb.w),dx=(w-kb.w)/2;
+    return{w,h:TB.H+kb.h,pos:[[n,w/2,0,false],...kb.pos.map(([m,x,y,f])=>[m,x+dx,y+TB.H,f])]}};
+  const grid=list=>{const per=3,rows=Math.ceil(list.length/per),w=Math.min(list.length,per)*TB.W,pos=[];
+    list.forEach((n,i)=>{const r=Math.floor(i/per),inRow=Math.min(per,list.length-r*per);pos.push([n,(w-inRow*TB.W)/2+(i%per)*TB.W+TB.W/2,r*TB.H,r>0])});
+    return{w,h:(rows-1)*TB.H,pos}};
+  const row=list=>{if(!list.length)return{w:0,h:0,pos:[]};const lv=list.filter(leaf),bs=[...(lv.length?[grid(lv)]:[]),...list.filter(n=>!leaf(n)).map(node)];   // plain skills share one grid, then the branches
+    if(bs.length===1)return bs[0];
+    const rows=[[]];let rw=0;
+    for(const b of bs){let cur=rows[rows.length-1];if(cur.length&&rw+TB.GAP+b.w>cap){cur=[];rows.push(cur);rw=0}rw+=(cur.length?TB.GAP:0)+b.w;cur.push(b)}
+    const ws=rows.map(r=>r.reduce((a,b)=>a+b.w,0)+TB.GAP*(r.length-1)),w=Math.max(...ws),pos=[];let y=0;
+    rows.forEach((r,ri)=>{let x=(w-ws[ri])/2;for(const b of r){for(const[m,bx,by,f]of b.pos)pos.push([m,x+bx,y+by,f||(ri>0&&by===0)]);x+=b.w+TB.GAP}y+=Math.max(...r.map(b=>b.h))+TB.H});
+    return{w,h:y-TB.H,pos}};
+  return{free,kids,node,row}}
+const putBlock=(b,dx,dy)=>{for(const[n,x,y,f]of b.pos){n.x=x+dx;n.y=y+dy;if(f)n.wrap=1;else delete n.wrap}};
+// Places skills that have no position yet (or all of them when full=true) in a tidy top-down tree that wraps instead of growing sideways.
 function layoutTree(tr,onlyMissing){const free=n=>n.free&&!n.parentId,kids=pid=>tr.nodes.filter(n=>(n.parentId||null)===pid&&!(pid===null&&free(n)));
-  if(!onlyMissing||tr.gx==null){let slot=0;
-    const place=(n,depth)=>{const ch=kids(n?n.id:null);let x;if(!ch.length)x=(slot++)*TB.W;else{const xs=ch.map(c=>place(c,depth+1));x=(xs[0]+xs[xs.length-1])/2}
-      if(n){n.x=x;n.y=depth*TB.H}else{tr.gx=x;tr.gy=0}return x};
-    place(null,0);
-    for(const f of tr.nodes.filter(free)){slot++;place(f,0)}}   // items that aren't connected: beside the goal's tree, each with its own branch
+  if(!onlyMissing||tr.gx==null){const K=treeBlocks(tr,treeCap()),top=K.row(kids(null)),w=Math.max(TB.W,top.w);
+    for(const n of tr.nodes){n.x=null;delete n.wrap}
+    tr.gx=w/2;tr.gy=0;putBlock(top,(w-top.w)/2,TB.H);
+    let fx=w+TB.W;for(const f of tr.nodes.filter(free)){const b=K.node(f);putBlock(b,fx,0);fx+=b.w+TB.GAP}}   // items that aren't connected: beside the goal's tree, each with its own branch
   const busy=(x,y)=>[[tr.gx,tr.gy],...tr.nodes.filter(n=>n.x!=null).map(n=>[n.x,n.y])].some(([a,b])=>Math.abs(a-x)<TB.W*.8&&Math.abs(b-y)<TB.H*.6);
   for(let pass=0,more=true;more&&pass<50;pass++){more=false;
     for(const n of tr.nodes){if(n.x!=null)continue;
@@ -2144,10 +2165,15 @@ function showNode(board,tr,el){const v=view(tr),W=board.clientWidth,H=board.clie
   if(l<8||l+w>W-8)v.x+=W/2-(l+w/2);if(t<8||t+hh>H-8)v.y+=H/2-(t+hh/2);applyView(board,tr)}
 function drawLinks(board,tr){const svg=board.querySelector('.tlinks'),cv=board.querySelector('.tcanvas');if(!svg)return;
   svg.setAttribute('width',cv.offsetWidth);svg.setAttribute('height',cv.offsetHeight);
-  const el=id=>cv.querySelector(`.tnode[data-node="${id}"]`);let h='';
+  const el=id=>cv.querySelector(`.tnode[data-node="${id}"]`),rails={};let h='';
   for(const n of tr.nodes){if(n.free&&!n.parentId)continue;   // not connected: no line
     const pe=el(n.parentId&&tr.nodes.some(x=>x.id===n.parentId)?n.parentId:'goal'),ce=el(n.id);if(!pe||!ce)continue;
-    const x1=pe.offsetLeft+pe.offsetWidth/2,y1=pe.offsetTop+pe.offsetHeight-2,x2=ce.offsetLeft+ce.offsetWidth/2,y2=ce.offsetTop+3,k=Math.max(36,Math.abs(y2-y1)/2),d=`M${x1} ${y1} C${x1} ${y1+k} ${x2} ${y2-k} ${x2} ${y2}`;
+    const x1=pe.offsetLeft+pe.offsetWidth/2,y1=pe.offsetTop+pe.offsetHeight-2,x2=ce.offsetLeft+ce.offsetWidth/2,y2=ce.offsetTop+3,k=Math.max(36,Math.abs(y2-y1)/2);let d=`M${x1} ${y1} C${x1} ${y1+k} ${x2} ${y2-k} ${x2} ${y2}`;
+    if(n.wrap&&y2-y1>TB.H){const pid=n.parentId||null;   // a wrapped row: down the side and in from above, clear of the rows in between
+      if(!(pid in rails)){const ch=id=>tr.nodes.filter(m=>(m.parentId||null)===id&&!(m.free&&!m.parentId)),ht=id=>{const c=ch(id);return c.length?1+Math.max(...c.map(m=>ht(m.id))):0};
+        const ids=ch(pid).flatMap(m=>descIds(tr,m.id));rails[pid]=Math.min(...ids.map(i=>el(i)).filter(Boolean).map(e=>e.offsetLeft))-6-14*ht(pid)}   // taller branches run further out, so rails don't overlap
+      const rx=rails[pid],ya=y1+22,yb=y2-30,r=10;
+      d=`M${x1} ${y1} V${ya-r} Q${x1} ${ya} ${x1-r} ${ya} H${rx+r} Q${rx} ${ya} ${rx} ${ya+r} V${yb-r} Q${rx} ${yb} ${rx+r} ${yb} H${x2-r} Q${x2} ${yb} ${x2} ${yb+r} V${y2}`}
     h+=`<path class="tlink ${n.unlockedAt!=null||n.doneAt?'lit':'dim'}" data-link="${n.id}" d="${d}"/><path class="tlink-hit" data-hit="${n.id}" d="${d}"><title>${esc(n.name)}: tap to disconnect or connect elsewhere</title></path>`}
   svg.innerHTML=h+'<path class="tlink-temp" d=""/>'}
 function mountTree(){const board=$('#tboard'),tr=S.trees.find(x=>x.id===UI.treeId);if(!board||!tr)return;
@@ -2170,7 +2196,7 @@ function setSel(tr,ids){UI.treeSel=ids.length?{tree:tr.id,ids:[...new Set(ids)]}
 // Drag a skill (and its whole branch) anywhere. Mouse/pen: drag right away. Touch: press and hold, then drag.
 function bindTreeDrag(board,tr){if(board._drag)return;board._drag=true;let d=null,m=null,pan=null,pinch=null,raf=0,ld=null,lt=null;const touches=new Map();
   const posOf=id=>id==='goal'?{x:tr.gx,y:tr.gy}:(n=>({x:n.x,y:n.y}))(tr.nodes.find(n=>n.id===id));
-  const setPos=(id,x,y)=>{if(id==='goal'){tr.gx=x;tr.gy=y}else{const n=tr.nodes.find(n=>n.id===id);if(n){n.x=x;n.y=y}}};
+  const setPos=(id,x,y)=>{if(id==='goal'){tr.gx=x;tr.gy=y}else{const n=tr.nodes.find(n=>n.id===id);if(n){n.x=x;n.y=y;delete n.wrap}}};
   const cv=()=>board.querySelector('.tcanvas');
   // the click a drag/pan/pinch ends with is ignored (only that one: a real click right after still works)
   const swallow=()=>{board._swallow=true;clearTimeout(board._swT);board._swT=setTimeout(()=>board._swallow=false,350)};
@@ -2291,8 +2317,8 @@ function deleteNodes(tr,picked){const set=new Set(picked),top=picked.filter(id=>
     t.nodes=snap;if(bonus){t.doneAt=null;const l=S.log[dkey()]||[],i=l.indexOf(bonus);if(i>=0){l.splice(i,1);DayLog.pay(-bonus.xp,-bonus.gold)}}
     save();render();toast(`Restored ${name}`)});
   return true}
-function undoTidy(tr){const snap={gx:tr.gx,gy:tr.gy,pos:tr.nodes.map(n=>[n.id,n.x,n.y])};
-  return()=>{const t=S.trees.find(x=>x.id===tr.id);if(!t)return;t.gx=snap.gx;t.gy=snap.gy;for(const[id,x,y]of snap.pos){const n=t.nodes.find(m=>m.id===id);if(n){n.x=x;n.y=y}}resetTreeView(t.id);save();render()}}
+function undoTidy(tr){const snap={gx:tr.gx,gy:tr.gy,pos:tr.nodes.map(n=>[n.id,n.x,n.y,n.wrap])};
+  return()=>{const t=S.trees.find(x=>x.id===tr.id);if(!t)return;t.gx=snap.gx;t.gy=snap.gy;for(const[id,x,y,w]of snap.pos){const n=t.nodes.find(m=>m.id===id);if(n){n.x=x;n.y=y;if(w)n.wrap=w;else delete n.wrap}}resetTreeView(t.id);save();render()}}
 function tnSheet(tr,n,instant){let closeMe=null;const s=nodeState(n),sk=getSkill(n.skillId),par=tr.nodes.find(x=>x.id===n.parentId),need=n.hours*60,got=Math.min(nodeMin(n),need),
     xp=Math.round(TREE_XP*n.hours),g=Math.round(TREE_GOLD*n.hours),can=s==='active';
   sheet(`<div class="row-g"><div class="sk-emoji" style="background:${(sk?sk.color:tr.color)}2e">${esc(n.emoji)}</div><div class="minw-0"><h3 class="break-word">${esc(n.name)}</h3>
