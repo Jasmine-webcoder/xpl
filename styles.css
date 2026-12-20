@@ -864,6 +864,15 @@ input[type=text],input[type=number],input[type=email],input[type=password],selec
 input:focus,select:focus,.ep-search:focus{border-color:var(--accent)}
 :focus-visible{outline:2px solid var(--accent2);outline-offset:2px}
 input:focus-visible,textarea:focus-visible,select:focus-visible{outline:none}
+/* Dropdowns are drawn by the app, not the system: the Linux app's WebKitGTK otherwise draws a light GTK box behind our light text.
+   The arrow is two small CSS triangles in the theme's muted colour. */
+select{-webkit-appearance:none;appearance:none;padding-right:34px;
+  background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px,5px 5px;background-repeat:no-repeat}
+select option{background:var(--panel);color:var(--text)}
+/* native pickers and option lists follow the theme (dark unless a light theme is on) */
+:root{color-scheme:dark}
+:root.theme-light{color-scheme:light}
 .cmp-chip{border:0;background:rgba(var(--tint),.07)}
 .cmp-chip.set{background:color-mix(in srgb,var(--cc,#ffffff) 16%,transparent)}
 /* progress: block bars */
@@ -1078,7 +1087,7 @@ nav.tabs .more-b.on{color:var(--accent)}
 /* Settings → Reminders */
 .rem{display:flex;flex-direction:column;gap:8px;padding:12px;background:rgba(0,0,0,calc(.2*var(--sunk)));border-radius:10px}
 .rem-row{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.88rem}
-.rem-row select{width:auto;min-width:130px;padding:7px 10px}
+.rem-row select{width:auto;min-width:130px;padding:7px 30px 7px 10px}
 .alarms .row-g{gap:6px;flex-wrap:nowrap}
 .alarms .rem-row select{min-width:150px}
 .vol{display:flex;align-items:center;gap:8px}

@@ -167,7 +167,7 @@ Sideloadly also works, but then you renew it yourself every 7 days. The App Stor
   - Windows and Linux: a small always-on-top window.
   - Phones and tablets (apps and website): not shown; the Lock Screen timer covers it.
 - **Export backup** opens the share sheet on phones and a Save dialog on computers.
-- **Linux** comes as an AppImage (any distribution, updates itself, ~80 MB) and as `.deb` / `.rpm` packages (~4 MB).
+- **Linux** comes as an AppImage (any distribution, updates itself, ~80 MB) and as `.deb` / `.rpm` packages (~4 MB). Dropdowns and date pickers are drawn by the app in the current theme, so they look the same as everywhere else (the Linux web view would otherwise draw light system boxes).
 
 ### Working on the apps
 Everything lives in `native/`:
