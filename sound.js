@@ -26,7 +26,7 @@ async function scoreWav(build,gain){const ctx=new OfflineAudioContext(1,Math.cei
 function appScore(build,gain){let stopped=false;
   scoreWav(build,gain).then(b=>stopped?null:NATIVE.sound.play(b)).then(()=>{if(!stopped)soundOK=true})
     .catch(e=>{console.warn('app sound failed',e);soundOK=false;if(!stopped)liveScore(build,gain)});   // last resort: the web view's own audio
-  return{stop(){stopped=true;Promise.resolve().then(()=>NATIVE.sound.stop()).catch(()=>{})}}}
+  return{stop(){stopped=true;NATIVE.sound.stop().catch(()=>{})}}}
 function beep(notes=[880,660,880]){if(!S.settings.sound)return;playScore((c,o,t)=>{notes.forEach((f,i)=>tone(c,o,'sine',f,t+i*.14,.35,.18,{attack:.02}));return notes.length*.14+.4})}
 /* ---------- timer alarms ----------
    Five sounds, from aggressive to soft, made on the fly (no sound files, so they work offline). Settings → Timer alarms

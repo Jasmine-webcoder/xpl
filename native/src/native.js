@@ -132,7 +132,7 @@ function tauriBridge() {
     },
     onBack() {},
     autostart: { get: () => autoIsOn().catch(() => false), set: on => (on ? autoOn() : autoOff()) },
-    // Linux: the web view's live audio stops after one sound, so sounds (rendered to WAV by the page) play in the app's own player
+    // Linux: sounds play in the app's own player (see play_sound in src-tauri/src/lib.rs)
     sound: platform === 'linux' ? { play: bytes => invoke('play_sound', bytes), stop: () => invoke('stop_sound') } : null,
     onHidden(cb) { listen('hidden-to-tray', () => cb()); },
     // Pop out: a small always-on-top window (pop.html) that shows what the main window sends it

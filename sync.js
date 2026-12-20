@@ -64,7 +64,7 @@ function merge3(b,l,r,path=''){
 /* ---- the sync loop ---- */
 let syncRun=null,syncWant=null;   // the sync that's running, and what the next pass should do
 // o.pull: check the account first; o.manual: "Sync now" (say what happened); o.announce: say when another device's changes arrive
-function requestSync(o={}){if(!SY.uid||!cloudOK||!window.Cloud)return Promise.resolve();
+function requestSync(o={}){if(!SY.uid||!cloudOK)return Promise.resolve();
   const w=syncWant||{};syncWant={pull:!!(o.pull||w.pull),manual:!!(o.manual||w.manual),announce:!!(o.announce||w.announce)};
   if(!syncRun)syncRun=(async()=>{try{while(syncWant){const want=syncWant;syncWant=null;await syncPass(want)}}finally{syncRun=null}})();
   return syncRun}
