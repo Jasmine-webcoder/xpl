@@ -58,8 +58,9 @@ async function pdfLines(buf){const lib=await pdfLib(),task=lib.getDocument({data
     // body text size = the size with the most characters; noticeably bigger text = headings, biggest = level 1
     const w={};for(const r of body)w[r.size]=(w[r.size]||0)+r.txt.length;const base=+Object.keys(w).sort((a,b)=>w[b]-w[a])[0];
     const hs=[...new Set(body.filter(r=>r.size>=base*1.15&&r.txt.length<=90).map(r=>r.size))].sort((a,b)=>b-a).slice(0,4);
-    // left margin of body text; short indented lines are list items even when the bullet is drawn as a shape, not text
-    const small=body.filter(r=>r.size<base*1.15),mx=Math.min(...small.map(r=>r.x));
+    // the page's left margin (headings count: a PDF may have no plain paragraphs); short lines indented past it are
+    // list items even when the bullet is drawn as a shape, not text
+    const mx=Math.min(...body.map(r=>r.x));
     const isLi=r=>r.size<base*1.15&&(PDF_BULLET.test(r.txt)||(r.x>mx+8&&r.txt.length<=70));
     const out=[];let prev=null,st=[];   // st: x of each open list level
     for(const r of body){const hl=hs.indexOf(r.size);

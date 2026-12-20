@@ -16,6 +16,7 @@ const BOOK=`${CSS}<h1>Cooking</h1><h2>Knife skills</h2><h3>Dicing</h3><p>Cut eve
   const plan=await pdf(PLAN,{displayHeaderFooter:true,headerTemplate:'<div style="font-size:9px;width:100%;text-align:center">My study notes</div>',footerTemplate:'<div style="font-size:9px;width:100%;text-align:center"><span class="pageNumber"></span></div>',margin:{top:'60px',bottom:'60px'}});
   const book=await pdf(BOOK,{outline:true,tagged:true});
   const typed=await pdf(TYPED);
+  const listOnly=await pdf(`${CSS}<h1>Learn Piano</h1><h2>Basics</h2><ul><li>Posture 3h</li><li>Scales 20h<ul><li>C major</li></ul></li></ul>`);   // no plain paragraph anywhere
   const blank=await pdf('<div style="width:300px;height:300px;background:#4a8"></div>');
   await mk.close();
   const file=(name,buffer)=>({name,mimeType:'application/pdf',buffer});
@@ -28,6 +29,8 @@ const BOOK=`${CSS}<h1>Cooking</h1><h2>Knife skills</h2><h3>Dicing</h3><p>Cut eve
     ok((await p.getAttribute('.sheet .imp-file','accept')).includes('.pdf'),tag+': file picker accepts .pdf');
     if(!ph){const o=await p.evaluate(async a=>buildOutline(await pdfLines(new Uint8Array(a).buffer),'x'),[...typed]);const by=n=>o.items.find(i=>i.name===n)||{};
       ok(o.title==='Running'&&by('Easy runs three times a week to build up a base').hours===30&&by('Short hill repeats').parent===by('Hills').key&&o.items.length===3,'typed bullets: wrapped line joined, dash nested under its bullet '+JSON.stringify(o))}
+    if(!ph){const o=await p.evaluate(async a=>buildOutline(await pdfLines(new Uint8Array(a).buffer),'x'),[...listOnly]);const by=n=>o.items.find(i=>i.name===n)||{};
+      ok(o.items.filter(i=>i.kind==='skill').length===3&&by('Posture').hours===3&&by('C major').parent===by('Scales').key,'headings and bullets only (no paragraph): every bullet still a skill '+JSON.stringify(o.items.map(i=>i.name)))}
     // ---- plan.pdf into a new goal
     await p.setInputFiles('.sheet .imp-file',file('plan.pdf',plan));await wait(2500);
     const cnt=await p.textContent('.imp-count');ok(cnt.includes('6 skills and 2 topics'),tag+': PDF preview counts: '+cnt);
