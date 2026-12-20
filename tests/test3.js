@@ -39,11 +39,11 @@ await get(A,()=>{S.tasks.push({id:'ta',title:'Offline phone quest',diff:'easy',d
 ok(['offline','error'].includes(await A.getAttribute('#tabs .set-b','data-sync')),'phone shows not-synced dot while offline');
 db.offline.delete(A);
 await get(B,()=>{S.tasks.push({id:'tb',title:'Tablet quest',diff:'easy',done:false,open:true,children:[]});save()});await wait(3500);
-ok(await A.locator('.sheet h3:has-text("Which progress")').count()===1,'conflict -> asks which progress to keep');
-await A.screenshot({path:sp+'/conflict.png'});
-await A.click('.sheet button[value=cloud]');await wait(600);
-ok(await get(A,()=>S.tasks.map(t=>t.id).join())==='t1,tb','chose account -> phone has tablet data');
-ok(await get(A,()=>JSON.parse(localStorage.getItem('questly.backup')).S.tasks.some(t=>t.id==='ta')),'phone offline quest kept as backup');
+await wait(2500);
+ok(await A.locator('.sheet h3:has-text("Which progress")').count()===0,'both changed -> no pop-up, merged instead');
+const ids=x=>x.split(',').sort().join();
+ok(ids(await get(A,()=>S.tasks.map(t=>t.id).join()))==='t1,ta,tb'&&ids(await get(B,()=>S.tasks.map(t=>t.id).join()))==='t1,ta,tb','merged: both devices have the offline quest and the tablet quest');
+ok(await get(A,()=>JSON.parse(localStorage.getItem('questly.backup')).S.tasks.some(t=>t.id==='ta')),'phone copy before the merge kept as backup');
 await A.click('#tabs .set-b');await A.click('.sheet [data-x=restore]');await wait(2200);
 ok(await get(B,()=>S.tasks.some(t=>t.id==='ta')),'restore backup -> syncs to tablet');
 

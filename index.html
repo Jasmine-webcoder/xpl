@@ -2341,57 +2341,100 @@ function tnSheet(tr,n,instant){let closeMe=null;const s=nodeState(n),sk=getSkill
   (f,close)=>{closeMe=close;const b=f.parentElement;b.classList.add('tn-sh');if(instant)b.classList.add('no-anim')})}
 
 /* ---------- cloud sync ---------- */
-const SYNC_KEY='questly.sync',BACKUP_KEY='questly.backup';
-let SY={uid:null,email:null,lastUid:null,syncedAt:0,device:null};
+const SYNC_KEY='questly.sync',BACKUP_KEY='questly.backup',BASE_KEY='questly.syncbase';
+// Sync never compares clocks between devices (a PC's clock can be hours off). Every upload gets a new version id (rev);
+// a device remembers the version it last synced (SY.ver) and whether it changed since (S._u !== SY.cleanU, its own clock only).
+// Uploads only go through if the account is still at SY.ver; otherwise both sides changed and they are merged.
+let SY={uid:null,email:null,lastUid:null,device:null,ver:undefined,cleanU:undefined,at:0};
 try{Object.assign(SY,JSON.parse(localStorage.getItem(SYNC_KEY))||{})}catch(e){}
 if(!SY.device)SY.device=uid();
 const saveSY=()=>{try{localStorage.setItem(SYNC_KEY,JSON.stringify(SY))}catch(e){}};saveSY();
-let syncState=navigator.onLine?'pending':'offline',monthCache={},pushT=0,inFlight=false,unwatch=null,cloudOK=false,choosing=false;
+let syncState=navigator.onLine?'pending':'offline',monthCache={},pushT=0,inFlight=false,syncing=false,unwatch=null,cloudOK=false,lastPull=0,conflicts=0;
+const verOf=core=>core?core.rev||('u'+core.u+'.'+(core.device||'')):null;   // uploads from older app versions have no rev
+const localDirty=()=>S._u!==SY.cleanU;
 function setSync(st){syncState=st;if(SY.uid)document.querySelectorAll('[data-act=settings]').forEach(g=>g.dataset.sync=st);const l=$('#sync-line');if(l)l.textContent=syncLabel()}
-function syncLabel(){return{synced:'✓ Synced',pending:'Syncing…',offline:'Offline. Changes will sync when you reconnect',error:'Sync problem. Will retry'}[syncState]||''}
+function syncLabel(){if(syncState==='synced')return'✓ Synced'+(SY.at?' · '+new Date(SY.at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'');
+  return{pending:'Syncing…',offline:'Offline. Changes will sync when you reconnect',error:'Sync problem. Will retry'}[syncState]||''}
 const hasBackup=()=>{try{return!!localStorage.getItem(BACKUP_KEY)}catch(e){return false}};
 function isPristine(){return!S.xp&&!S.tasks.length&&!(S.habits||[]).length&&!(S.trees||[]).length&&!(S.events||[]).length&&!Object.values(S.log||{}).some(d=>d.length)}
+// the part of the state that syncs (no window position, no save stamp)
+function syncState0(st){const{radarFloat,_u,...rest}=st;return JSON.parse(JSON.stringify(rest))}
+const baseSet=st=>{try{localStorage.setItem(BASE_KEY,JSON.stringify(st))}catch(e){try{localStorage.removeItem(BASE_KEY)}catch(_){}}};
+const baseGet=()=>{try{return JSON.parse(localStorage.getItem(BASE_KEY))}catch(e){return null}};
 function packState(){const{log,radarFloat,_u,...core}=S,all={},changed={};
   for(const k in log||{}){if(!log[k].length)continue;const m=k.slice(0,7);(all[m]||(all[m]={}))[k]=log[k]}
   for(const m in all){const j=JSON.stringify(all[m]);if(monthCache[m]!==j)changed[m]=j}
   return{core:{u:S._u||Date.now(),device:SY.device,json:JSON.stringify(core),months:Object.keys(all)},months:changed}}
 function schedulePush(){if(!SY.uid)return;setSync(navigator.onLine?'pending':'offline');clearTimeout(pushT);pushT=setTimeout(pushNow,1200)}
-function flushPush(){if(SY.uid&&pushT&&(S._u||0)>SY.syncedAt){clearTimeout(pushT);pushNow()}}
-async function pushNow(){pushT=0;if(!SY.uid||!cloudOK||inFlight)return;inFlight=true;const p=packState(),u=p.core.u;
-  try{await window.Cloud.push(SY.uid,p);for(const m in p.months)monthCache[m]=p.months[m];if(u>SY.syncedAt){SY.syncedAt=u;saveSY()}}
-  catch(e){console.warn('push failed',e);inFlight=false;setSync(navigator.onLine?'error':'offline');setTimeout(()=>{if((S._u||0)>SY.syncedAt)schedulePush()},15000);return}
-  inFlight=false;if((S._u||0)>SY.syncedAt)schedulePush();else setSync('synced')}
+function flushPush(){if(SY.uid&&pushT&&localDirty()){clearTimeout(pushT);pushNow()}}
+async function pushNow(){pushT=0;if(!SY.uid||!cloudOK||inFlight||syncing)return;
+  if(SY.ver===undefined){fullSync();return}   // never synced with version ids yet: pull (and merge) first
+  inFlight=true;const p=packState(),u=p.core.u,snap=syncState0(S);
+  try{const ver=await window.Cloud.pushIf(SY.uid,p,SY.ver);for(const m in p.months)monthCache[m]=p.months[m];
+    Object.assign(SY,{ver,cleanU:u,at:Date.now()});saveSY();baseSet(snap);conflicts=0}
+  catch(e){inFlight=false;
+    if(e&&(e.code==='conflict'||e.message==='conflict')&&conflicts++<5){fullSync();return}   // the account moved on: merge, then upload
+    console.warn('push failed',e);setSync(navigator.onLine?'error':'offline');setTimeout(()=>{if(localDirty())schedulePush()},15000);return}
+  inFlight=false;if(localDirty())schedulePush();else setSync('synced')}
 function backupLocal(){if(isPristine())return;try{localStorage.setItem(BACKUP_KEY,JSON.stringify({t:Date.now(),S}))}catch(e){}}
 function remoteState(R){const log={};for(const m of R.core.months||[]){const j=R.months[m];if(j)Object.assign(log,JSON.parse(j))}return{...defaultState(),...JSON.parse(R.core.json),log,_u:R.core.u}}
-function backupRemote(R){try{localStorage.setItem(BACKUP_KEY,JSON.stringify({t:Date.now(),S:remoteState(R)}))}catch(e){}}
+function markSynced(R){Object.assign(SY,{ver:verOf(R.core),cleanU:S._u,at:Date.now()});saveSY();baseSet(syncState0(S))}
 function applyRemote(R){backupLocal();const core=JSON.parse(R.core.json),log={};monthCache={};
   for(const m of R.core.months||[]){const j=R.months[m];if(!j)continue;monthCache[m]=j;Object.assign(log,JSON.parse(j))}
   const float=S.radarFloat;S={...defaultState(),...core,log,radarFloat:float||defaultState().radarFloat,_u:R.core.u};migrate();
-  SY.syncedAt=R.core.u;saveSY();persistLocal();UI.dice=null;UI.treeId=null;
-  applyPenalties();checkTrees();render();if((S._u||0)<=SY.syncedAt)setSync('synced')}
+  markSynced(R);persistLocal();UI.dice=null;UI.treeId=null;
+  applyPenalties();checkTrees();render();if(!localDirty())setSync('synced')}
 function primeCache(R){monthCache={};for(const m of R.core.months||[])if(R.months[m])monthCache[m]=R.months[m]}
-const fmtWhen=t=>t?new Date(t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'unknown';
-function chooseSide(R){choosing=true;return new Promise(res=>{let done=false;const fin=v=>{if(done)return;done=true;choosing=false;res(v)};
-  sheet(`<h3>Which progress should we keep?</h3>
-    <p class="muted fs-90 lh-145">Your account has progress from another device (saved ${fmtWhen(R.core.u)}), and this device has different progress (saved ${fmtWhen(S._u)}).</p>
-    <p class="faint fs-82 lh-145">The progress you don't pick is kept as a backup. You can bring it back from Settings.</p>
-    <div class="acts col"><button class="btn" value="cloud">Use my account's progress</button><button class="btn ghost" value="local">Keep this device's progress</button></div>`,
-  (fd,sub)=>fin(!sub||sub.value!=='local'));
-  const bd=[...document.querySelectorAll('.backdrop')].pop();if(bd)new MutationObserver((m,o)=>{if(!bd.isConnected){o.disconnect();fin(true)}}).observe(document.body,{childList:true})})}
-async function fullSync(manual){if(!SY.uid||!cloudOK)return;setSync(navigator.onLine?'pending':'offline');let R;
-  try{R=await window.Cloud.pull(SY.uid)}catch(e){console.warn('pull failed',e);setSync(navigator.onLine?'error':'offline');if(manual)toast('Could not reach the cloud. Will retry',true);return}
-  if(!R){const isNew=isPristine()&&!S.settings.themePicked;S._u=S._u||Date.now();await pushNow();if(manual)toast('☁️ Uploaded to your account');if(isNew&&!document.querySelector('.backdrop'))themeWelcome();return}
-  const ru=R.core.u,lu=S._u||0;
-  if(R.core.device===SY.device&&ru>SY.syncedAt){SY.syncedAt=ru;saveSY()}
-  if(ru<=SY.syncedAt){primeCache(R);if(lu>SY.syncedAt)await pushNow();else setSync('synced');if(manual)toast('✓ Up to date');return}
-  const localChanged=SY.syncedAt?lu>SY.syncedAt:!isPristine();
-  if(!localChanged||await chooseSide(R)){applyRemote(R);if(manual||localChanged)toast('☁️ Loaded progress from your account')}
-  else{backupRemote(R);monthCache={};S._u=Date.now();persistLocal();await pushNow();toast('☁️ Uploaded this device\'s progress')}}
+/* 3-way merge of two copies against the last synced one (base). Lists of items with an id are matched by id: additions on
+   either side stay, an item deleted on one side and untouched on the other goes, an item edited on both is merged field by field.
+   Counters edited on both sides add up; any other value edited on both sides keeps this device's edit. */
+const MERGE_ADD=new Set(['xp','gold','minutes']);
+const isObj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v),sameV=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b);
+const isIdList=a=>Array.isArray(a)&&a.every(x=>isObj(x)&&x.id!=null);
+function merge3(b,l,r,k){
+  if(sameV(l,r))return l;
+  if(b!==undefined&&sameV(b,l))return r;
+  if(b!==undefined&&sameV(b,r))return l;
+  if(typeof l==='number'&&typeof r==='number'&&MERGE_ADD.has(k))return typeof b==='number'?l+r-b:Math.max(l,r);
+  if(isIdList(l)&&isIdList(r)){const bl=isIdList(b)?b:[],bm=new Map(bl.map(x=>[x.id,x])),lm=new Map(l.map(x=>[x.id,x])),rm=new Map(r.map(x=>[x.id,x])),out=[],seen=new Set();
+    const take=id=>{if(seen.has(id))return;seen.add(id);const inB=bm.has(id);
+      if(lm.has(id)&&rm.has(id))out.push(merge3(bm.get(id),lm.get(id),rm.get(id)));
+      else if(lm.has(id)){if(!(inB&&sameV(bm.get(id),lm.get(id))))out.push(lm.get(id))}
+      else if(!(inB&&sameV(bm.get(id),rm.get(id))))out.push(rm.get(id))};
+    for(const x of l)take(x.id);for(const x of r)take(x.id);return out}
+  if(isObj(l)&&isObj(r)){const bo=isObj(b)?b:{},o={};
+    for(const key of new Set([...Object.keys(l),...Object.keys(r)])){const inL=key in l,inR=key in r,inB=key in bo;
+      if(inL&&inR)o[key]=merge3(inB?bo[key]:undefined,l[key],r[key],key);
+      else if(inL){if(!(inB&&sameV(bo[key],l[key])))o[key]=l[key]}
+      else if(!(inB&&sameV(bo[key],r[key])))o[key]=r[key]}
+    return o}
+  return l}
+function mergeState(base,local,remote){return merge3(base||undefined,local,remote)}
+async function fullSync(manual){if(!SY.uid||!cloudOK)return;
+  if(syncing||inFlight){setTimeout(()=>fullSync(manual),900);return}
+  syncing=true;lastPull=Date.now();setSync(navigator.onLine?'pending':'offline');let R,done=null;
+  try{
+    try{R=await window.Cloud.pull(SY.uid)}catch(e){console.warn('pull failed',e);setSync(navigator.onLine?'error':'offline');if(manual)toast('Could not reach the cloud. Will retry',true);return}
+    if(!R){const isNew=isPristine()&&!S.settings.themePicked;S._u=S._u||Date.now();SY.ver=null;saveSY();done=async()=>{await pushNow();if(manual)toast('☁️ Uploaded to your account');if(isNew&&!document.querySelector('.backdrop'))themeWelcome()};return}
+    const known=SY.ver!==undefined&&SY.cleanU!==undefined;
+    if(known&&verOf(R.core)===SY.ver){primeCache(R);if(localDirty())done=pushNow;else{SY.at=Date.now();saveSY();setSync('synced')}if(manual)toast('✓ Up to date');return}
+    // the account changed since this device last synced
+    if((known&&!localDirty())||isPristine()){applyRemote(R);if(manual)toast('☁️ Loaded progress from your account');return}
+    // both changed (or this device has never synced with version ids): merge, nothing is dropped
+    backupLocal();const float=S.radarFloat,merged=mergeState(known?baseGet():null,syncState0(S),syncState0(remoteState(R)));
+    S={...defaultState(),...merged,radarFloat:float||defaultState().radarFloat,_u:Date.now()};migrate();primeCache(R);
+    Object.assign(SY,{ver:verOf(R.core),cleanU:undefined});saveSY();persistLocal();UI.dice=null;
+    applyPenalties();checkTrees();render();done=pushNow;if(manual)toast('☁️ Merged with your other device')}
+  finally{syncing=false;if(done)await done()}}
 function startWatch(){if(unwatch)unwatch();unwatch=window.Cloud.watch(SY.uid,core=>{
-  if(core.device===SY.device){if(core.u>SY.syncedAt){SY.syncedAt=core.u;saveSY()}return}
-  if(core.u<=SY.syncedAt||choosing)return;fullSync().then(()=>toast('☁️ Updated from your other device'))})}
+  if(core.device===SY.device||verOf(core)===SY.ver)return;   // our own upload, or already have it
+  fullSync().then(()=>toast('☁️ Updated from your other device'))})}
+// coming back to the app (phones pause the live connection in the background): check the account again
+function resumeSync(){if(SY.uid&&cloudOK&&!document.hidden&&Date.now()-lastPull>15000)fullSync()}
+document.addEventListener('visibilitychange',resumeSync);window.addEventListener('focus',resumeSync);
 function onCloudReady(){cloudOK=true;window.Cloud.onAuth(user=>{
-  if(user){const fresh=!SY.uid;if(SY.lastUid&&SY.lastUid!==user.uid)SY.syncedAt=0;Object.assign(SY,{uid:user.uid,email:user.email,lastUid:user.uid});saveSY();
+  if(user){const fresh=!SY.uid;if(SY.lastUid&&SY.lastUid!==user.uid){SY.ver=undefined;SY.cleanU=undefined;try{localStorage.removeItem(BASE_KEY)}catch(e){}}
+    Object.assign(SY,{uid:user.uid,email:user.email,lastUid:user.uid});saveSY();
     if(fresh)render();fullSync();startWatch()}
   else{if(unwatch){unwatch();unwatch=null}if(SY.uid){SY.uid=null;saveSY();render()}else renderGate()}})}
 function renderGate(){$('#hdr').innerHTML='';$('#tabs').innerHTML='';const fl=$('#rfloat');if(fl)fl.remove();if(CX)closeComposer(true,true);const fb=$('#fab');if(fb)fb.classList.add('hidden');
@@ -2416,12 +2459,12 @@ async function doSignIn(f){const err=$('#gate-err'),btn=f.querySelector('button'
   try{await window.Cloud.signIn(f.elements.email.value.trim(),f.elements.password.value)}
   catch(e){err.textContent=authMsg(e);btn.disabled=false;btn.textContent='Sign in'}}
 async function doSignOut(){
-  if((S._u||0)>SY.syncedAt){await pushNow();if((S._u||0)>SY.syncedAt&&!confirm("Some changes haven't synced yet (you may be offline). If you sign out now, those changes will be lost. Sign out anyway?"))return}
+  if(localDirty()){await pushNow();if(localDirty()&&!confirm("Some changes haven't synced yet (you may be offline). If you sign out now, those changes will be lost. Sign out anyway?"))return}
   else if(!confirm('Sign out? Your progress stays safe in your account. This device\'s copy will be removed until you sign in again.'))return;
   clearTimeout(pushT);pushT=0;if(unwatch){unwatch();unwatch=null}
   try{await window.Cloud.signOut()}catch(e){}
-  S=defaultState();monthCache={};try{localStorage.removeItem(KEY);localStorage.removeItem(BACKUP_KEY)}catch(e){}
-  Object.assign(SY,{uid:null,syncedAt:0});saveSY();UI.view='home';render()}
+  S=defaultState();monthCache={};try{localStorage.removeItem(KEY);localStorage.removeItem(BACKUP_KEY);localStorage.removeItem(BASE_KEY)}catch(e){}
+  Object.assign(SY,{uid:null,ver:undefined,cleanU:undefined,at:0});saveSY();UI.view='home';render()}
 
 /* ---------- small popovers (no dimming, no blur) + action toasts ---------- */
 let popClose=null;

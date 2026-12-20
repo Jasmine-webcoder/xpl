@@ -3,7 +3,7 @@
 // Data is protected by the Firestore security rules (each user can only read/write users/<their uid>/...).
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, doc, getDoc, getDocs, collection, writeBatch, onSnapshot, getDocFromServer, setDoc, updateDoc, deleteField, FieldPath } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, doc, getDoc, getDocs, collection, runTransaction, onSnapshot, getDocFromServer, setDoc, updateDoc, deleteField, FieldPath } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyD32wV-KVo3-ZD8xIaRwKL9EG6U8oE4BoM',
@@ -38,11 +38,17 @@ window.Cloud = {
     return { core: c.data(), months };
   },
   // p = { core: { u, device, json, months: [...] }, months: { 'YYYY-MM': json (only changed ones) } }
-  async push(uid, p) {
-    const b = writeBatch(db);
-    for (const [m, json] of Object.entries(p.months)) b.set(doc(db, 'users', uid, 'log', m), { json, u: p.core.u });
-    b.set(coreRef(uid), p.core);
-    await b.commit();
+  // Uploads only if the account is still at version baseVer (what this device last synced); otherwise throws code 'conflict'
+  // so the app merges first. Returns the new version id. Versions are compared for equality only, never by clock.
+  async pushIf(uid, p, baseVer) {
+    const ref = coreRef(uid), ver = Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+    await runTransaction(db, async t => {
+      const s = await t.get(ref), c = s.exists() ? s.data() : null, cur = c ? (c.rev || ('u' + c.u + '.' + (c.device || ''))) : null;
+      if (cur !== baseVer) throw Object.assign(new Error('conflict'), { code: 'conflict' });
+      for (const [m, json] of Object.entries(p.months)) t.set(doc(db, 'users', uid, 'log', m), { json, u: p.core.u });
+      t.set(ref, { ...p.core, rev: ver });
+    });
+    return ver;
   },
   // ---- reminders (push notifications sent by the reminders/ sender) ----
   // This device's push address from Firebase Cloud Messaging, delivered to our own service worker (sw.js).
