@@ -588,9 +588,30 @@ let actx=null;
 const vol=()=>{const v=S&&S.settings&&S.settings.volume;return v==null?.7:Math.max(0,Math.min(100,+v))/100};
 function audio(){try{if(navigator.audioSession&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(e){}   // Safari 17+: play in Silent mode too
   actx=actx||new (window.AudioContext||window.webkitAudioContext)();if(actx.state==='suspended')actx.resume().catch(()=>{});return actx}
-function beep(notes=[880,660,880]){if(!S.settings.sound)return;try{audio();const t0=actx.currentTime;
-  notes.forEach((f,i)=>{const o=actx.createOscillator(),g=actx.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(actx.destination);
-    const t=t0+i*.14;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.18*vol()+.0001,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+.35);o.start(t);o.stop(t+.4)})}catch(e){}}
+/* Every sound is a score: build(ctx,out,t) schedules notes on `out` from time t and returns its length in seconds.
+   playScore plays it live with Web Audio, or, in the Linux app (whose web view's live audio stalls after one sound), renders it
+   to a small WAV and hands it to the app's own player. Returns a handle with stop(). */
+let soundOK=null;   // false once a sound has failed to start (the ▶ test then says so)
+const appPlayer=()=>!!(NATIVE&&NATIVE.sound&&window.OfflineAudioContext);
+function playScore(build,gain=vol()){return appPlayer()?appScore(build,gain):liveScore(build,gain)}
+function liveScore(build,gain){let ctx;try{ctx=audio()}catch(e){soundOK=false;return{stop(){}}}
+  const out=ctx.createGain();out.gain.value=gain;out.connect(ctx.destination);const len=build(ctx,out,ctx.currentTime+.03);
+  const end=setTimeout(()=>{try{out.disconnect()}catch(e){}},(len+.6)*1000);
+  return{stop(){clearTimeout(end);try{const n=ctx.currentTime;out.gain.cancelScheduledValues(n);out.gain.setValueAtTime(out.gain.value,n);out.gain.linearRampToValueAtTime(0,n+.08);setTimeout(()=>out.disconnect(),200)}catch(e){}}}}
+const WAV_RATE=22050,WAV_MAX=4.5;
+// renders a score offline into 16-bit mono WAV bytes
+async function scoreWav(build,gain){const ctx=new OfflineAudioContext(1,Math.ceil(WAV_RATE*WAV_MAX),WAV_RATE),out=ctx.createGain();out.gain.value=gain;out.connect(ctx.destination);
+  const len=Math.min(WAV_MAX,build(ctx,out,.01)+.15),pcm=(await ctx.startRendering()).getChannelData(0),n=Math.ceil(len*WAV_RATE),w=new DataView(new ArrayBuffer(44+n*2));
+  const str=(o,x)=>{for(let i=0;i<x.length;i++)w.setUint8(o+i,x.charCodeAt(i))};
+  str(0,'RIFF');w.setUint32(4,36+n*2,true);str(8,'WAVE');str(12,'fmt ');w.setUint32(16,16,true);w.setUint16(20,1,true);w.setUint16(22,1,true);
+  w.setUint32(24,WAV_RATE,true);w.setUint32(28,WAV_RATE*2,true);w.setUint16(32,2,true);w.setUint16(34,16,true);str(36,'data');w.setUint32(40,n*2,true);
+  for(let i=0;i<n;i++){const v=Math.max(-1,Math.min(1,pcm[i]||0));w.setInt16(44+i*2,v<0?v*32768:v*32767,true)}
+  return new Uint8Array(w.buffer)}
+function appScore(build,gain){let stopped=false;
+  scoreWav(build,gain).then(b=>stopped?null:NATIVE.sound.play(b)).then(()=>{if(!stopped)soundOK=true})
+    .catch(e=>{console.warn('app sound failed',e);soundOK=false;if(!stopped)liveScore(build,gain)});   // last resort: the web view's own audio
+  return{stop(){stopped=true;Promise.resolve().then(()=>NATIVE.sound.stop()).catch(()=>{})}}}
+function beep(notes=[880,660,880]){if(!S.settings.sound)return;playScore((c,o,t)=>{notes.forEach((f,i)=>tone(c,o,'sine',f,t+i*.14,.35,.18,{attack:.02}));return notes.length*.14+.4})}
 /* ---------- timer alarms ----------
    Five sounds, from aggressive to soft, made on the fly (no sound files, so they work offline). Settings → Timer alarms
    picks one for "focus / countdown done" and one for "break over", plus the volume. The loud ones keep ringing until you
@@ -614,12 +635,11 @@ function alarmRound(id,ctx,out,t){
   return 0}
 function stopAlarm(){if(alarmStop){const s=alarmStop;alarmStop=null;s()}}
 // play a timer alarm (preview: once, at the given volume 0..1)
-function playAlarm(id,o={}){stopAlarm();if(!id||id==='none')return;let ctx;try{ctx=audio()}catch(e){return}
-  const out=ctx.createGain();out.gain.value=o.volume!=null?o.volume:vol();out.connect(ctx.destination);
-  const loops=!o.preview&&(id==='klaxon'||id==='alarm'),t0=ctx.currentTime+.05,end=Date.now()+60000;let timer=0;
-  const round=t=>{const len=alarmRound(id,ctx,out,t);if(loops&&Date.now()<end)timer=setTimeout(()=>round(ctx.currentTime+.05),(len+.45)*1000)};
-  round(t0);
-  alarmStop=()=>{clearTimeout(timer);try{out.gain.cancelScheduledValues(ctx.currentTime);out.gain.setValueAtTime(out.gain.value,ctx.currentTime);out.gain.linearRampToValueAtTime(0,ctx.currentTime+.08);setTimeout(()=>out.disconnect(),200)}catch(e){}};
+function playAlarm(id,o={}){stopAlarm();if(!id||id==='none')return;
+  const gain=o.volume!=null?o.volume:vol(),loops=!o.preview&&(id==='klaxon'||id==='alarm'),end=Date.now()+60000;let timer=0,cur=null;
+  const round=()=>{let len=0;cur=playScore((c,out,t)=>len=alarmRound(id,c,out,t),gain);if(loops&&Date.now()<end)timer=setTimeout(round,(len+.5)*1000)};
+  round();
+  alarmStop=()=>{clearTimeout(timer);if(cur)cur.stop()};
   if(loops){const off=()=>{document.removeEventListener('pointerdown',off,true);document.removeEventListener('keydown',off,true);stopAlarm()};
     setTimeout(()=>{document.addEventListener('pointerdown',off,true);document.addEventListener('keydown',off,true)},300)}}
 const alarmFor=kind=>kind==='break'?(S.settings.alarmBreak||'chime'):(S.settings.alarmWork||'arcade');
@@ -630,7 +650,7 @@ function notify(title,body){try{if(NATIVE||!('Notification' in window)||Notifica
 /* ---------- timer ---------- */
 function T(){if(!S.timer)S.timer={mode:'pomo',skillId:S.skills[0]?.id||'',questId:'',running:false,startedAt:0,acc:0,duration:S.settings.work*60000,phase:'work',cycles:0,cdMin:25};return S.timer}
 const elapsed=()=>{const t=T();return t.acc+(t.running?Date.now()-t.startedAt:0)};
-function timerStart(){const t=T();if(t.running)return;try{audio()}catch(e){}t.running=true;t.startedAt=Date.now();save();pushSyncSoon();render();
+function timerStart(){const t=T();if(t.running)return;if(!appPlayer())try{audio()}catch(e){}t.running=true;t.startedAt=Date.now();save();pushSyncSoon();render();
   try{if(!NATIVE&&'Notification' in window&&Notification.permission==='default')Notification.requestPermission()}catch(e){}
   // phones: the "timer done" alarm is a notification (and on Android so is the running timer), so ask once
   try{if(NATIVE&&NATIVE.mobile&&!localStorage.getItem('xplife.liveAsked')){localStorage.setItem('xplife.liveAsked','1');
@@ -1520,10 +1540,10 @@ document.addEventListener('visibilitychange',()=>{if(!S)return;
   if(document.hidden){if(workRunning()&&PS().strict){petHidAt=Date.now();const p=S.pet;notify('Come back to XP Life',`${petAlive(p)?p.name+' is waiting. ':''}The focus round fails if you're away for more than 10 seconds.`)}else petHidAt=0;return}
   if(!petHidAt)return;const away=Date.now()-petHidAt,t=S.timer;petHidAt=0;
   if(away>10000&&workRunning()&&(t.mode==='stopwatch'||elapsed()<t.duration)){timerStop(true);setTimeout(()=>toast(`Strict focus: you were away for ${Math.round(away/1000)} s, so the round failed`,true),300)}});
-function petSound(kind){if(!S.settings.sound)return;let ctx;try{ctx=audio()}catch(e){return}const out=ctx.createGain();out.gain.value=vol()*.6;out.connect(ctx.destination);const t=ctx.currentTime+.03;
+function petSound(kind){if(!S.settings.sound)return;
   const seq={eat:[[523,.07],[659,.07],[523,.07]],happy:[[784,.08],[988,.08],[1175,.12]],sad:[[440,.18],[370,.28]],level:[[523,.08],[659,.08],[784,.08],[1046,.2]],
     evolve:[[392,.1],[523,.1],[659,.1],[784,.1],[1046,.1],[1318,.3]],hatch:[[659,.08],[784,.08],[1046,.08],[1318,.25]],clean:[[1046,.05],[1318,.05]],no:[[220,.12],[196,.16]]}[kind]||[];
-  let at=t;for(const [f,d] of seq){tone(ctx,out,'square',f,at,d,.18,{hold:1});at+=d+.02}setTimeout(()=>{try{out.disconnect()}catch(e){}},(at-t+.5)*1000)}
+  playScore((c,o,t)=>{let at=t;for(const [f,d] of seq){tone(c,o,'square',f,at,d,.18,{hold:1});at+=d+.02}return at-t},vol()*.6)}
 // care: feed, clean, medicine, light, and petting
 function petAct(kind,v){const p=S.pet;if(!petAlive(p))return;if(!p.hatched){if(kind==='pat'){UI.petPat=Date.now();render()}return}petSim();const b=petBag(),now=Date.now(),asleep=!PS().paused&&petAsleep(now),nm=p.name,mood=k=>{p.mood={k,t:now}};
   const no=m=>{petSound('no');toast(m,true)};
@@ -1799,8 +1819,7 @@ function flipCoin(){if(UI.rolling)return;const c=UI.coin,res=Math.random()<.5?'a
     sh.animate([{transform:'scale(1)',opacity:.5},{transform:'scale(.45)',opacity:.15,offset:.42},{transform:'scale(1)',opacity:.5,offset:.8},{transform:'scale(.85)',opacity:.4,offset:.9},{transform:'scale(1)',opacity:.5}],{duration:D})}
   let ticks=0;const iv=setInterval(()=>{if(++ticks>16)clearInterval(iv);else tick()},Math.max(60,D/18));
   setTimeout(()=>{clearInterval(iv);UI.rolling=false;c.result=res;beep([784,1046]);vibrate([20,30,40]);render();$('#coin-toss')?.classList.add('land')},D+40)}
-function tick(){if(!S.settings.sound)return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();const t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();
-  o.type='triangle';o.frequency.value=900+Math.random()*500;o.connect(g);g.connect(actx.destination);g.gain.setValueAtTime(.05,t);g.gain.exponentialRampToValueAtTime(.001,t+.05);o.start(t);o.stop(t+.06)}catch(e){}}
+function tick(){if(!S.settings.sound)return;playScore((c,o,t)=>{tone(c,o,'triangle',900+Math.random()*500,t,.05,.05,{attack:.002});return .07},1)}
 
 /* ---------- focus durations ---------- */
 const POMO_LIM={work:[1,180],short:[1,60],long:[1,90]};
@@ -3224,7 +3243,7 @@ function settingsSheet(){
     // alarms: hear a sound when you pick it, ▶ plays it again, the slider sets the volume (heard when you let go)
     const vr=f.querySelector('[name=vol]'),vo=f.querySelector('.vol output'),an=f.querySelector('#alarm-note');
     const hear=k=>{const id=f.querySelector(`[name=${k}]`).value;an.textContent=`${(ALARMS.find(a=>a[0]===id)||[])[2]||''}. ${NATIVE&&NATIVE.mobile?'Plays even in Silent mode while XP Life is open. When it’s closed, the “timer done” notification plays this sound (on iPhone, Silent mode only vibrates).':'When XP Life is closed, your device’s notification sound plays instead.'}`;playAlarm(id,{preview:true,volume:vr.value/100});
-      if(id!=='none')setTimeout(()=>{if(!actx||actx.state!=='running')an.textContent='🔇 This device isn’t playing sound. Check the volume, or update the app.'},700)};   // say so instead of staying silent
+      if(id!=='none')setTimeout(()=>{if(soundOK===false||(!appPlayer()&&(!actx||actx.state!=='running')))an.textContent='🔇 This device isn’t playing sound. Check the volume, or update the app.'},700)};   // say so instead of staying silent
     f.querySelectorAll('select[name=aw],select[name=ab]').forEach(sel=>sel.addEventListener('change',()=>hear(sel.name)));
     f.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>hear(b.dataset.play));
     vr.addEventListener('input',()=>{vo.textContent=vr.value+'%'});vr.addEventListener('change',()=>hear('aw'));

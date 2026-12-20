@@ -68,6 +68,103 @@ fn first_hide_note(app: &AppHandle) {
         .show();
 }
 
+/// Linux: sounds play through the app's own player (rodio: ALSA, which reaches PulseAudio or PipeWire). The Linux web view's
+/// live audio stops after its first sound, so the page renders each sound to a small WAV and sends the bytes here.
+#[cfg(target_os = "linux")]
+mod sound {
+    use std::io::Cursor;
+    use std::sync::mpsc::{channel, Sender};
+    use std::sync::Mutex;
+    use std::time::Duration;
+
+    pub enum Cmd {
+        Play(Vec<u8>, Sender<Result<(), String>>),
+        Stop,
+    }
+
+    pub struct Player(pub Mutex<Sender<Cmd>>);
+
+    /// The output stream can't move between threads, so one thread owns it and plays what it's sent.
+    /// The sound device is opened on the first sound (and again after a failure).
+    pub fn start() -> Player {
+        let (tx, rx) = channel::<Cmd>();
+        std::thread::spawn(move || {
+            let mut out: Option<(rodio::OutputStream, rodio::OutputStreamHandle)> = None;
+            let mut sinks: Vec<rodio::Sink> = Vec::new();
+            for cmd in rx {
+                sinks.retain(|s| !s.empty());
+                match cmd {
+                    Cmd::Stop => {
+                        for s in sinks.drain(..) {
+                            s.stop();
+                        }
+                    }
+                    Cmd::Play(bytes, reply) => {
+                        if out.is_none() {
+                            out = rodio::OutputStream::try_default().ok();
+                        }
+                        let res = match &out {
+                            None => Err("no sound output on this computer".to_string()),
+                            Some((_, handle)) => rodio::Sink::try_new(handle).map_err(|e| e.to_string()).and_then(|sink| {
+                                let src = rodio::Decoder::new(Cursor::new(bytes)).map_err(|e| e.to_string())?;
+                                sink.append(src);
+                                sinks.push(sink); // one sink per sound, so sounds can overlap
+                                Ok(())
+                            }),
+                        };
+                        if res.is_err() {
+                            out = None;
+                        }
+                        let _ = reply.send(res);
+                    }
+                }
+            }
+        });
+        Player(Mutex::new(tx))
+    }
+
+    pub fn play(p: &Player, bytes: Vec<u8>) -> Result<(), String> {
+        let (tx, rx) = channel();
+        p.0.lock().map_err(|_| "sound player unavailable".to_string())?.send(Cmd::Play(bytes, tx)).map_err(|_| "sound player stopped".to_string())?;
+        rx.recv_timeout(Duration::from_secs(3)).map_err(|_| "sound player didn't answer".to_string())?
+    }
+
+    pub fn stop(p: &Player) {
+        if let Ok(tx) = p.0.lock() {
+            let _ = tx.send(Cmd::Stop);
+        }
+    }
+}
+
+/// Plays one sound (WAV bytes as the raw request body). Only the Linux app uses it.
+#[tauri::command]
+async fn play_sound(request: tauri::ipc::Request<'_>, app: AppHandle) -> Result<(), String> {
+    #[cfg(target_os = "linux")]
+    {
+        let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+            return Err("expected sound bytes".into());
+        };
+        let bytes = bytes.clone();
+        return tauri::async_runtime::spawn_blocking(move || sound::play(&app.state::<sound::Player>(), bytes))
+            .await
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(not(target_os = "linux"))]
+    {
+        let _ = (request, app);
+        Err("the app's own sound player is only used on Linux".into())
+    }
+}
+
+/// Stops every sound that's playing (a ringing alarm, say).
+#[tauri::command]
+fn stop_sound(app: AppHandle) {
+    #[cfg(target_os = "linux")]
+    sound::stop(&app.state::<sound::Player>());
+    #[cfg(not(target_os = "linux"))]
+    let _ = app;
+}
+
 pub fn run() {
     let reminders = Arc::new(Mutex::new(Reminders::default()));
     let clock = reminders.clone();
@@ -85,8 +182,11 @@ pub fn run() {
             Some(vec!["--tray"]),
         ))
         .manage(ReminderState(reminders))
-        .invoke_handler(tauri::generate_handler![set_reminders])
+        .invoke_handler(tauri::generate_handler![set_reminders, play_sound, stop_sound])
         .setup(move |app| {
+            #[cfg(target_os = "linux")]
+            app.manage(sound::start());
+
             // Self-updates only in builds made with the signing key (the "Build apps" workflow adds the updater settings).
             if app.config().plugins.0.contains_key("updater") {
                 app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
