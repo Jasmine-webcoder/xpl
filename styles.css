@@ -282,25 +282,41 @@ label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
 .cv-chip{display:block;width:100%;min-width:0;text-align:left;padding:2px 6px;font-size:.7rem;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:var(--ec);color:var(--ev-ink);clip-path:var(--cut-s)}
 .cv-chip.q{background:rgba(255,179,92,.16);color:var(--amber)}
 .cv-qi{font-family:var(--emoji);font-style:normal;font-size:.9em}
-.cv-month .cv-chip:not(.ad):not(.q){background:transparent;color:var(--text);clip-path:none;padding-left:3px}
-.cv-month .cv-chip:not(.ad):not(.q):hover{background:rgba(var(--tint),.07)}
+.cv-month .cv-chip:not(.ad):not(.q):not(.cv-span){background:transparent;color:var(--text);clip-path:none;padding-left:3px}
+.cv-month .cv-chip:not(.ad):not(.q):not(.cv-span):hover{background:rgba(var(--tint),.07)}
 .cv-dot{display:inline-block;width:6px;height:6px;margin-right:4px;vertical-align:1px;background:var(--ec)}
 .cv-ct{color:var(--muted)}
 .cv-chip.lifted{position:relative;z-index:9;pointer-events:none;opacity:.9;background:var(--ec);color:var(--ev-ink)}
+.cv-month{--mnh:23px}
+.cv-ad.drop{background:rgba(var(--acc),.18)}
+/* the date menu of a block: Starts / Ends, and the range marked in the little calendar */
+.mn-se{display:flex;margin:0 0 6px}.mn-se button{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:1px;font-size:.72rem;padding:6px 8px}
+.mn-se button b{font-size:.82rem}
+.mcal-g button.in{background:rgba(var(--acc),.22);color:var(--text)}
+/* blocks lasting several days: one bar across the days, laid over the cells (which keep matching empty rows free) */
+.cv-bars{grid-row:1;grid-column:2/-1;align-self:start;display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));grid-auto-rows:min-content;row-gap:2px;padding-top:3px;pointer-events:none;z-index:1}
+.cv-wk>.cv-bars{grid-column:1/-1;padding-top:calc(var(--mnh) + 5px)}
+.cv-span{pointer-events:auto;width:auto;margin:0 3px;font-weight:600}
+.cv-span.cl{margin-left:0;clip-path:none}.cv-span.cr{margin-right:0;clip-path:none}
+.cv-span .cv-ct{font-weight:400;color:inherit;opacity:.75}
+.cv-allrow>.cv-gut,.cv-allrow>.cv-ad{grid-row:1}   /* cells have explicit columns, so the bar layer can lie over them */
+.cv-ph{visibility:hidden;pointer-events:none}
 .cv-more{font-size:.68rem;color:var(--muted);padding:1px 6px;text-align:left;white-space:nowrap}
 .cv-more:hover{color:var(--text)}
 /* Month */
 .cv-month{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
 .cv-mdow{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-bottom:2px solid rgba(var(--tint),.07)}
 .cv-mdow span{text-align:center;font-size:.7rem;color:var(--faint);padding:8px 0}
-.cv-mgrid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(6,minmax(0,1fr))}
+.cv-mgrid{flex:1 1 auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:repeat(6,minmax(0,1fr))}
+.cv-wk{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-height:0}
+.cv-wk>.cv-mc{grid-row:1}
 .cv-mc{min-width:0;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:2px;padding:3px 3px 2px;border-right:1px solid rgba(var(--tint),.06);border-bottom:1px solid rgba(var(--tint),.06);cursor:cell}
 .cv-mc:nth-child(7n){border-right:0}
-.cv-mc:nth-last-child(-n+7){border-bottom:0}
+.cv-wk:last-child>.cv-mc{border-bottom:0}
 .cv-mc.out{background:rgba(0,0,0,calc(.2*var(--sunk)))}
 .cv-mc.out .cv-mn{color:var(--faint)}
 .cv-mc.drop{background:rgba(var(--acc),.18)}
-.cv-mn{align-self:center;flex:none;font-family:var(--pxf);font-size:1rem;line-height:1;padding:4px 6px 3px;min-width:28px;color:var(--text)}
+.cv-mn{align-self:center;flex:none;font-family:var(--pxf);font-size:1rem;line-height:1;padding:4px 6px 3px;min-width:28px;height:var(--mnh);color:var(--text)}
 .cv-mn:hover{background:rgba(var(--tint),.08)}
 .cv-mc.today .cv-mn{background:var(--lav);color:var(--ink);clip-path:var(--cut-s)}
 /* Year */
@@ -340,6 +356,7 @@ label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
   .cvw-week .cv-chip{font-size:.6rem;padding:1px 3px}
   .cv-month .cv-chip{font-size:.6rem;padding:1px 2px}
   .cv-month .cv-ct,.cv-month .cv-dot{display:none}
+  .cv-month{--mnh:19px}
   .cv-mn{font-size:.85rem;min-width:22px;padding:3px 4px 2px}
   .cv-year{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;padding:12px}
 }

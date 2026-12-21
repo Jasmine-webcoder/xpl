@@ -84,7 +84,8 @@ await p.click('.cv-chip.q');await wait(100);ok((await p.textContent('.pop')).inc
 await p.click('.pop [data-p=done]');await wait(150);ok(await p.evaluate(()=>findNode('q1').node.done),'Complete finishes the quest');
 // year
 await p.click('.cv-seg [data-v=year]');await wait(150);
-ok(await p.locator('.cv-ym').count()===12&&await p.locator('.cv-ymg button.n1, .cv-ymg button.n2, .cv-ymg button.n3').count()>=10,'year view tints planned days');
+const left=await p.evaluate(()=>{let n=0;for(let d=dkey();d.slice(0,4)===dkey().slice(0,4);d=addDays(d,1))if(wdayOf(d)%6)n++;return n});   // weekdays left this year (fewer than 10 in late December)
+ok(await p.locator('.cv-ym').count()===12&&await p.locator('.cv-ymg button.n1, .cv-ymg button.n2, .cv-ymg button.n3').count()>=Math.min(10,left),'year view tints planned days');
 await p.click('.cv-ym:nth-child(3) .cv-ymh');await wait(100);ok(await p.evaluate(()=>UI.calView==='month'&&UI.calDate.slice(5,7)==='03'),'month name opens that month');
 await p.click('[data-act=cal-nav][data-v="1"]');await wait(80);ok(await p.evaluate(()=>UI.calDate.slice(5,7)==='04'),'› goes to the next month');
 await p.click('[data-act=cal-today]');await wait(80);ok(await p.evaluate(()=>UI.calDate===dkey()),'Today jumps back');

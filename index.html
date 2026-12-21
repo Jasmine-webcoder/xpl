@@ -910,7 +910,9 @@ function timerSkillPop(anchor){const t=T();
     (el,close)=>el.addEventListener('click',e=>{const b=e.target.closest('.mi');if(!b)return;if(b.dataset.v.startsWith('q:')){const qid=b.dataset.v.slice(2);const q=findNode(qid);if(q){t.questId=qid;t.skillId=q.node.skillId||'';}}else{t.questId='';t.skillId=b.dataset.v;}save();close();render()}),{cls:'menu',label:'Skill or quest for this session'})}
 
 /* ---------- calendar: plan your time in blocks (day, week, month, year), like Google Calendar ---------- */
-// S.events: {id,title,date,start,end,allDay?,color?,skillId?,rep?,desc?}. start/end are minutes after midnight (15-minute steps).
+// S.events: {id,title,date,start,end,allDay?,span?,color?,skillId?,rep?,desc?}. start/end are minutes after midnight (15-minute steps).
+// span: how many days the block covers (none = 1). A timed block lasting several days starts on date at start and ends
+// span-1 days later at end.
 // A repeating block is one series: date is its first day; editing, moving or deleting changes the whole series.
 const HOUR=48,CAL_VK='xplife.calView',SNAP=15;
 const fmtT=m=>{m=Math.round(m);const h=Math.floor(m/60)%24,mm=m%60;return(h%12||12)+(mm?':'+pad(mm):'')+(h<12?'am':'pm')};
@@ -923,13 +925,28 @@ function setCalView(v){UI.calView=v;try{localStorage.setItem(CAL_VK,v)}catch(e){
 const calDate=()=>UI.calDate||(UI.calDate=dkey());
 function calRange(){const v=calView(),k=calDate();if(v==='day')return[k,k];if(v==='week')return[weekStart(k),addDays(weekStart(k),6)];
   if(v==='month'){const f=k.slice(0,8)+'01';return[f,addDays(addMonths(f,1,1),-1)]}return[k.slice(0,4)+'-01-01',k.slice(0,4)+'-12-31']}
-// every day a block falls on between from and to (inclusive)
-function occurrences(from,to){const out=[];
-  for(const e of S.events||[]){if(!e.rep){if(e.date>=from&&e.date<=to)out.push({e,d:e.date});continue}
-    const r=e.rep;let d=e.date,n=0;
-    if(d<from&&(r.u==='d'||(r.u==='w'&&!(r.wd&&r.wd.length)))){const step=(r.n||1)*(r.u==='d'?1:7),gap=Math.round((parseKey(from)-parseKey(d))/864e5);d=addDays(d,Math.floor(gap/step)*step)}
-    while(d<=to&&n++<3000){if(d>=from)out.push({e,d});d=repNext(r,d)}}
+const spanOf=e=>Math.max(1,e.span||1),dayGap=(a,b)=>Math.round((parseKey(b)-parseKey(a))/864e5);
+// every time a block happens and touches from..to (inclusive): d is its first day, end its last
+function occurrences(from,to){const out=[],back=Math.max(1,...(S.events||[]).map(spanOf))-1,f0=addDays(from,-back);   // look back for blocks that started earlier
+  for(const e of S.events||[]){const n=spanOf(e)-1,add=d=>{const end=addDays(d,n);if(end>=from)out.push({e,d,end})};
+    if(!e.rep){if(e.date<=to)add(e.date);continue}
+    const r=e.rep;let d=e.date,k=0;
+    if(d<f0&&(r.u==='d'||(r.u==='w'&&!(r.wd&&r.wd.length)))){const step=(r.n||1)*(r.u==='d'?1:7),gap=dayGap(d,f0);d=addDays(d,Math.floor(gap/step)*step)}
+    while(d<=to&&k++<3000){if(d>=f0)add(d);d=repNext(r,d)}}
   return out}
+// blocks lasting several days across a run of consecutive days: one bar each, in lanes that don't overlap (like Google Calendar)
+function spanBars(occ,days){const a=days[0],z=days[days.length-1],lanes=[],bars=[];
+  for(const o of occ.filter(o=>o.end>o.d&&o.d<=z&&o.end>=a).sort((x,y)=>x.d.localeCompare(y.d)||y.end.localeCompare(x.end))){
+    const c0=o.d<a?0:days.indexOf(o.d),c1=o.end>z?days.length-1:days.indexOf(o.end);let lane=lanes.findIndex(x=>x<c0);
+    if(lane<0){lane=lanes.length;lanes.push(0)}lanes[lane]=c1;bars.push({o,c0,c1,lane,cutL:o.d<a,cutR:o.end>z})}
+  return bars}
+const barDepth=(bars,i,max)=>Math.min(max,Math.max(0,...bars.filter(b=>b.c0<=i&&b.c1>=i).map(b=>b.lane+1)));   // bar rows a day's cell keeps free
+const barsHidden=(bars,i,max)=>bars.filter(b=>b.lane>=max&&b.c0<=i&&b.c1>=i).length;
+const barPh=n=>'<span class="cv-chip cv-ph" aria-hidden="true">&nbsp;</span>'.repeat(n);   // same height as a bar, so chips sit below the bars
+function barHTML(b,days){const e=b.o.e,sk=getSkill(e.skillId),wk=d=>parseKey(d).toLocaleDateString(undefined,{weekday:'short'});
+  const when=e.allDay?'':`${fmtT(e.start)} → ${wk(b.o.end)} ${fmtT(e.end)}`,nth=days.length===1?`day ${dayGap(b.o.d,days[0])+1} of ${spanOf(e)}`:'',sub=[when,nth].filter(Boolean).join(' · ');
+  return`<button type="button" class="cv-chip cv-span${b.cutL?' cl':''}${b.cutR?' cr':''}" data-act="cal-ev" data-id="${e.id}" data-v="${b.o.d}" style="grid-column:${b.c0+1}/span ${b.c1-b.c0+1};grid-row:${b.lane+1};--ec:${evColor(e)}" title="${esc(e.title)}">${b.cutL?'‹ ':''}${sk?esc(sk.emoji)+' ':''}${esc(e.title)}${e.rep?' 🔁':''}${sub?` <span class="cv-ct">${esc(sub)}</span>`:''}${b.cutR?' ›':''}</button>`}
+const barLayer=(bars,days,max)=>{const v=bars.filter(b=>b.lane<max);return v.length?`<div class="cv-bars" style="--n:${days.length}">${v.map(b=>barHTML(b,days)).join('')}</div>`:''};
 function questsDue(from,to){const out=[];const walk=l=>{for(const n of l){if(!n.done&&n.due&&n.due>=from&&n.due<=to)out.push(n);walk(n.children||[])}};walk(S.tasks);return out}
 // side-by-side columns for blocks that overlap (like Google Calendar)
 function layoutDay(items){items.sort((a,b)=>a.s-b.s||b.t-a.t);let group=[],end=-1;const out=[];
@@ -960,10 +977,11 @@ function calRail(k,today){const m0=UI.calMini||k.slice(0,8)+'01',D=parseKey(m0),
     ${S.skills.length?`<div class="cv-legend"><div class="faint fs-75">Plan time for</div>${S.skills.map(s=>`<button type="button" data-act="cal-plan" data-id="${s.id}"><i style="background:${s.color}"></i><span>${esc(s.emoji)} ${esc(s.name)}</span></button>`).join('')}</div>`:''}</aside>`}
 function calGrid(days,today){const from=days[0],to=days[days.length-1],occ=occurrences(from,to),qs=questsDue(from,to),now=new Date(),nowM=now.getHours()*60+now.getMinutes(),n=days.length;
   const head=days.map(d=>{const D=parseKey(d);return`<button type="button" class="cv-dh${d===today?' today':''}" data-act="cal-day" data-v="${d}" aria-label="${fmtLong(d)}"><span>${D.toLocaleDateString(undefined,{weekday:'short'})}</span><b>${D.getDate()}</b></button>`}).join('');
-  const allday=days.map(d=>{const c=[...qs.filter(q=>q.due===d&&q.start==null).map(qChip),...occ.filter(o=>o.d===d&&o.e.allDay).map(o=>evChip(o))];
-    return`<div class="cv-ad" data-day="${d}">${c.slice(0,3).join('')}${c.length>3?`<button type="button" class="cv-more" data-act="cal-day" data-v="${d}">+${c.length-3} more</button>`:''}</div>`}).join('');
+  const bars=spanBars(occ,days);
+  const allday=days.map((d,i)=>{const c=[...qs.filter(q=>q.due===d&&q.start==null).map(qChip),...occ.filter(o=>o.d===d&&o.e.allDay&&o.end===o.d).map(o=>evChip(o))],deep=barDepth(bars,i,3),room=3-deep,more=Math.max(0,c.length-room)+barsHidden(bars,i,3);
+    return`<div class="cv-ad" data-day="${d}" style="grid-column:${i+2}">${barPh(deep)}${c.slice(0,room).join('')}${more?`<button type="button" class="cv-more" data-act="cal-day" data-v="${d}">+${more} more</button>`:''}</div>`}).join('')+barLayer(bars,days,3);
   const hours=Array.from({length:23},(_,i)=>`<span style="top:${(i+1)*HOUR}px">${fmtT((i+1)*60)}</span>`).join('');
-  const cols=days.map(d=>{const items=layoutDay(occ.filter(o=>o.d===d&&!o.e.allDay).map(o=>({o,s:o.e.start,t:Math.max(o.e.end,o.e.start+SNAP)})));
+  const cols=days.map(d=>{const items=layoutDay(occ.filter(o=>o.d===d&&!o.e.allDay&&o.end===o.d).map(o=>({o,s:o.e.start,t:Math.max(o.e.end,o.e.start+SNAP)})));
     const past=t=>d<today||(d===today&&t<=nowM);
     return`<div class="cv-col${d===today?' today':''}" data-day="${d}">${items.map(it=>{const e=it.o.e,sk=getSkill(e.skillId),h=(it.t-it.s)/60*HOUR;
       return`<div class="cv-ev${past(it.t)?' past':''}${h<40?' short':''}${glow(e.id)}" role="button" tabindex="0" data-ev="${e.id}" data-d="${d}" style="top:${it.s/60*HOUR}px;height:${Math.max(16,h-2)}px;left:calc(${it.col/it.cols*100}% + 1px);width:calc(${100/it.cols}% - 3px);--ec:${evColor(e)}" aria-label="${esc(e.title)}, ${fmtRange(e.start,e.end)}">
@@ -975,12 +993,15 @@ function calGrid(days,today){const from=days[0],to=days[days.length-1],occ=occur
       <div class="cv-allrow"><div class="cv-gut">all day</div>${allday}</div></div>
     <div class="cv-grid" style="height:${24*HOUR}px"><div class="cv-hours">${hours}</div>${cols}</div></div>`}
 function calMonth(k,today){const first=k.slice(0,8)+'01',start=weekStart(first),end=addDays(start,41),occ=occurrences(start,end),qs=questsDue(start,end),max=isPhone()?2:3,mo=first.slice(0,7);
-  let cells='';for(let i=0;i<42;i++){const d=addDays(start,i),D=parseKey(d);
-    const ev=occ.filter(o=>o.d===d).sort((a,b)=>(b.e.allDay?1:0)-(a.e.allDay?1:0)||a.e.start-b.e.start),c=[...qs.filter(q=>q.due===d).map(qChip),...ev.map(o=>evChip(o,true))];
-    cells+=`<div class="cv-mc${d.slice(0,7)!==mo?' out':''}${d===today?' today':''}" data-day="${d}"><button type="button" class="cv-mn" data-act="cal-day" data-v="${d}" aria-label="${fmtLong(d)}">${D.getDate()}</button>${c.slice(0,max).join('')}${c.length>max?`<button type="button" class="cv-more" data-act="cal-day" data-v="${d}">+${c.length-max} more</button>`:''}</div>`}
-  return`<div class="cv-month"><div class="cv-mdow">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span>${x}</span>`).join('')}</div><div class="cv-mgrid">${cells}</div></div>`}
+  let weeks='';for(let w=0;w<6;w++){const days=Array.from({length:7},(_,i)=>addDays(start,w*7+i)),bars=spanBars(occ,days);let cells='';
+    days.forEach((d,i)=>{const D=parseKey(d);
+      const ev=occ.filter(o=>o.d===d&&o.end===d).sort((a,b)=>(b.e.allDay?1:0)-(a.e.allDay?1:0)||a.e.start-b.e.start),c=[...qs.filter(q=>q.due===d).map(qChip),...ev.map(o=>evChip(o,true))];
+      const deep=barDepth(bars,i,max),room=max-deep,more=Math.max(0,c.length-room)+barsHidden(bars,i,max);
+      cells+=`<div class="cv-mc${d.slice(0,7)!==mo?' out':''}${d===today?' today':''}" data-day="${d}" style="grid-column:${i+1}"><button type="button" class="cv-mn" data-act="cal-day" data-v="${d}" aria-label="${fmtLong(d)}">${D.getDate()}</button>${barPh(deep)}${c.slice(0,room).join('')}${more?`<button type="button" class="cv-more" data-act="cal-day" data-v="${d}">+${more} more</button>`:''}</div>`});
+    weeks+=`<div class="cv-wk">${cells}${barLayer(bars,days,max)}</div>`}
+  return`<div class="cv-month"><div class="cv-mdow">${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(x=>`<span>${x}</span>`).join('')}</div><div class="cv-mgrid">${weeks}</div></div>`}
 function calYear(k,today){const y=k.slice(0,4),from=y+'-01-01',to=y+'-12-31',cnt={};
-  for(const o of occurrences(from,to))cnt[o.d]=(cnt[o.d]||0)+1;for(const q of questsDue(from,to))cnt[q.due]=(cnt[q.due]||0)+1;
+  for(const o of occurrences(from,to))for(let d=o.d<from?from:o.d;d<=o.end&&d<=to;d=addDays(d,1))cnt[d]=(cnt[d]||0)+1;for(const q of questsDue(from,to))cnt[q.due]=(cnt[q.due]||0)+1;
   let h='';for(let m=0;m<12;m++){const f=`${y}-${pad(m+1)}-01`,D=parseKey(f);let g='<span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>'+'<i></i>'.repeat(monthLead(f));
     for(let i=1,n=daysIn(+y,m);i<=n;i++){const d=`${y}-${pad(m+1)}-${pad(i)}`,c=cnt[d]||0;g+=`<button type="button" data-act="cal-day" data-v="${d}" class="${c?'n'+Math.min(3,c):''}${d===today?' td':''}" aria-label="${fmtLong(d)}${c?`, ${c} planned`:''}">${i}</button>`}
     h+=`<div class="cv-ym"><button type="button" class="cv-ymh" data-act="cal-month" data-v="${f}">${D.toLocaleDateString(undefined,{month:'long'})}</button><div class="cv-ymg">${g}</div></div>`}
@@ -995,12 +1016,13 @@ function shiftSeries(e,delta){if(!delta)return;e.date=addDays(e.date,delta);cons
   if(r.wd&&r.wd.length)r.wd=r.wd.map(x=>((x+delta)%7+7)%7);if(r.u==='m'||r.u==='y')r.md=parseKey(e.date).getDate()}
 function moveEvent(e,d0,d1,start,end){const snap={date:e.date,start:e.start,end:e.end,rep:e.rep?JSON.parse(JSON.stringify(e.rep)):null};
   const delta=Math.round((parseKey(d1)-parseKey(d0))/864e5);shiftSeries(e,delta);e.start=start;e.end=end;save();render();
-  toastAction(`${e.title}: ${delta?fmtDay(d1)+' ':''}${fmtRange(start,end)}`,'Undo',()=>{const x=(S.events||[]).find(y=>y.id===e.id);if(!x)return;Object.assign(x,snap);if(!snap.rep)delete x.rep;save();render()})}
+  const days=n=>`${Math.abs(n)} day${Math.abs(n)===1?'':'s'} ${n>0?'later':'earlier'}`;
+  toastAction(`${e.title}: ${spanOf(e)>1||e.allDay?(delta?days(delta):'not moved'):`${delta?fmtDay(d1)+' ':''}${fmtRange(start,end)}`}`,'Undo',()=>{const x=(S.events||[]).find(y=>y.id===e.id);if(!x)return;Object.assign(x,snap);if(!snap.rep)delete x.rep;save();render()})}
 function deleteEvent(e){const at=S.events.indexOf(e);if(at<0)return;S.events.splice(at,1);save();render();
   toastAction(`Deleted ${e.title}`,'Undo',()=>{if(S.events.includes(e))return;S.events.splice(Math.min(at,S.events.length),0,e);save();render();toast(`Restored ${e.title}`)})}
 function evPop(anchor,id,d){const e=(S.events||[]).find(x=>x.id===id);if(!e)return;const sk=getSkill(e.skillId);
   popover(anchor,`<div class="pt cvp"><div class="cvp-h"><i style="background:${evColor(e)}"></i><b>${esc(e.title)}</b></div>
-      <div class="muted fs-82">${fmtLong(d)} · ${e.allDay?'All day':`${fmtRange(e.start,e.end)} (${durTxt(e.end-e.start)})`}</div>
+      <div class="muted fs-82">${spanOf(e)>1?(e.allDay?`${fmtLong(d)} – ${fmtLong(addDays(d,spanOf(e)-1))} · All day`:`${fmtLong(d)}, ${fmtT(e.start)} → ${fmtLong(addDays(d,spanOf(e)-1))}, ${fmtT(e.end)}`):`${fmtLong(d)} · ${e.allDay?'All day':`${fmtRange(e.start,e.end)} (${durTxt(e.end-e.start)})`}`}</div>
       ${e.rep?`<div class="muted fs-82">🔁 ${esc(repLabel(e.rep))}</div>`:''}${sk?`<div class="muted fs-82">🔗 ${esc(sk.emoji)} ${esc(sk.name)}</div>`:''}${e.desc?`<div class="desc-t">${esc(e.desc)}</div>`:''}</div>
     <div class="pa">${sk?'<button type="button" class="btn sm" data-p="focus">▶ Start focus</button>':''}<button type="button" class="btn sm ghost" data-p="edit">Edit</button><button type="button" class="btn sm danger" data-p="del">Delete</button></div>`,
   (el,close)=>{const f=el.querySelector('[data-p=focus]');
@@ -1023,11 +1045,11 @@ function dayLogSheet(day){sheet(`<h3>Day log</h3><div class="muted fs-82">${pars
     if(e.target.closest('[data-x=addsess]'))logSheet({day})}))}
 function refreshDayLog(){const dl=document.querySelector('.sheet .daylog');if(dl)dl.innerHTML=dayLogHTML(dl.dataset.day)}
 // After the calendar is drawn: keep the time grid where it was (or open it an hour before now) and wire up dragging.
-function mountCal(){const sc=$('#cvscroll');if(!sc)return;const v=calView();
+function mountCal(){const v=calView();if(v==='month'){bindCalMonth($('.cv-mgrid'));return}   // month has no hour grid
+  const sc=$('#cvscroll');if(!sc)return;
   if(v==='day'||v==='week'){const stick=sc.querySelector('.cv-sticky').offsetHeight;
     if(UI.cvTop!=null)sc.scrollTop=UI.cvTop;else{const n=new Date(),m=calDate()<=dkey()&&addDays(calDate(),v==='week'?6:0)>=dkey()?n.getHours()*60+n.getMinutes()-60:7*60;sc.scrollTop=Math.max(0,m/60*HOUR)}
-    sc.addEventListener('scroll',()=>{UI.cvTop=sc.scrollTop},{passive:true});bindCalGrid(sc,stick)}
-  else if(v==='month')bindCalMonth($('.cv-mgrid'))}
+    sc.addEventListener('scroll',()=>{UI.cvTop=sc.scrollTop},{passive:true});bindCalGrid(sc,stick);bindCalMonth($('.cv-allrow'))}}
 setInterval(()=>{const el=$('.cv-now');if(el){const n=new Date();el.style.top=(n.getHours()*60+n.getMinutes())/60*HOUR+'px'}},60000);
 // Day and Week: drag on empty space to draw a block, drag a block to move it, drag its bottom edge to resize.
 // Touch: tap empty space to plan an hour there; press and hold a block to move it; dragging otherwise scrolls.
@@ -1069,14 +1091,16 @@ function bindCalGrid(sc){let d=null,hold=0,tap=null;
   sc.addEventListener('click',ev=>{const q=ev.target.closest&&ev.target.closest('.cv-ev[data-q]');if(q){ev.stopPropagation();questPop(q,q.dataset.q)}});
   sc.addEventListener('keydown',ev=>{const q=ev.target.closest&&ev.target.closest('.cv-ev[data-q]');if(q&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();questPop(q,q.dataset.q);return}
     const b=ev.target.closest&&ev.target.closest('.cv-ev[data-ev]');if(b&&(ev.key==='Enter'||ev.key===' ')){ev.preventDefault();evPop(b,b.dataset.ev,b.dataset.d)}})}
-// Month: click empty space in a day to plan a block that day; drag a block's chip to another day (mouse/pen).
+// Month (and the week's all-day row): click empty space in a day to plan a block that day; drag a block's chip or bar to another day (mouse/pen).
 function bindCalMonth(g){if(!g)return;let d=null;
-  g.addEventListener('pointerdown',ev=>{if(ev.button!==0||ev.pointerType==='touch')return;const c=ev.target.closest('.cv-chip[data-act=cal-ev]');if(!c)return;d={c,x0:ev.clientX,y0:ev.clientY,id:ev.pointerId,on:false}});
+  const cellAt=ev=>document.elementsFromPoint(ev.clientX,ev.clientY).find(e=>e.classList&&(e.classList.contains('cv-mc')||e.classList.contains('cv-ad')));   // a day under the pointer
+  g.addEventListener('pointerdown',ev=>{if(ev.button!==0||ev.pointerType==='touch')return;const c=ev.target.closest('.cv-chip[data-act=cal-ev]');if(!c)return;const at=cellAt(ev);
+    d={c,from:at?at.dataset.day:c.dataset.v,x0:ev.clientX,y0:ev.clientY,id:ev.pointerId,on:false}});   // from: the day grabbed, so a long bar moves by the days dragged
   g.addEventListener('pointermove',ev=>{if(!d||ev.pointerId!==d.id)return;if(!d.on){if(Math.hypot(ev.clientX-d.x0,ev.clientY-d.y0)<6)return;d.on=true;try{g.setPointerCapture(ev.pointerId)}catch(x){}d.c.classList.add('lifted');g.classList.add('cv-dragging')}
-    d.c.style.transform=`translate(${ev.clientX-d.x0}px,${ev.clientY-d.y0}px)`;g.querySelectorAll('.cv-mc.drop').forEach(x=>x.classList.remove('drop'));
-    const cell=document.elementsFromPoint(ev.clientX,ev.clientY).find(e=>e.classList&&e.classList.contains('cv-mc'));if(cell)cell.classList.add('drop');d.to=cell?cell.dataset.day:null});
+    d.c.style.transform=`translate(${ev.clientX-d.x0}px,${ev.clientY-d.y0}px)`;g.querySelectorAll('.drop').forEach(x=>x.classList.remove('drop'));
+    const cell=cellAt(ev);if(cell)cell.classList.add('drop');d.to=cell?cell.dataset.day:null});
   const end=ev=>{if(!d||ev.pointerId!==d.id)return;const x=d;d=null;if(!x.on)return;g.classList.remove('cv-dragging');UI.swallowCal=true;setTimeout(()=>UI.swallowCal=false,0);
-    const e=(S.events||[]).find(y=>y.id===x.c.dataset.id),from=x.c.dataset.v;if(e&&x.to&&x.to!==from)moveEvent(e,from,x.to,e.start,e.end);else render()};
+    const e=(S.events||[]).find(y=>y.id===x.c.dataset.id);if(e&&x.to&&x.to!==x.from)moveEvent(e,x.from,x.to,e.start,e.end);else render()};
   g.addEventListener('pointerup',end);g.addEventListener('pointercancel',end);
   g.addEventListener('click',ev=>{if(UI.swallowCal){ev.stopPropagation();return}const c=ev.target.closest('.cv-mc');if(!c||ev.target.closest('button'))return;planAt({date:c.dataset.day,anchor:c})},true)}
 
@@ -2338,6 +2362,11 @@ function timeRange(g){const[,h1,m1,a1,h2,m2,a2]=g;if(!a1&&!a2&&!m1&&!m2)return n
 const DIFFW={easy:'easy',medium:'medium',med:'medium',hard:'hard',epic:'epic',tiring:'epic',p1:'epic',p2:'hard',p3:'medium',p4:'easy'};
 const TOK_RX={};
 const tokRx=src=>TOK_RX[src]||(TOK_RX[src]=new RegExp('(^|\\s)('+src+')(?=$|[\\s.,!?;:)])','gi'));
+// a day word in a typed range: "dec 22", "fri" (on or after from), "today", "tomorrow"
+function spanDay(w,t,from){w=w.toLowerCase().replace('.','');if(w==='today')return t;if(/^(tomorrow|tmr)$/.test(w))return addDays(t,1);
+  if(new RegExp('^'+RX_WD+'$').test(w))return nextWday(from||t,wdIdx(w),true);
+  const m=w.match(new RegExp('^('+RX_MO+')\\s+(\\d{1,2})'));return m?(mdDate(m[1],m[2],null,from||t)||{}).due||null:null}
+const spanTok=(a,b,extra)=>{if(!a||!b||b<a)return null;const n=dayGap(a,b)+1;return n>=2&&n<=366?{due:a,span:n,...extra}:null};
 // Every shortcut phrase in a text: dates and repeats, difficulty (!hard, p1) and hours (20h).
 function findTokens(text,kinds){const out=[],t=dkey();
   const run=(src,type,fn)=>{const re=tokRx(src);re.lastIndex=0;let m;while((m=re.exec(text))){const s=m.index+m[1].length,v=fn(m.slice(2),t);if(v!=null)out.push({s,e:s+m[2].length,t:type,v,txt:m[2]})}};
@@ -2348,6 +2377,11 @@ function findTokens(text,kinds){const out=[],t=dkey();
     run('(?:at\\s+|@\\s?)?(\\d{1,2})(?::(\\d{2}))?\\s?(am|pm)','time',g=>{const s=toMin(g[1],g[2],g[3]);return s==null||s>=1440?null:{s}});
     run('(?:at\\s+|@\\s?)(\\d{1,2}):(\\d{2})','time',g=>{const s=toMin(g[1],g[2]);return s==null||s>=1440?null:{s}})}
   if(kinds.includes('dur'))run('for\\s+(\\d{1,3}(?:[.,]\\d{1,2})?)\\s?(m|min|mins|minutes?|h|hr|hrs|hours?)','dur',g=>{const n=parseFloat(g[1].replace(',','.')),m=Math.round(/^h/i.test(g[2])?n*60:n);return m>=5&&m<=1440?m:null});
+  if(kinds.includes('span')){const T='(\\d{1,2})(?::(\\d{2}))?\\s?(am|pm)',TO='\\s*(?:-|–|to|until|till|→)\\s*',D=`(?:${RX_MO}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?|${RX_WD}|today|tomorrow|tmr)`;
+    run(`(${D})\\s+(?:at\\s+)?${T}${TO}(${D})\\s+(?:at\\s+)?${T}`,'span',g=>{const a=spanDay(g[1],t),b=a&&spanDay(g[5],t,a),s=toMin(g[2],g[3],g[4]),e=toMin(g[6],g[7],g[8]);return s==null||e==null?null:spanTok(a,b,{s,e})});   // fri 6pm to sun 2pm
+    run(`(${RX_MO})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?${TO}(?:(${RX_MO})\\.?\\s+)?(\\d{1,2})(?:st|nd|rd|th)?`,'span',g=>{const a=(mdDate(g[1],g[2],null,t)||{}).due,b=a&&(mdDate(g[3]||g[1],g[4],null,a)||{}).due;return spanTok(a,b)});   // dec 22-26, dec 30 - jan 2
+    run(`(${RX_WD})${TO}(${RX_WD})`,'span',g=>{const a=nextWday(t,wdIdx(g[1]),true);return spanTok(a,nextWday(a,wdIdx(g[2]),true))});   // fri to sun
+    run('for\\s+(\\d{1,3}|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\\s+(day|week)s?','span',g=>{const n=(/^\d+$/.test(g[1])?Number(g[1]):NUMW[g[1].toLowerCase()])*(/^w/i.test(g[2])?7:1);return n>=2&&n<=366?{span:n}:null})}   // for 3 days
   if(kinds.includes('hours'))run('(\\d{1,5}(?:[.,]\\d)?)\\s?(?:h|hr|hrs|hour|hours)','hours',g=>{const h=Math.round(parseFloat(g[1].replace(',','.'))*2)/2;return h>=.5&&h<=10000?h:null});
   return out}
 // The shortcuts that count: no overlaps, none inside an ignored phrase, and the last one of each kind wins.
@@ -2446,21 +2480,23 @@ const CMP={
     delLabel:c=>{const k=descIds(c.tree,c.item.id).length-1;return k?`Delete topic and ${k} item${k>1?'s':''} under it`:'Delete topic'}},
   event:{noun:'block',max:120,keep:120,ph:()=>'e.g. Gym 7-8am every mon',chips:()=>['date','time','link','color'],
     init(c,o){const e=o.item;c.name=e?e.title:'';c.desc=e&&e.desc||'';c.skillId=e?e.skillId||'':o.skillId||'';c.color=e&&e.color||'';c.anchor=o.anchor||null;c.ghost=o.ghost||null;
-      c.base={due:e?e.date:o.date||dkey(),rep:e&&e.rep?JSON.parse(JSON.stringify(e.rep)):null,start:e?e.start:o.start,end:e?e.end:o.end,allDay:!!(e&&e.allDay)};
+      c.base={due:e?e.date:o.date||dkey(),rep:e&&e.rep?JSON.parse(JSON.stringify(e.rep)):null,start:e?e.start:o.start,end:e?e.end:o.end,allDay:!!(e&&e.allDay),span:e?spanOf(e):1};
       if(c.base.start==null){c.base.start=540;c.base.end=600}},
     reset(){},
     commit(c,name){const v=cmpVals(c),sk=getSkill(c.skillId);let e=c.item;const f={title:name,date:v.due||dkey(),start:v.allDay?0:v.start,end:v.allDay?1440:v.end};
       if(!Array.isArray(S.events))S.events=[];if(e)Object.assign(e,f);else{e={id:uid(),...f};S.events.push(e);flash(e.id)}
-      setOpt(e,'allDay',v.allDay?1:null);setOpt(e,'skillId',sk?sk.id:null);setOpt(e,'color',c.color||null);setOpt(e,'rep',v.rep);setOpt(e,'desc',c.desc.trim());
+      setOpt(e,'allDay',v.allDay?1:null);setOpt(e,'span',v.span>1?v.span:null);setOpt(e,'skillId',sk?sk.id:null);setOpt(e,'color',c.color||null);setOpt(e,'rep',v.rep);setOpt(e,'desc',c.desc.trim());
       if(UI.view==='cal'&&!c.item){const r=calRange();if(!occurrences(r[0],r[1]).some(o=>o.e===e))UI.calDate=e.date}
       return e},
     del:c=>{const e=c.item;closeComposer(false);deleteEvent(e)},delLabel:()=>'Delete block'}};
 // What the box will save: a shortcut typed in the name wins over the chips (base).
-function cmpVals(c){const t=c.toks,b=c.base,r={due:t.date?t.date.v.due:b.due||null,rep:t.date?t.date.v.rep||null:b.rep||null,diff:t.diff?t.diff.v:b.diff,hours:t.hours?t.hours.v:b.hours,parent:b.parent||null};
+function cmpVals(c){const t=c.toks,b=c.base,sp=t.span&&t.span.v,r={due:t.date?t.date.v.due:b.due||null,rep:t.date?t.date.v.rep||null:b.rep||null,diff:t.diff?t.diff.v:b.diff,hours:t.hours?t.hours.v:b.hours,parent:b.parent||null};
+  if(c.kind==='event'){r.span=sp?sp.span:b.span||1;if(sp&&sp.due)r.due=sp.due}   // a block lasting several days
   if(c.kind==='event'||c.kind==='quest'){let s=b.start,e=b.end,ad=b.allDay;const len=Math.max(SNAP,(b.end-b.start)||60);
     if(t.time){s=t.time.v.s;e=t.time.v.e!=null?t.time.v.e:Math.min(1440,s+len);ad=false}
     if(t.dur){e=Math.min(1440,s+t.dur.v);ad=false}
-    if(s>=1440){s=1440-SNAP;e=1440}if(e<=s)e=Math.min(1440,s+SNAP);Object.assign(r,{start:s,end:e,allDay:!!ad})}
+    if(sp&&sp.s!=null){s=sp.s;e=sp.e;ad=false}else if(sp&&!t.time&&!t.dur)ad=true;   // a typed range of days with no time: all day
+    if(s>=1440){s=1440-SNAP;e=1440}if(e<=s&&(r.span||1)===1)e=Math.min(1440,s+SNAP);Object.assign(r,{start:s,end:e,allDay:!!ad})}   // over several days the end time is on the last day
   return r}
 // o: {item} to edit; {parentId} for a subtask or sub-skill; {tree} for tree skills; {anchor} for the "add a habit first" note.
 function openComposer(kind,o={}){
@@ -2502,7 +2538,7 @@ function buildComposer(c){const K=CMP[c.kind],el=c.el=document.createElement('di
   ta.addEventListener('click',()=>acCheck(c));
   de.addEventListener('input',()=>{c.desc=de.value;growTA(de);cmpPlace(c)});
   if(window.ResizeObserver){c.ro=new ResizeObserver(()=>cmpPlace(c));c.ro.observe(el)}}
-function cmpUpdate(c){const K=CMP[c.kind];c.toks=pickTokens(c.name,c.kind==='quest'?['date','diff','time','dur']:c.kind==='node'?['hours']:c.kind==='event'?['date','time','dur']:[],c.ign);const v=cmpVals(c);
+function cmpUpdate(c){const K=CMP[c.kind];c.toks=pickTokens(c.name,c.kind==='quest'?['date','diff','time','dur']:c.kind==='node'?['hours']:c.kind==='event'?['date','span','time','dur']:[],c.ign);const v=cmpVals(c);
   c.hl.innerHTML=hlHTML(c.name,c.toks.list)+'​';c.nameTa.placeholder=K.ph(c);growTA(c.nameTa);
   for(const b of c.el.querySelectorAll('.cmp-chip')){const r=chipView(c,b.dataset.k,v);b.innerHTML=r.h;b.classList.toggle('set',!!r.set);
     if(r.cc)b.style.setProperty('--cc',r.cc);else b.style.removeProperty('--cc');
@@ -2512,7 +2548,7 @@ function cmpUpdate(c){const K=CMP[c.kind];c.toks=pickTokens(c.name,c.kind==='que
 const hlHTML=(s,toks)=>{let h='',i=0;for(const k of toks){h+=esc(s.slice(i,k.s))+`<mark class="hl-${k.t}${k.t==='diff'?' dc-'+k.v:''}">${esc(s.slice(k.s,k.e))}</mark>`;i=k.e}return h+esc(s.slice(i))};
 function chipView(c,k,v){const ce=x=>`<i class="ce">${esc(x)}</i>`,cx=(w,l)=>`<span class="cx" data-x="${w}" role="button" aria-label="${l}">${PXG_X}</span>`;
   switch(k){
-    case'date':{if(!v.due)return{h:ce('📅')+'Date'};const d=dueInfo(v.due);return{h:ce('📅')+esc(d.l)+(v.rep?' '+ce('🔁'):'')+(c.kind==='event'?'':cx('date','Remove date')),set:1,cc:c.kind==='event'?'':DUEC[d.c],tip:v.rep?repLabel(v.rep):''}}
+    case'date':{if(!v.due)return{h:ce('📅')+'Date'};const d=dueInfo(v.due);if(v.span>1)return{h:ce('📅')+esc(shortDay(v.due)+' → '+shortDay(addDays(v.due,v.span-1)))+(v.rep?' '+ce('🔁'):''),set:1,tip:v.rep?repLabel(v.rep):''};return{h:ce('📅')+esc(d.l)+(v.rep?' '+ce('🔁'):'')+(c.kind==='event'?'':cx('date','Remove date')),set:1,cc:c.kind==='event'?'':DUEC[d.c],tip:v.rep?repLabel(v.rep):''}}
     case'time':if(c.kind==='quest'&&v.allDay)return{h:ce('🕒')+'Time'};return{h:ce('🕒')+(v.allDay?'All day':esc(fmtRange(v.start,v.end)))+(c.kind==='quest'?cx('time','Remove time'):''),set:1,tip:v.allDay?'':durTxt(v.end-v.start)};
     case'diff':{const D=DIFF[v.diff],off=!!(c.item&&c.item.done);return{h:`<i class="ce flag dc-${v.diff}">⚑</i>${D.label}`,set:1,cc:DIFFC[v.diff],off,tip:off?'Difficulty is locked once a quest is done':`+${D.xp} XP · +${D.gold} gold`}}
     case'icon':return{h:ce(c.emoji||CMP[c.kind].autoIcon(c))+'Icon'+(c.kind==='node'&&c.emoji?cx('icon',"Use the linked skill's icon"):''),set:!!c.emoji};
@@ -2577,7 +2613,7 @@ document.addEventListener('pointerdown',e=>{const c=CX;if(!c)return;const b=e.ta
 const MENU_LABEL={shape:'Shape',remind:'Reminder',days:'Days',time:'Time',date:'Date',diff:'Difficulty',where:'Where it goes',color:'Colour',attrs:'Attributes',link:'Linked skill',hours:'Hours needed',more:'More actions'};
 function panelBox(c,k){const p=c.panel;if(c.panelK!==k||!p.firstElementChild){p.innerHTML='<div class="cmp-pin"></div>';c.panelK=k}p.hidden=false;return p.firstElementChild}
 function panelClose(c){c.panelK=null;c.panel.hidden=true;c.panel.innerHTML='';cmpPlace(c)}
-function cmpMenu(c,k,anchor){if(k==='date'){c.calM=null;c.repOpen=false;c.custOpen=false;c.cust=null}
+function cmpMenu(c,k,anchor){if(k==='date'){c.calM=null;c.repOpen=false;c.custOpen=false;c.cust=null;c.pickEnd=false}
   if(c.host==='dock'){if(c.panelK===k){panelClose(c);return}acClose(c);c.panelK=null;const box=panelBox(c,k);box.innerHTML=menuHTML(c,k);c.nameTa.blur();
     menuBind(c,k,box,()=>{panelClose(c);c.nameTa.focus()},()=>cmpPlace(c));cmpPlace(c);return}
   if(c.skipK===k){c.skipK=null;return}   // this tap just closed this same menu
@@ -2609,14 +2645,16 @@ function menuHTML(c,k){const v=cmpVals(c);
 function dateMenu(c,v){const t=dkey(),wk=k=>parseKey(k).toLocaleDateString(undefined,{weekday:'short'}),sun=wdayOf(t)===0,sat=sun?addDays(t,6):nextWday(t,6,true),mon=nextWday(t,1,false);
   const q=[['today','☀️','Today',t,wk(t)],['tmr','🌤️','Tomorrow',addDays(t,1),wk(addDays(t,1))],['wkend','🛋️',sun?'Next weekend':'This weekend',sat,wk(sat)],['nextwk','➡️','Next week',mon,wk(mon)+' '+fmtDay(mon)]];
   c.quick=Object.fromEntries(q.map(x=>[x[0],x[3]]));
-  return`<input type="text" class="mn-q" placeholder="Type a date: fri, dec 5, every mon" aria-label="Type a date" autocomplete="off" enterkeyhint="done"><div class="mn-hint" hidden></div>
-    ${q.map(([id,ic,l,k,r])=>mi(id,`<i>${ic}</i>`,l,r,v.due===k)).join('')}${v.due&&c.kind!=='event'?mi('none','<i>🚫</i>','No date','',false):''}
+  const se=c.kind==='event'?`<div class="seg mn-se" role="tablist"><button type="button" role="tab" data-se="start" class="${c.pickEnd?'':'on'}" aria-selected="${!c.pickEnd}">Starts <b>${esc(fmtLong(v.due||t))}</b></button><button type="button" role="tab" data-se="end" class="${c.pickEnd?'on':''}" aria-selected="${!!c.pickEnd}">Ends <b>${esc(fmtLong(addDays(v.due||t,(v.span||1)-1)))}</b></button></div>`:'';
+  return`${se}<input type="text" class="mn-q" placeholder="Type a date: fri, dec 5, every mon" aria-label="Type a date" autocomplete="off" enterkeyhint="done"><div class="mn-hint" hidden></div>
+    ${c.pickEnd?'':q.map(([id,ic,l,k,r])=>mi(id,`<i>${ic}</i>`,l,r,v.due===k)).join('')}${v.due&&c.kind!=='event'?mi('none','<i>🚫</i>','No date','',false):''}
     <div class="mn-sep"></div><div class="mcal">${calHTML(c,v)}</div><div class="mn-sep"></div>
     <button type="button" class="mi" data-rep="toggle" aria-expanded="${!!c.repOpen}"><i>🔁</i><span class="ml">Repeat</span><span class="r">${v.rep?esc(repLabel(v.rep)):'Never'} ▾</span></button>
     <div class="mn-reps"${c.repOpen?'':' hidden'}>${repOptions(c,v)}</div>`}
 function calHTML(c,v){const t=dkey(),cur=t.slice(0,8)+'01',m0=c.calM||(v.due&&v.due>t?v.due:t).slice(0,8)+'01',D=parseKey(m0),y=D.getFullYear(),m=D.getMonth();
   let h='<span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>'+'<i></i>'.repeat(monthLead(m0));
-  for(let i=1,n=daysIn(y,m);i<=n;i++){const k=`${y}-${pad(m+1)}-${pad(i)}`;h+=`<button type="button" data-day="${k}" class="${k===t?'td':''}${k===v.due?' on':''}"${k<t&&c.kind!=='event'?' disabled':''} aria-label="${fmtLong(k)}">${i}</button>`}
+  const last=v.due&&v.span>1?addDays(v.due,v.span-1):null;   // a block over several days: its range is marked
+  for(let i=1,n=daysIn(y,m);i<=n;i++){const k=`${y}-${pad(m+1)}-${pad(i)}`;h+=`<button type="button" data-day="${k}" class="${k===t?'td':''}${k===v.due||k===last?' on':''}${last&&k>v.due&&k<last?' in':''}"${k<t&&c.kind!=='event'?' disabled':''} aria-label="${fmtLong(k)}">${i}</button>`}
   return`<div class="mcal-h"><b>${D.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><span><button type="button" data-cal="-1"${m0<=cur&&c.kind!=='event'?' disabled':''} aria-label="Previous month">‹</button><button type="button" data-cal="1" aria-label="Next month">›</button></span></div><div class="mcal-g">${h}</div>`}
 function repOptions(c,v){const t=dkey(),a=v.due&&v.due>=t?v.due:t,D=parseKey(a),md=D.getDate();
   c.reps={none:null,d:{u:'d',n:1},wkd:{u:'w',n:1,wd:[1,2,3,4,5]},w:{u:'w',n:1,wd:[D.getDay()]},m:{u:'m',n:1,md},y:{u:'y',n:1,md}};
@@ -2629,14 +2667,15 @@ function custHTML(c){const cu=c.cust,r={u:'w',n:cu.n,wd:cu.wd};
   return`<div class="mn-cust"${c.custOpen?'':' hidden'}><div class="wd-row" role="group" aria-label="Days">${[1,2,3,4,5,6,0].map(d=>`<button type="button" class="wd${cu.wd.includes(d)?' on':''}" data-wd="${d}" aria-pressed="${cu.wd.includes(d)}" aria-label="${WDS[d]}">${'SMTWTFS'[d]}</button>`).join('')}</div>
     <div class="cust-n"><span>Every</span><button type="button" data-cn="-1" aria-label="Fewer weeks"${cu.n<=1?' disabled':''}>−</button><b>${cu.n}</b><button type="button" data-cn="1" aria-label="More weeks"${cu.n>=4?' disabled':''}>+</button><span>week${cu.n>1?'s':''}</span></div>
     <div class="cust-sum">${cu.wd.length?esc(repLabel(r)):'Pick at least one day'}</div><button type="button" class="btn sm" data-cust="ok"${cu.wd.length?'':' disabled'}>Set repeat</button></div>`}
-function timeMenu(c,v){const st=[],en=[];for(let m=0;m<1440;m+=15)st.push(m);for(let m=v.start+15;m<=1440;m+=15)en.push(m);
+function timeMenu(c,v){const st=[],en=[],many=(v.span||1)>1,lastWd=many?parseKey(addDays(v.due||dkey(),v.span-1)).toLocaleDateString(undefined,{weekday:'short'}):'';
+  for(let m=0;m<1440;m+=15)st.push(m);for(let m=many?15:v.start+15;m<=1440;m+=15)en.push(m);
   return`<button type="button" class="mi${v.allDay?' on':''}" data-v="allday"><i>${c.kind==='quest'?'🚫':'🌐'}</i><span class="ml">${c.kind==='quest'?'No time':'All day'}</span>${v.allDay?'<b class="ck">✓</b>':''}</button><div class="mn-sep"></div>
     <div class="mn-tt"><div><div class="mn-th">Starts</div><div class="mn-tl">${st.map(m=>`<button type="button" class="mt${!v.allDay&&m===v.start?' on':''}" data-s="${m}">${fmtT(m)}</button>`).join('')}</div></div>
-      <div><div class="mn-th">Ends</div><div class="mn-tl">${en.map(m=>`<button type="button" class="mt${!v.allDay&&m===v.end?' on':''}" data-e="${m}">${fmtT(m)} <small>${durTxt(m-v.start)}</small></button>`).join('')}</div></div></div>
+      <div><div class="mn-th">Ends</div><div class="mn-tl">${en.map(m=>`<button type="button" class="mt${!v.allDay&&m===v.end?' on':''}" data-e="${m}">${fmtT(m)} <small>${many?lastWd:durTxt(m-v.start)}</small></button>`).join('')}</div></div></div>
     <div class="mn-foot">Tip: type 7-8pm or at 9am for 45m in the name.</div>`}
 const scrollTimes=root=>root.querySelectorAll('.mn-tl').forEach(l=>{const o=l.querySelector('.on');if(o)l.scrollTop=Math.max(0,o.offsetTop-60)});
 // a time picked from the menu replaces the time typed in the name
-function setTime(c,s,e,allDay){[c.toks.time,c.toks.dur].filter(Boolean).sort((a,b)=>b.s-a.s).forEach(k=>dropTok(c,k));Object.assign(c.base,{start:s,end:Math.max(s+5,e),allDay:!!allDay});cmpUpdate(c)}
+function setTime(c,s,e,allDay){absorbSpan(c);const many=(cmpVals(c).span||1)>1;[c.toks.time,c.toks.dur].filter(Boolean).sort((a,b)=>b.s-a.s).forEach(k=>dropTok(c,k));Object.assign(c.base,{start:s,end:many?e:Math.max(s+5,e),allDay:!!allDay});cmpUpdate(c)}
 function whereMenu(c,v){const rows=[];
   if(c.kind==='quest'){const ex=new Set(c.item?questIds(c.item):[]);rows.push(mi('','<i>📥</i>','Quests','',!v.parent));
     const walk=(l,d)=>{for(const n of l){if(ex.has(n.id)||n.done)continue;rows.push(mi(n.id,'<i>↳</i>',esc(n.title),'',v.parent===n.id,'',d));walk(n.children||[],d+1)}};walk(S.tasks,0)}
@@ -2646,9 +2685,14 @@ function whereMenu(c,v){const rows=[];
   return(rows.length>8?'<input type="text" class="mn-q" placeholder="Search…" aria-label="Search" autocomplete="off">':'')+`<div class="mn-list">${rows.join('')}</div>`}
 // A menu choice replaces the shortcut typed for it, so those words leave the name (the chip's × keeps them as plain words).
 function dropTok(c,k){if(!k)return;c.name=c.nameTa.value=(c.name.slice(0,k.s)+c.name.slice(k.e)).replace(/\s{2,}/g,' ').replace(/^\s+/,'')}
-function setDate(c,due,keepRep){const cur=cmpVals(c).rep;dropTok(c,c.toks.date);
+// a menu choice takes over a typed range ("dec 22-26"): its days and times move into the chips
+function absorbSpan(c){const k=c.toks.span;if(!k)return;const v=k.v;dropTok(c,k);if(v.due)c.base.due=v.due;c.base.span=v.span;if(v.s!=null)Object.assign(c.base,{start:v.s,end:v.e,allDay:false});cmpUpdate(c)}
+// the last day of a block over several days; an end before the start moves the start there
+function setEnd(c,day){absorbSpan(c);const v=cmpVals(c);dropTok(c,c.toks.date);Object.assign(c.base,{due:v.due,rep:v.rep});const due=v.due||dkey();
+  if(day<due)Object.assign(c.base,{due:day,span:1});else c.base.span=Math.min(366,dayGap(due,day)+1);c.calM=null;cmpUpdate(c)}
+function setDate(c,due,keepRep){absorbSpan(c);const cur=cmpVals(c).rep;dropTok(c,c.toks.date);
   c.base.due=due;c.base.rep=due&&keepRep&&cur&&!(cur.wd&&cur.wd.length&&!cur.wd.includes(wdayOf(due)))?(cur.u==='m'||cur.u==='y'?{...cur,md:parseKey(due).getDate()}:cur):null;c.calM=null;cmpUpdate(c)}
-function setRep(c,r,due){const v=cmpVals(c),t=dkey();dropTok(c,c.toks.date);
+function setRep(c,r,due){absorbSpan(c);const v=cmpVals(c),t=dkey();dropTok(c,c.toks.date);
   c.base.rep=r?{...r}:null;c.base.due=r?repFirst(r,due||(v.due&&v.due>=t?v.due:t)):v.due;cmpUpdate(c)}
 function setHours(c,h){dropTok(c,c.toks.hours);c.base.hours=Math.max(.5,Math.min(10000,Math.round(h*2)/2));cmpUpdate(c)}
 function menuBind(c,k,root,done,place){
@@ -2661,7 +2705,8 @@ function menuBind(c,k,root,done,place){
           if(v==='rep:custom')c.custOpen=!c.custOpen;else if(b.dataset.wd!=null){const d=+b.dataset.wd,w=c.cust.wd;c.cust.wd=w.includes(d)?w.filter(x=>x!==d):[...w,d]}else c.cust.n=Math.max(1,Math.min(4,c.cust.n+Number(b.dataset.cn)));
           const p=root.querySelector('.mn-cust');p.outerHTML=custHTML(c);if(place)place();return}
         if(b.dataset.cust){if(!c.cust.wd.length)return;setRep(c,{u:'w',n:c.cust.n,wd:[...c.cust.wd]});return done()}
-        if(b.dataset.day)setDate(c,b.dataset.day,true);
+        if(b.dataset.se){c.pickEnd=b.dataset.se==='end';root.innerHTML=menuHTML(c,'date');if(place)place();return}
+        if(b.dataset.day){if(c.pickEnd)setEnd(c,b.dataset.day);else setDate(c,b.dataset.day,true)}
         else if(v&&v.startsWith('rep:'))setRep(c,c.reps[v.slice(4)]);
         else if(v==='none')setDate(c,null,false);
         else if(c.quick&&c.quick[v])setDate(c,c.quick[v],true);
@@ -2678,7 +2723,7 @@ function menuBind(c,k,root,done,place){
       case'link':c.skillId=v;break;
       case'time':{const cur=cmpVals(c);
         if(v==='allday'){setTime(c,cur.start,cur.end,!cur.allDay);return done()}
-        if(b.dataset.s!=null){const s=+b.dataset.s,len=cur.allDay?60:cur.end-cur.start;setTime(c,s,Math.min(1440,s+len));root.innerHTML=menuHTML(c,'time');scrollTimes(root);if(place)place();return}
+        if(b.dataset.s!=null){const s=+b.dataset.s,len=cur.allDay?60:cur.end-cur.start;setTime(c,s,cur.span>1&&!cur.allDay?cur.end:Math.min(1440,s+len));root.innerHTML=menuHTML(c,'time');scrollTimes(root);if(place)place();return}
         if(b.dataset.e!=null){setTime(c,cur.allDay?540:cur.start,+b.dataset.e);return done()}return}
       case'hours':if(b.dataset.hv){setHours(c,Number(b.dataset.hv));return done()}
         if(b.dataset.h){setHours(c,cmpVals(c).hours+Number(b.dataset.h));root.querySelector('.mn-h').value=cmpVals(c).hours;root.querySelector('.mn-pays').textContent=paysTxt(cmpVals(c).hours)}return;
@@ -3175,7 +3220,7 @@ function buildSchedule(now){const rs=S.settings.remind||{},t0=dkey(),end=now+7*8
   const add=(at,title,body,tag,url,x)=>{if(at>now-60000&&at<=end)out.push({at,title,body,tag,url,...(x||{})})};
   for(const h of S.habits||[])if(h.remind!=null)for(let i=0;i<7;i++){const k=addDays(t0,i);if(habitDue(h,k)&&!habitDone(h,k))add(remindAt(k,h.remind),`${h.emoji} ${h.name}`,'Time for your daily habit. Tap to tick it off.',`h-${h.id}-${k}`,'./?v=home')}
   if(rs.blocks!=null&&rs.blocks!=='off'){const off=+rs.blocks||0;
-    for(const o of occurrences(t0,addDays(t0,7))){const e=o.e;if(e.allDay)continue;const sk=getSkill(e.skillId);
+    for(const o of occurrences(t0,addDays(t0,7))){const e=o.e;if(e.allDay||o.d<t0)continue;const sk=getSkill(e.skillId);
       add(remindAt(o.d,e.start)-off*60000,`${sk?sk.emoji+' ':''}${e.title}`,`${fmtRange(e.start,e.end)} · ${off?`starts in ${off} min`:'starting now'}`,`b-${e.id}-${o.d}`,'./?v=cal')}}
   {const walk=l=>{for(const q of l){if(!q.done&&q.due&&q.start!=null)add(remindAt(q.due,q.start),`⚔️ ${q.title}`,`Quest at ${fmtT(q.start)}`,`qt-${q.id}-${q.due}`,'./?v=tasks');walk(q.children||[])}};walk(S.tasks)}   // quests with a time
   if(rs.quests!=null&&rs.quests!=='off')for(let i=0;i<7;i++){const k=addDays(t0,i),q=questsDue(k,k);if(q.length)add(remindAt(k,+rs.quests),'⚔️ Quests due today',q.slice(0,3).map(n=>n.title).join(', ')+(q.length>3?` and ${q.length-3} more`:''),`q-${k}`,'./?v=tasks')}
