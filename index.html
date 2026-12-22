@@ -16,6 +16,7 @@
 <script src="sync.js"></script>
 <script src="sound.js"></script>
 <script src="import.js"></script>
+<script src="pets.js"></script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>XP Life</title>
@@ -1118,7 +1119,8 @@ function vShop(){
 }
 
 /* ---------- focus pet ----------
-   A pixel pet that lives on your focus time (the virtual-pet genre, with our own creatures and art).
+   A pixel pet that lives on your focus time. New eggs are mystery eggs that hatch into Honkai: Star Rail cat cakes and
+   chimeras (pets.js draws them at 64×64); pets from before v65 are XP Life's own 32×32 creatures.
    S.pet: the pet · S.petBag: meals, snacks, medicine · S.petAlbum: pets you've raised.
    Focus rounds are logged as {type:'focus', minutes, ok} entries (the stars in the Album; a day with one of 5+ min isn't missed).
    petSim() moves the pet forward in 10-minute steps from pet.at, so every device works out the same hearts from the same data. */
@@ -1126,6 +1128,13 @@ const PET_STEP=600000,HR=3600000;
 const PET_SP={blob:{name:'Blob',kind:'Slime',c:'#6fe3b4',d:'#2c9c70',l:'#d4fff0'},kit:{name:'Kit',kind:'Fox',c:'#ffa25e',d:'#c05a22',l:'#fff1e2'},moth:{name:'Moth',kind:'Star moth',c:'#b994ff',d:'#6f47c9',l:'#ffe27a'},
   pup:{name:'Pup',kind:'Puppy',c:'#eab077',d:'#8a5530',l:'#fff6e8'},bun:{name:'Bun',kind:'Bunny',c:'#e6dcf7',d:'#ab98d4',l:'#ffb0c8'},frog:{name:'Lily',kind:'Frog',c:'#a6dc52',d:'#4f8424',l:'#f4f7c6'},
   owl:{name:'Hoot',kind:'Owl',c:'#b98a5a',d:'#6a462a',l:'#fff1d6'},peng:{name:'Waddle',kind:'Penguin',c:'#34467c',d:'#172040',l:'#ffa63d'},axo:{name:'Lotl',kind:'Axolotl',c:'#ffb6cf',d:'#c9638d',l:'#ff5c8f'},drag:{name:'Ember',kind:'Baby dragon',c:'#86cdf5',d:'#3a74aa',l:'#ffaa66'}};
+// the Star Rail critters (pets.js), added to the same table: name, kind ("Cat cake · Aventurine"), colours
+for(const k of HSR_KEYS){const h=HSR[k],c=h.t==='cake'?h.band:h.fur;PET_SP[k]={name:h.name,kind:(h.t==='cake'?'Cat cake':'Chimera')+' · '+h.who,who:h.who,c,d:hsrMix(c,'#24182f',.4),l:hsrMix(c,'#ffffff',.55),hsr:h.t}}
+const isHsr=sp=>!!HSR[sp];
+// a mystery egg: a critter you haven't raised yet (any of them once you have them all)
+function petRoll(){const seen=new Set((S.petAlbum||[]).map(e=>e.species));if(S.pet&&S.pet.hatched)seen.add(S.pet.species);
+  const pool=HSR_KEYS.filter(k=>!seen.has(k));const from=pool.length?pool:HSR_KEYS;return from[Math.floor(Math.random()*from.length)]}
+const petCollected=()=>{const c=new Set((S.petAlbum||[]).filter(e=>e.hatched).map(e=>e.species));if(S.pet&&S.pet.hatched)c.add(S.pet.species);return c};
 const PET_STAGES=['Egg','Baby','Child','Teen','Adult'];
 const PET_ITEMS=[
   {id:'meal',name:'Meal',e:'🍙',cost:12,what:'+2 fullness',food:1},
@@ -1145,8 +1154,8 @@ const petUnlocked=()=>!!(S.pet||(S.petAlbum||[]).length||S.petSeen||petSeenHere(
 function petSurprise(){if(!UI.booted||petUnlocked()||loggedMin()<PET_UNLOCK_MIN||document.querySelector('.backdrop'))return;
   S.petSeen=Date.now();persistLocal();try{localStorage.setItem(petSeenKey(),'1')}catch(e){}petSound('hatch');   // no save(): it rides along with the next synced change
   sheet(`<div class="pet-surp">${petFig(null,{size:128,mood:'egg'})}<h3>An egg turned up!</h3>
-    <p class="muted">Your first ${PET_UNLOCK_MIN} minutes woke something up. Pick an egg and raise a pet that grows while you focus.</p></div>
-    <div class="acts"><button class="btn ghost" value="later">Later</button><button class="btn" value="ok">Choose your pet</button></div>`,
+    <p class="muted">Your first ${PET_UNLOCK_MIN} minutes woke something up: a mystery egg. It hatches into a Honkai: Star Rail cat cake or chimera that grows while you focus.</p></div>
+    <div class="acts"><button class="btn ghost" value="later">Later</button><button class="btn" value="ok">See your egg</button></div>`,
     (fd,sub)=>{if(!sub||sub.value!=='later')UI.view='pet';render();window.scrollTo(0,0)})}
 function petMigrate(){if(!S||S.petV>=2)return;let g=0;const b=S.petBag||{},o=S.petOwned||{};
   for(const k of ['berry','cake','feather'])if(b[k]>0){g+=b[k]*PET_RETIRED[k];delete b[k]}
@@ -1162,7 +1171,7 @@ const petAlive=p=>!!p&&!p.dead;
 function petAsleep(ms){const s=PS(),d=new Date(ms),m=d.getHours()*60+d.getMinutes();return s.bed>s.wake?(m>=s.bed||m<s.wake):(m>=s.bed&&m<s.wake)}
 const hash01=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return((h>>>0)%10000)/10000};
 const focusedOn=k=>DayLog.focusDone(k);
-function newPet(species,name){const now=Date.now();return{id:uid(),species,name:(String(name||'').trim()||PET_SP[species].name).slice(0,20),born:now,hatched:null,at:now,
+function newPet(species,name){const now=Date.now(),nm=String(name||'').trim();return{id:uid(),species,name:(nm||(isHsr(species)?'Mystery egg':PET_SP[species].name)).slice(0,20),autoName:!nm&&isHsr(species)?1:0,born:now,hatched:null,at:now,
   xp:0,full:4,joy:4,hp:4,weight:5,poop:0,poopSince:null,sick:false,sickT:0,hungerT:0,joyT:0,poopT:0,mistakes:0,patAt:0,light:true,asleep:false,
   zero:{},marks:{},checkedThrough:addDays(dkey(),-1),miss:0,dead:null,games:{d:'',n:0},focusMin:0,form:null,mood:null}}
 function petDie(p,cause,t,msgs){p.dead={at:t,cause};
@@ -1224,9 +1233,11 @@ const PET_INK='#1d1330',PET_ART=new Map();
 // frames for each mood: n = normal, q = squashed (breathing), b = blink, o = mouth open
 const PET_FRAMES={normal:'nnqqnnnb',focus:'nnnqqnnn',sad:'nnnnqqqq',sick:'nnqq',hungry:'nnqq',angry:'nqnq',happy:'nq',eat:'on',sleep:'nnqq',egg:'n',dead:'n'};
 function petArt(sp,stage,form,mood,crack=0){const key=[sp,stage,form,mood,crack].join('|');let a=PET_ART.get(key);if(a)return a;
-  const fr=PET_FRAMES[mood]||PET_FRAMES.normal,N=32,c=document.createElement('canvas');c.width=N*fr.length;c.height=N;const x=c.getContext('2d');let top=N;
-  [...fr].forEach((f,i)=>{const g=petDraw(sp,stage,form,mood,crack,f);for(let y=0;y<N;y++)for(let k=0;k<N;k++){const v=g[y*N+k];if(!v)continue;if(y<top&&v!=='#ffd25a')top=y;x.fillStyle=v;x.fillRect(i*N+k,y,1,1)}});
-  a={u:c.toDataURL(),n:fr.length,top};PET_ART.set(key,a);return a}
+  const hsr=isHsr(sp),shadow=mood==='shadow',fr=shadow?'n':PET_FRAMES[mood]||PET_FRAMES.normal,N=hsr?HSR_N:32,c=document.createElement('canvas');c.width=N*fr.length;c.height=N;const x=c.getContext('2d');let top=N;
+  [...fr].forEach((f,i)=>{const g=hsr?hsrDraw(sp,stage,form,shadow?'normal':mood,crack,f):petDraw(sp,stage,form,mood,crack,f);for(let y=0;y<N;y++)for(let k=0;k<N;k++){let v=g[y*N+k];if(!v)continue;if(y<top&&v!=='#ffd25a')top=y;
+    if(shadow)v=g[y*N+k-1]&&g[y*N+k+1]&&(g[(y-1)*N+k])&&(g[(y+1)*N+k])?'#3a2f55':'#2a2240';   // not collected yet: a silhouette
+    x.fillStyle=v;x.fillRect(i*N+k,y,1,1)}});
+  a={u:c.toDataURL(),n:fr.length,top:top*32/N};PET_ART.set(key,a);return a}
 function petDraw(sp,stage,form,mood,crack,f){
   const N=32,g=new Array(N*N).fill(null),P={...(PET_PAL[sp]||PET_PAL.blob)};
   if(form==='scruffy')for(const k in P)if(k!=='ol')P[k]=mixHex(P[k],'#8d8676',.38);
@@ -1401,7 +1412,7 @@ function starArt(ok){if(STAR_ART[ok])return STAR_ART[ok];const m=['....#....','.
   if(!ok){x.clearRect(4,2,1,1);x.clearRect(3,3,1,1);x.clearRect(5,4,1,1)}
   return STAR_ART[ok]=c.toDataURL()}
 // the pet as an animated sprite; o.walk lets it wander about (the pet room only)
-function petFig(p,o={}){const stage=petStage(p),mood=o.mood||petMood(p),a=petArt(p?p.species:'blob',stage,p&&p.form,mood,o.crack||0),sz=o.size||128;
+function petFig(p,o={}){const stage=petStage(p),mood=o.mood||petMood(p),a=petArt(p?p.species:HSR_KEYS[0],stage,p&&p.form,mood,o.crack||0),sz=o.size||128;   // no pet yet: the mystery egg
   const alt=esc(p?`${p.name||(PET_SP[p.species]||PET_SP.blob).name}, ${PET_MOOD_L[mood]}`:'An egg');
   const spr=`<span class="pet-spr" role="img" aria-label="${alt}" style="--f:${a.n};--w:${sz}px;background-image:url(${a.u})"></span>`;
   const bub=mood==='hungry'?`<span class="pet-bub" aria-hidden="true"><img src="${sprite('🍗')}" alt=""></span>`:'';
@@ -1428,13 +1439,13 @@ function petCard(){const p=S.pet;if(!petUnlocked())return'';
 
 /* the Pet page: room, care buttons, status, style and album */
 function vPet(){petTick();const p=S.pet;
-  if(!p){const pick=UI.petPick||'blob';
+  if(!p){const got=petCollected().size;
     return`<section class="pet-pg"><div class="sec-h"><h2>Your focus pet</h2></div>
-    <div class="card pet-pick"><p class="muted">Pick an egg and name it. It hatches after your next focus round of 5 minutes or more, then grows with every minute of focus. Feed it from the Shop, play with it, keep it clean, and don't skip too many days in a row.</p>
-      <div class="egg-row" role="radiogroup" aria-label="Pick an egg">${Object.entries(PET_SP).map(([k,s])=>`<button type="button" class="egg-b${pick===k?' on':''}" role="radio" aria-checked="${pick===k}" data-act="pet-pick" data-v="${k}">
-        <span class="egg-pics">${petFig({species:k,hatched:null},{size:36,mood:'egg'})}${petFig({species:k,hatched:1,xp:1e6},{size:44,mood:'happy'})}</span><b>${s.name}</b><small>${s.kind}</small></button>`).join('')}</div>
-      <label class="f" for="pet-name">Name</label><input id="pet-name" class="pet-name" maxlength="20" placeholder="${PET_SP[pick].name}" autocomplete="off">
-      <div class="acts"><button type="button" class="btn" data-act="pet-new">Choose this egg</button></div></div>
+    <div class="card pet-pick egg-mys"><div class="egg-mys-fig">${petFig(null,{size:112,mood:'egg'})}</div>
+      <p class="muted">A mystery egg! It hatches after your next focus round of 5 minutes or more, into a Honkai: Star Rail cat cake or chimera${got&&got<HSR_KEYS.length?" you haven't raised yet":''}. Then it grows with every minute of focus: feed it from the Shop, play with it, keep it clean, and don't skip too many days in a row.</p>
+      <p class="faint fs-82">${got}/${HSR_KEYS.length} collected</p>
+      <label class="f" for="pet-name">Name <span class="faint">(optional: leave it empty to use its own name)</span></label><input id="pet-name" class="pet-name" maxlength="20" placeholder="Its own name" autocomplete="off">
+      <div class="acts"><button type="button" class="btn" data-act="pet-new">Take the egg</button></div></div>
     ${(S.petAlbum||[]).length?petAlbumHTML():''}</section>`}
   if(p.dead){const st=petLevel(p.xp);
     return`<section class="pet-pg"><div class="card pet-room dead">${petFig(p,{size:128})}
@@ -1474,7 +1485,12 @@ function petStatusHTML(p){const L=petLevel(p.xp),age=Math.max(0,Math.floor((Date
 function petAlbumHTML(){const tab=UI.albumTab||'stars',rg=UI.petRange||'week';
   const pets=[...(S.petAlbum||[])].reverse(),cur=S.pet&&!S.pet.dead?S.pet:null;
   let body='';
-  if(tab==='pets'){body=(cur?[{...cur,live:1}]:[]).concat(pets).map(e=>{const pr={species:e.species,hatched:e.hatched,xp:e.live?e.xp:0,form:e.form,dead:e.live?null:1,hat:null};
+  if(tab==='col'){const got=petCollected(),ct=UI.colTab||'cake',list=HSR_KEYS.filter(k=>HSR[k].t===ct);
+    body=`<div class="seg col-tabs"><button type="button" data-act="pet-ctab" data-v="cake" class="${ct==='cake'?'on':''}">Cat cakes</button><button type="button" data-act="pet-ctab" data-v="chim" class="${ct==='chim'?'on':''}">Chimeras</button></div>
+      <p class="faint fs-82 m-0">${got.size}/${HSR_KEYS.length} collected · mystery eggs hatch into ones you don't have yet</p>
+      <div class="col-grid">${list.map(k=>{const h=HSR[k],have=got.has(k),art=petArt(k,4,null,have?'normal':'shadow');return`<div class="col-c${have?'':' no'}"><span class="pet-fig" style="width:64px;height:64px"><span class="pet-spr" role="img" aria-label="${have?esc(h.name):'Not collected yet'}" style="--f:${art.n};--w:64px;background-image:url(${art.u})"></span></span>
+        <b>${have?esc(h.name):'???'}</b><small>${have?esc(h.who):'&nbsp;'}</small></div>`}).join('')}</div>`}
+  else if(tab==='pets'){body=(cur?[{...cur,live:1}]:[]).concat(pets).map(e=>{const pr={species:e.species,hatched:e.hatched,xp:e.live?e.xp:0,form:e.form,dead:e.live?null:1,hat:null};
       const lv=e.live?petLevel(e.xp).level:e.level;
       return`<div class="al-pet">${e.live?petFig(e,{size:48}):`<span class="pet-fig" style="width:48px;height:48px"><span class="pet-spr" role="img" aria-label="Gravestone" style="--f:1;--w:48px;background-image:url(${petArt(e.species,0,null,'dead').u})"></span></span>`}
         <div><b>${esc(e.name)}</b> <span class="faint fs-78">${PET_SP[e.species]?PET_SP[e.species].kind:''} · Lv ${lv}</span><br><span class="faint fs-78">${e.live?'With you now':`${new Date(e.hatched||e.born).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})} – ${new Date(e.died).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})} · ${e.cause==='missed'?'missed days':'sickness'}`} · ${fmtH(e.focusMin||0)} focus</span></div></div>`}).join('')||'<p class="muted">No pets yet.</p>'}
@@ -1488,7 +1504,7 @@ function petAlbumHTML(){const tab=UI.albumTab||'stars',rg=UI.petRange||'week';
     if(rg==='year'){const ms={};for(const k of days){const m=k.slice(0,7),x=ms[m]||(ms[m]={ok:0,no:0});for(const e of ents(k))e.ok?x.ok++:x.no++}
       body=sum+Object.entries(ms).reverse().map(([m,x])=>`<div class="al-row"><span>${parseKey(m+'-01').toLocaleDateString(undefined,{month:'short'})}</span><span class="al-stars"><img src="${starArt(true)}" alt=""> ${x.ok}${x.no?` <img src="${starArt(false)}" alt=""> ${x.no}`:''}</span></div>`).join('')}
     else body=sum+(all.length?`<div class="al-days">${days.slice().reverse().filter(k=>ents(k).length).map(k=>`<div class="al-row"><span>${rg==='day'?'Today':parseKey(k).toLocaleDateString(undefined,{weekday:'short',day:'numeric'})}</span><span class="al-stars">${ents(k).map(e=>star(e,k)).join('')}</span></div>`).join('')}</div>`:'<p class="muted">No focus rounds yet in this period. Finish one to earn a star.</p>')}
-  return`<div class="card pet-panel album"><div class="seg"><button type="button" data-act="pet-atab" data-v="stars" class="${tab==='stars'?'on':''}">Focus stars</button><button type="button" data-act="pet-atab" data-v="pets" class="${tab==='pets'?'on':''}">Pets</button></div>
+  return`<div class="card pet-panel album"><div class="seg"><button type="button" data-act="pet-atab" data-v="stars" class="${tab==='stars'?'on':''}">Focus stars</button><button type="button" data-act="pet-atab" data-v="pets" class="${tab==='pets'?'on':''}">Pets</button><button type="button" data-act="pet-atab" data-v="col" class="${tab==='col'?'on':''}">Collection</button></div>
     ${tab==='stars'?`<div class="seg al-rg">${[['day','Day'],['week','Week'],['month','Month'],['year','Year']].map(([k,l])=>`<button type="button" data-act="pet-range" data-v="${k}" class="${rg===k?'on':''}">${l}</button>`).join('')}</div>`:''}
     ${body}</div>`}
 
@@ -1497,7 +1513,9 @@ function petFocus(min,ok,skillId){min=Math.round(min*10)/10;if(min<1)return;
   DayLog.record('focus',{minutes:Math.round(min),ok:!!ok,skillId:skillId||null,title:ok?`⭐ Focus round · ${Math.round(min)} min`:`💔 Gave up after ${Math.round(min)} min`});
   const p=S.pet;if(!petAlive(p))return;petSim();const now=Date.now();
   if(!ok){p.joy=Math.max(0,p.joy-1);p.mood={k:'sad',t:now};petSound('sad');setTimeout(()=>toast(`${p.name} is sad you stopped early 😢`,true),400);return}
-  if(!p.hatched){if(min<5)return;p.hatched=now;p.at=now;p.checkedThrough=addDays(dkey(),-1);p.mood={k:'happy',t:now};petSound('hatch');setTimeout(()=>celebrate('IT HATCHED!',`Say hi to ${p.name}!`),600)}
+  if(!p.hatched){if(min<5)return;p.hatched=now;p.at=now;p.checkedThrough=addDays(dkey(),-1);p.mood={k:'happy',t:now};petSound('hatch');
+    const sp=PET_SP[p.species]||{};if(p.autoName){p.name=sp.name||p.name;delete p.autoName}
+    setTimeout(()=>celebrate('IT HATCHED!',sp.hsr?`It's ${sp.name}! (${sp.who})`:`Say hi to ${p.name}!`),600)}
   const s0=petStage(p),l0=petLevel(p.xp).level;p.xp+=Math.round(min);p.focusMin=(p.focusMin||0)+Math.round(min);p.joy=Math.min(4,p.joy+(min>=5?Math.max(1,Math.round(min/25)):0));p.mood={k:'happy',t:now};
   const l1=petLevel(p.xp).level,s1=petStage(p);if(s1===4&&!p.form)p.form=p.mistakes<=6?'bright':'scruffy';
   if(s1>s0&&s0>0){petSound('evolve');setTimeout(()=>celebrate('EVOLVED!',`${p.name} is now ${s1===4?`an Adult (${p.form==='bright'?'Bright':'Scruffy'})`:`a ${PET_STAGES[s1]}`}`),900)}
@@ -3091,8 +3109,7 @@ case 'tab':document.querySelector('.drawer-wrap')?.remove();if(UI.view!==v){UI.h
     case 'settings':settingsSheet();break;
     case 'shop-tab':UI.shopTab=v;render();break;
     case 'pet-buy':petBuy(id);break;
-    case 'pet-pick':UI.petPick=v;render();{const b=document.querySelector(`.egg-b[data-v="${v}"]`);if(b)b.focus()}break;
-    case 'pet-new':{const sp=UI.petPick||'blob',n=($('#pet-name')||{}).value;S.pet=newPet(sp,n);UI.petPanel='';save();render();toast(`${S.pet.name}'s egg is ready. Start a focus round to hatch it!`);break}
+    case 'pet-new':{const n=($('#pet-name')||{}).value;S.pet=newPet(petRoll(),n);UI.petPanel='';save();render();toast(`${S.pet.autoName?'Your mystery egg':S.pet.name+"'s egg"} is ready. Start a focus round to hatch it!`);break}
     case 'pet-again':{if(!confirm('Start over with a new egg?'))break;S.pet=null;UI.petPanel='';save();render();break}
     case 'pet-shop':UI.shopTab='pet';UI.view='shop';render();window.scrollTo(0,0);break;
     case 'pet-feed':case 'pet-status':case 'pet-album':{const k=a.slice(4);UI.petPanel=UI.petPanel===k?'':k;render();break}
@@ -3100,6 +3117,7 @@ case 'tab':document.querySelector('.drawer-wrap')?.remove();if(UI.view!==v){UI.h
     case 'pet-clean':case 'pet-med':case 'pet-light':case 'pet-pat':petAct(a.slice(4));break;
     case 'pet-play':petGame();break;
     case 'pet-atab':UI.albumTab=v;render();break;
+    case 'pet-ctab':UI.colTab=v;render();break;
     case 'pet-range':UI.petRange=v;render();break;
     case 'pet-star':toast(v);break;
     case 'skill':skillSheet(getSkill(id));break;

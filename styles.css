@@ -1298,11 +1298,15 @@ div.pc-warn{margin-top:10px;font-size:.85rem;text-align:center}
 .pf-b{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:86px;padding:8px;border-radius:10px;background:rgba(var(--tint),.05);border:1px solid var(--line);color:var(--text);font:inherit;cursor:pointer}
 .pf-b img{width:32px;height:32px;image-rendering:pixelated}.pf-b small{color:var(--muted);font-size:.68rem;text-align:center;max-width:120px}.pf-b.on{border-color:var(--accent)}
 .sm-bar{display:inline-block;width:110px;vertical-align:middle}
-.egg-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin:12px 0}
-@media (min-width:700px){.egg-row{grid-template-columns:repeat(5,minmax(0,1fr))}}
-.egg-b{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:12px;border:2px solid var(--line);background:rgba(var(--tint),.04);color:var(--text);font:inherit;cursor:pointer}
-.egg-b.on{border-color:var(--accent);background:rgba(var(--acc),.14)}.egg-b small{color:var(--muted);font-size:.72rem}
-.egg-pics{display:flex;align-items:flex-end;gap:4px}
+.egg-mys{text-align:center}.egg-mys .pet-name{text-align:left}.egg-mys label{text-align:left}
+.egg-mys-fig{display:flex;justify-content:center;margin:4px 0 8px}
+/* the Collection: every Star Rail critter, silhouettes for the ones not raised yet */
+.col-tabs{margin:10px 0 6px}
+.col-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+@media (min-width:700px){.col-grid{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.col-c{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px 7px;border:1px solid rgba(var(--tint),.08);border-radius:10px;background:rgba(0,0,0,calc(.18*var(--sunk)));text-align:center;min-width:0}
+.col-c b{font-size:.74rem;line-height:1.2;overflow-wrap:anywhere}.col-c small{font-size:.66rem;color:var(--muted);line-height:1.2}
+.col-c.no b{color:var(--faint)}
 .pet-name{display:block;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(var(--tint),.06);color:var(--text);font:inherit}
 .pet-name:focus{outline:2px solid var(--accent);outline-offset:1px}
 .pet-room.dead{text-align:center}.pet-room.dead h2{margin:6px 0}

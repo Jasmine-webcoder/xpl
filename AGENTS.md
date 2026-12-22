@@ -43,5 +43,5 @@ XP Life is a game-style habit tracker: a focus timer, daily habits, skills with 
 ## Working with the owner
 - Answer short and in plain language.
 - Show screenshots of visual changes. Taking them at phone size (390×844) matters most.
-- The pets, art and names are our own designs. Never copy a real game's characters, names or devices.
+- The pets are the owner's chosen Honkai: Star Rail cat cakes and chimeras (personal use, the owner's call). Draw them as our own pixel art in `pets.js` (don't paste in official images). Other art and names in the app are our own designs.
 - Never ask for passwords, signing keys or tokens in chat. They live in the GitHub Actions secrets (see README → Apps).

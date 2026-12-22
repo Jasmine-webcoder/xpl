@@ -6,10 +6,10 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let p=await H.device(b,db,{errs,signedIn:true,w:390,h:844,touch:true});p.on('dialog',d=>d.accept());await p.goto('http://localhost:8792/');await wait(700);await p.evaluate(()=>{S.petSeen=1;S.petV=2;save();render()});
 ok(await p.locator('.pet-card.pet-new').count()===1,'Home: "Hatch your focus pet" card');
 await p.click('.pet-card');await wait(250);
-ok(await p.locator('.egg-b').count()===10,'pet page: 10 eggs to pick');
-const fit=await p.evaluate(()=>{const r=document.querySelector('.egg-row').getBoundingClientRect(),c=document.querySelector('.pet-pick').getBoundingClientRect();return r.right<=c.right+1&&document.documentElement.scrollWidth<=innerWidth});ok(fit,'egg picker fits the phone width');
-await p.click('.egg-b[data-v=moth]');await p.fill('#pet-name','Luna');await p.click('[data-act=pet-new]');await wait(250);
-let s=await p.evaluate(()=>({sp:S.pet.species,n:S.pet.name,h:S.pet.hatched}));ok(s.sp==='moth'&&s.n==='Luna'&&!s.h,'egg chosen and named: '+JSON.stringify(s));
+ok(await p.locator('.egg-mys').count()===1&&await p.locator('.egg-b').count()===0,'pet page: a mystery egg (no picker)');
+const fit=await p.evaluate(()=>{const c=document.querySelector('.pet-pick').getBoundingClientRect();return c.right<=innerWidth&&document.documentElement.scrollWidth<=innerWidth});ok(fit,'the egg card fits the phone width');
+await p.fill('#pet-name','Luna');await p.click('[data-act=pet-new]');await wait(250);
+let s=await p.evaluate(()=>({sp:S.pet.species,hsr:isHsr(S.pet.species),n:S.pet.name,h:S.pet.hatched}));ok(s.hsr&&s.n==='Luna'&&!s.h,'mystery egg taken and named: '+JSON.stringify(s));
 await p.evaluate(()=>petFocus(4,true,null));ok(await p.evaluate(()=>!S.pet.hatched),'a 4-minute round does not hatch it');
 await p.evaluate(()=>petFocus(5,true,null));ok(await p.evaluate(()=>!!S.pet.hatched&&S.pet.xp===5),'a 5-minute round hatches it (and counts as XP)');
 // decay (never asleep: bedtime = wake time)

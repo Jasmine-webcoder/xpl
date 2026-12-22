@@ -14,10 +14,10 @@ const {chromium}=require('playwright');const H=require('./harness');
  // 15 min: surprise
  await p.evaluate(()=>{logTime(S.skills[0].id,6);render()});await p.waitForTimeout(2200);ok(await p.$('.pet-surp'),'16 min: the egg surprise appears');
  await p.screenshot({path:'p42_surprise.png'});
- await p.click('.sheet .btn[value=ok]');await p.waitForTimeout(300);ok(await p.evaluate(()=>UI.view)==='pet','Choose your pet opens the picker');
- ok(await p.$('.egg-row'),'egg picker shown');await p.screenshot({path:'p42_pick.png'});
- await p.click('.egg-b[data-v=kit]');await p.fill('#pet-name','Pip');await p.click('[data-act=pet-new]');await p.waitForTimeout(300);
- ok(await p.evaluate(()=>S.pet&&S.pet.species==='kit'&&S.pet.name==='Pip'),'pet created');
+ await p.click('.sheet .btn[value=ok]');await p.waitForTimeout(300); ok(await p.evaluate(()=>UI.view)==='pet','See your egg opens the pet page');
+ ok(await p.$('.egg-mys'),'the mystery egg is shown');await p.screenshot({path:'p42_pick.png'});
+ await p.fill('#pet-name','Pip');await p.click('[data-act=pet-new]');await p.waitForTimeout(300);
+ ok(await p.evaluate(()=>S.pet&&isHsr(S.pet.species)&&S.pet.name==='Pip'),'pet created');
  await p.evaluate(()=>{petFocus(25,true,S.skills[0].id);document.querySelectorAll('.celebrate,.cele').forEach(e=>e.remove());render()});await p.waitForTimeout(400);
  ok(await p.evaluate(()=>!!S.pet.hatched),'hatched after a focus round');
  // actions: only the core ones
