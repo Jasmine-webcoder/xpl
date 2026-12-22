@@ -9,7 +9,7 @@ XP Life is a game-style habit tracker: a focus timer, daily habits, skills with 
   - `version.js` holds the version number.
 - `native/` holds the apps: Capacitor for Android and iPhone, Tauri for Windows and Linux. `node build.mjs` there copies the website into `native/www`.
 - `reminders/` is the push reminder sender (a Cloudflare Worker).
-- `tools/` holds one-off generators (the emoji list, sounds).
+- `tools/` holds one-off generators (the emoji list, sounds, the pet pictures).
 
 ## Run it
 - **Run locally:** `python3 -m http.server 8000` in the repo root, then open http://localhost:8000.
@@ -43,5 +43,5 @@ XP Life is a game-style habit tracker: a focus timer, daily habits, skills with 
 ## Working with the owner
 - Answer short and in plain language.
 - Show screenshots of visual changes. Taking them at phone size (390×844) matters most.
-- The pets are the owner's chosen Honkai: Star Rail cat cakes and chimeras (personal use, the owner's call). Draw them as our own pixel art in `pets.js` (don't paste in official images). Other art and names in the app are our own designs.
+- The pets are the owner's chosen Honkai: Star Rail cat cakes and chimeras (personal use, the owner's call). Their pictures are the game's own art turned into 64×64 pixel art by `tools/pets-art.py` (into `pets-art.js`); `pets.js` draws the moods over their eyes. Other art and names in the app are our own designs.
 - Never ask for passwords, signing keys or tokens in chat. They live in the GitHub Actions secrets (see README → Apps).

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..'), out = join(here, 'www');
-const FILES = ['styles.css', 'version.js', 'sync.js', 'sound.js', 'import.js', 'pets.js', 'emoji.json', 'icon.svg', 'icon-192.png', 'icon-512.png'];
+const FILES = ['styles.css', 'version.js', 'sync.js', 'sound.js', 'import.js', 'pets-art.js', 'pets.js', 'emoji.json', 'icon.svg', 'icon-192.png', 'icon-512.png'];
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });

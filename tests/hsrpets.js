@@ -7,16 +7,23 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   // ---- the art
   const p=await H.device(b,H.makeDB(),{errs,signedIn:true,w:1280,h:860});await p.goto(H.URL);await wait(900);
   const r=await p.evaluate(()=>{const bad=[],grids={};let n=0;
-    for(const sp of HSR_KEYS){for(const stage of [0,1,2,3,4])for(const form of [null,'bright','scruffy'])for(const mood of Object.keys(PET_FRAMES))for(const f of new Set(PET_FRAMES[mood]))for(const crack of stage?[0]:[0,2,4]){
+    for(const sp of HSR_KEYS){for(const stage of [0,1,2,3,4])for(const form of [null,'bright','scruffy'])for(const mood of Object.keys(HSR_FRAMES))for(const f of new Set(HSR_FRAMES[mood]))for(const crack of stage?[0]:[0,2,4]){
         const g=hsrDraw(sp,stage,form,mood,crack,f),px=g.filter(Boolean).length;n++;if(g.length!==4096||px<(stage===1?260:400))bad.push([sp,stage,form,mood,f,px].join('/'))}
       grids[sp]=hsrDraw(sp,4,null,'normal',0,'n')}
     const same=[];for(let i=0;i<HSR_KEYS.length;i++)for(let j=i+1;j<HSR_KEYS.length;j++){const a=grids[HSR_KEYS[i]],c=grids[HSR_KEYS[j]];let d=0;for(let k=0;k<4096;k++)if(a[k]!==c[k])d++;if(d<250)same.push(HSR_KEYS[i]+'~'+HSR_KEYS[j]+':'+d)}
     const eggs=new Set(HSR_KEYS.map(k=>petArt(k,0,null,'egg').u));
     const cakes=HSR_KEYS.filter(k=>HSR[k].t==='cake').length,chims=HSR_KEYS.filter(k=>HSR[k].t==='chim').length;
-    return{n,bad,same,eggs:eggs.size,cakes,chims,kinds:['trash','honey','dumpling','figstew','dux'].map(k=>PET_SP[k].kind),top:petArt('honey',4,null,'normal').top}});
+    // closed eyes really cover each critter's eyes; the jelly squash and stretch keep it inside the frame
+    const shut=HSR_KEYS.filter(k=>{const o=hsrDraw(k,4,null,'normal',0,'n'),c=hsrDraw(k,4,null,'sleep',0,'n');let d=0;
+      for(const e of HSR_ART[k].e.filter(Boolean))for(let y=Math.floor(e[1]-e[3]);y<=e[1]+e[3];y++)for(let x=Math.floor(e[0]-e[2]);x<=e[0]+e[2];x++)if(o[y*64+x]!==c[y*64+x])d++;return d<12});
+    const clipped=HSR_KEYS.filter(k=>['q','t','l','r'].some(f=>{const g=hsrDraw(k,4,null,'normal',0,f);for(let y=0;y<64;y++)if(g[y*64]&&g[y*64+63])return true;return g.slice(0,64).filter(Boolean).length>20}));
+    return{shut,clipped,n,bad,same,eggs:eggs.size,cakes,chims,kinds:['trash','honey','dumpling','figstew','dux'].map(k=>PET_SP[k].kind),top:petArt('honey',4,null,'normal').top}});
   ok(r.cakes===28&&r.chims===17,'45 critters: 28 cat cakes and 17 chimeras');
   ok(r.bad.length===0,'every critter draws at 64×64 in every stage, form, mood and frame ('+r.n+' drawings) '+r.bad.slice(0,4).join(' '));
   ok(r.same.length===0,'every adult looks different '+r.same.slice(0,4).join(' '));
+  ok(r.shut.length===0,'closed eyes cover the eyes on every critter '+r.shut.join(' '));
+  ok(r.clipped.length===0,'the jelly squash, stretch and sway stay inside the frame '+r.clipped.join(' '));
+  ok(/'pets-art\.js'/.test(require('fs').readFileSync(__dirname+'/../sw.js','utf8')),'the pictures (pets-art.js) are in the offline cache');
   ok(r.eggs===1,'every egg looks the same (a mystery egg gives nothing away)');
   ok(JSON.stringify(r.kinds)===JSON.stringify(['Cat cake · Trailblazer','Cat cake · Aventurine','Cat cake · Dan Heng','Chimera · Mydei','Chimera · Cerydra']),'each shows its character '+r.kinds.join(', '));
   ok(r.top>0&&r.top<32,'the art reports its top row in 32-pixel units, for the hunger bubble ('+r.top+')');

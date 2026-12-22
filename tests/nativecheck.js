@@ -23,7 +23,7 @@ const calls=(p,n)=>p.evaluate(n=>__calls.filter(c=>c[0]===n),n);
 const html=fs.readFileSync(WWW+'/index.html','utf8');
 ok(html.includes('<script src="version.js"></script>\n<script src="native.js"></script>')&&!html.includes('manifest.json')&&!html.includes('preconnect'),'app index.html: bridge loaded after version.js, no web manifest or gstatic preconnect');
 ok(fs.existsSync(WWW+'/pop.html')&&fs.existsSync(WWW+'/fonts/DotGothic16.woff2')&&!fs.existsSync(WWW+'/sw.js'),'app files: pop.html and fonts copied, no service worker');
-ok(['sync.js','sound.js','import.js','pets.js'].every(f=>fs.existsSync(WWW+'/'+f))&&fs.existsSync(WWW+'/vendor/pdfjs/pdf.min.js'),'app files: sync, sound and import scripts and pdf.js copied');
+ok(['sync.js','sound.js','import.js','pets-art.js','pets.js'].every(f=>fs.existsSync(WWW+'/'+f))&&fs.existsSync(WWW+'/vendor/pdfjs/pdf.min.js'),'app files: sync, sound and import scripts and pdf.js copied');
 const cj=fs.readFileSync(WWW+'/cloud.js','utf8');
 ok(!/gstatic\.com\/firebasejs\/11\.0\.2\/firebase-(app|auth|firestore)\.js/.test(cj)&&cj.includes('firebase-messaging.js'),'cloud.js: Firebase app/auth/firestore bundled in (only web push left on gstatic)');
 

@@ -16,6 +16,7 @@
 <script src="sync.js"></script>
 <script src="sound.js"></script>
 <script src="import.js"></script>
+<script src="pets-art.js"></script>
 <script src="pets.js"></script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -1129,7 +1130,7 @@ const PET_SP={blob:{name:'Blob',kind:'Slime',c:'#6fe3b4',d:'#2c9c70',l:'#d4fff0'
   pup:{name:'Pup',kind:'Puppy',c:'#eab077',d:'#8a5530',l:'#fff6e8'},bun:{name:'Bun',kind:'Bunny',c:'#e6dcf7',d:'#ab98d4',l:'#ffb0c8'},frog:{name:'Lily',kind:'Frog',c:'#a6dc52',d:'#4f8424',l:'#f4f7c6'},
   owl:{name:'Hoot',kind:'Owl',c:'#b98a5a',d:'#6a462a',l:'#fff1d6'},peng:{name:'Waddle',kind:'Penguin',c:'#34467c',d:'#172040',l:'#ffa63d'},axo:{name:'Lotl',kind:'Axolotl',c:'#ffb6cf',d:'#c9638d',l:'#ff5c8f'},drag:{name:'Ember',kind:'Baby dragon',c:'#86cdf5',d:'#3a74aa',l:'#ffaa66'}};
 // the Star Rail critters (pets.js), added to the same table: name, kind ("Cat cake · Aventurine"), colours
-for(const k of HSR_KEYS){const h=HSR[k],c=h.t==='cake'?h.band:h.fur;PET_SP[k]={name:h.name,kind:(h.t==='cake'?'Cat cake':'Chimera')+' · '+h.who,who:h.who,c,d:hsrMix(c,'#24182f',.4),l:hsrMix(c,'#ffffff',.55),hsr:h.t}}
+for(const k of HSR_KEYS){const h=HSR[k],c=h.c;PET_SP[k]={name:h.name,kind:(h.t==='cake'?'Cat cake':'Chimera')+' · '+h.who,who:h.who,c,d:hsrMix(c,'#24182f',.4),l:hsrMix(c,'#ffffff',.55),hsr:h.t}}
 const isHsr=sp=>!!HSR[sp];
 // a mystery egg: a critter you haven't raised yet (any of them once you have them all)
 function petRoll(){const seen=new Set((S.petAlbum||[]).map(e=>e.species));if(S.pet&&S.pet.hatched)seen.add(S.pet.species);
@@ -1233,7 +1234,7 @@ const PET_INK='#1d1330',PET_ART=new Map();
 // frames for each mood: n = normal, q = squashed (breathing), b = blink, o = mouth open
 const PET_FRAMES={normal:'nnqqnnnb',focus:'nnnqqnnn',sad:'nnnnqqqq',sick:'nnqq',hungry:'nnqq',angry:'nqnq',happy:'nq',eat:'on',sleep:'nnqq',egg:'n',dead:'n'};
 function petArt(sp,stage,form,mood,crack=0){const key=[sp,stage,form,mood,crack].join('|');let a=PET_ART.get(key);if(a)return a;
-  const hsr=isHsr(sp),shadow=mood==='shadow',fr=shadow?'n':PET_FRAMES[mood]||PET_FRAMES.normal,N=hsr?HSR_N:32,c=document.createElement('canvas');c.width=N*fr.length;c.height=N;const x=c.getContext('2d');let top=N;
+  const hsr=isHsr(sp),shadow=mood==='shadow',fr=shadow?'n':(hsr?HSR_FRAMES:PET_FRAMES)[mood]||PET_FRAMES.normal,N=hsr?HSR_N:32,c=document.createElement('canvas');c.width=N*fr.length;c.height=N;const x=c.getContext('2d');let top=N;
   [...fr].forEach((f,i)=>{const g=hsr?hsrDraw(sp,stage,form,shadow?'normal':mood,crack,f):petDraw(sp,stage,form,mood,crack,f);for(let y=0;y<N;y++)for(let k=0;k<N;k++){let v=g[y*N+k];if(!v)continue;if(y<top&&v!=='#ffd25a')top=y;
     if(shadow)v=g[y*N+k-1]&&g[y*N+k+1]&&(g[(y-1)*N+k])&&(g[(y+1)*N+k])?'#3a2f55':'#2a2240';   // not collected yet: a silhouette
     x.fillStyle=v;x.fillRect(i*N+k,y,1,1)}});
