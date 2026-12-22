@@ -43,5 +43,5 @@ XP Life is a game-style habit tracker: a focus timer, daily habits, skills with 
 ## Working with the owner
 - Answer short and in plain language.
 - Show screenshots of visual changes. Taking them at phone size (390×844) matters most.
-- The pets are the owner's chosen Honkai: Star Rail cat cakes and chimeras (personal use, the owner's call). Their pictures are the game's own art turned into clean 96×96 pixel art by `tools/pets-art.py` (into `pets-art.js`, eyes taken out); `pets.js` draws every eye and mood. Chimeras stand on four legs, as in the game. Other art and names in the app are our own designs.
+- The pets are the owner's chosen Honkai: Star Rail cat cakes and chimeras (personal use, the owner's call). Their pictures are the game's own art turned into clean 96×96 pixel art by `tools/pets-art.py` (into `pets-art.js`, eyes taken out); `pets.js` draws every eye and mood. Chimeras stand on four legs in the game's three-quarter side view (official four-legged pictures, or General Doe-Eyes's recoloured to the character). Other art and names in the app are our own designs.
 - Never ask for passwords, signing keys or tokens in chat. They live in the GitHub Actions secrets (see README → Apps).

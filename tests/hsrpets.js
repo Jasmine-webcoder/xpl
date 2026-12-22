@@ -21,11 +21,11 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     // the pictures have no eyes of their own (the app draws them), every eye has a colour, and chimeras stand on four legs (wider than tall)
     const eyeless=HSR_KEYS.filter(k=>HSR_ART[k].e.some(e=>e&&!/^[0-9a-f]{6}$/.test(e[4])));
     const feet=g=>{const N=HSR_N;let b=0;g.forEach((c,i)=>{if(c)b=Math.max(b,Math.floor(i/N))});let best=0;for(let y=b-6;y<b;y++){let n=0,on=false;for(let x=0;x<N;x++){const c=!!g[y*N+x];if(c&&!on)n++;on=c}best=Math.max(best,n)}return best};
-    const upright=HSR_KEYS.filter(k=>HSR[k].t==='chim').filter(k=>{const b=HSR_ART[k].b;return !(b==='four-legged picture'||b==='drawn four-legged body'&&feet(hsrSprite(k))>=3)});
+    const upright=HSR_KEYS.filter(k=>HSR[k].t==='chim').filter(k=>{const b=HSR_ART[k].b;return !(b==='four-legged picture'||b==='four-legged picture, recoloured')});
     return{eyeless,upright,shut,clipped,n,bad,same,eggs:eggs.size,cakes,chims,kinds:['trash','honey','dumpling','figstew','dux'].map(k=>PET_SP[k].kind),top:petArt('honey',4,null,'normal').top}});
   ok(r.cakes===28&&r.chims===17,'45 critters: 28 cat cakes and 17 chimeras');
   ok(r.eyeless.length===0,'every eye has its critter\'s colour '+r.eyeless.join(' '));
-  ok(r.upright.length===0,'every chimera stands on four legs (an official four-legged picture, or a drawn body showing its feet) '+r.upright.join(' '));
+  ok(r.upright.length===0,'every chimera stands on four legs (its official four-legged picture, or General Doe-Eyes recoloured to it) '+r.upright.join(' '));
   ok(r.bad.length===0,'every critter draws at 96×96 in every stage, form, mood and frame ('+r.n+' drawings) '+r.bad.slice(0,4).join(' '));
   ok(r.same.length===0,'every adult looks different '+r.same.slice(0,4).join(' '));
   ok(r.shut.length===0,'closed eyes cover the eyes on every critter '+r.shut.join(' '));
