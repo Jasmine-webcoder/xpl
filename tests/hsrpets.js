@@ -1,4 +1,5 @@
-// v65: Honkai: Star Rail cat cakes and chimeras as pets: 45 critters drawn at 64×64 in every stage, mood, frame and form;
+// v65–v68: Honkai: Star Rail cat cakes and chimeras as pets: 45 critters drawn at 96×96 in every stage, mood, frame and form;
+// every eye drawn by the app (open and shut match), chimeras on four legs;
 // mystery eggs that roll one you haven't raised yet and reveal it on hatching; the Collection in the album
 const {chromium}=require('playwright');const H=require('./harness');
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
@@ -8,18 +9,24 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const p=await H.device(b,H.makeDB(),{errs,signedIn:true,w:1280,h:860});await p.goto(H.URL);await wait(900);
   const r=await p.evaluate(()=>{const bad=[],grids={};let n=0;
     for(const sp of HSR_KEYS){for(const stage of [0,1,2,3,4])for(const form of [null,'bright','scruffy'])for(const mood of Object.keys(HSR_FRAMES))for(const f of new Set(HSR_FRAMES[mood]))for(const crack of stage?[0]:[0,2,4]){
-        const g=hsrDraw(sp,stage,form,mood,crack,f),px=g.filter(Boolean).length;n++;if(g.length!==4096||px<(stage===1?260:400))bad.push([sp,stage,form,mood,f,px].join('/'))}
+        const g=hsrDraw(sp,stage,form,mood,crack,f),px=g.filter(Boolean).length;n++;if(g.length!==HSR_N*HSR_N||px<(stage===1?600:900))bad.push([sp,stage,form,mood,f,px].join('/'))}
       grids[sp]=hsrDraw(sp,4,null,'normal',0,'n')}
-    const same=[];for(let i=0;i<HSR_KEYS.length;i++)for(let j=i+1;j<HSR_KEYS.length;j++){const a=grids[HSR_KEYS[i]],c=grids[HSR_KEYS[j]];let d=0;for(let k=0;k<4096;k++)if(a[k]!==c[k])d++;if(d<250)same.push(HSR_KEYS[i]+'~'+HSR_KEYS[j]+':'+d)}
+    const same=[];for(let i=0;i<HSR_KEYS.length;i++)for(let j=i+1;j<HSR_KEYS.length;j++){const a=grids[HSR_KEYS[i]],c=grids[HSR_KEYS[j]];let d=0;for(let k=0;k<HSR_N*HSR_N;k++)if(a[k]!==c[k])d++;if(d<500)same.push(HSR_KEYS[i]+'~'+HSR_KEYS[j]+':'+d)}
     const eggs=new Set(HSR_KEYS.map(k=>petArt(k,0,null,'egg').u));
     const cakes=HSR_KEYS.filter(k=>HSR[k].t==='cake').length,chims=HSR_KEYS.filter(k=>HSR[k].t==='chim').length;
     // closed eyes really cover each critter's eyes; the jelly squash and stretch keep it inside the frame
     const shut=HSR_KEYS.filter(k=>{const o=hsrDraw(k,4,null,'normal',0,'n'),c=hsrDraw(k,4,null,'sleep',0,'n');let d=0;
-      for(const e of HSR_ART[k].e.filter(Boolean))for(let y=Math.floor(e[1]-e[3]);y<=e[1]+e[3];y++)for(let x=Math.floor(e[0]-e[2]);x<=e[0]+e[2];x++)if(o[y*64+x]!==c[y*64+x])d++;return d<12});
-    const clipped=HSR_KEYS.filter(k=>['q','t','l','r'].some(f=>{const g=hsrDraw(k,4,null,'normal',0,f);for(let y=0;y<64;y++)if(g[y*64]&&g[y*64+63])return true;return g.slice(0,64).filter(Boolean).length>20}));
-    return{shut,clipped,n,bad,same,eggs:eggs.size,cakes,chims,kinds:['trash','honey','dumpling','figstew','dux'].map(k=>PET_SP[k].kind),top:petArt('honey',4,null,'normal').top}});
+      for(const e of HSR_ART[k].e.filter(Boolean))for(let y=Math.floor(e[1]-e[3]);y<=e[1]+e[3];y++)for(let x=Math.floor(e[0]-e[2]);x<=e[0]+e[2];x++)if(o[y*HSR_N+x]!==c[y*HSR_N+x])d++;return d<20});
+    const clipped=HSR_KEYS.filter(k=>['q','t','l','r'].some(f=>{const g=hsrDraw(k,4,null,'normal',0,f);const N=HSR_N;for(let y=0;y<N;y++)if(g[y*N]&&g[y*N+N-1])return true;return g.slice(0,N).filter(Boolean).length>30}));
+    // the pictures have no eyes of their own (the app draws them), every eye has a colour, and chimeras stand on four legs (wider than tall)
+    const eyeless=HSR_KEYS.filter(k=>HSR_ART[k].e.some(e=>e&&!/^[0-9a-f]{6}$/.test(e[4])));
+    const feet=g=>{const N=HSR_N;let b=0;g.forEach((c,i)=>{if(c)b=Math.max(b,Math.floor(i/N))});let best=0;for(let y=b-6;y<b;y++){let n=0,on=false;for(let x=0;x<N;x++){const c=!!g[y*N+x];if(c&&!on)n++;on=c}best=Math.max(best,n)}return best};
+    const upright=HSR_KEYS.filter(k=>HSR[k].t==='chim').filter(k=>{const b=HSR_ART[k].b;return !(b==='four-legged picture'||b==='drawn four-legged body'&&feet(hsrSprite(k))>=3)});
+    return{eyeless,upright,shut,clipped,n,bad,same,eggs:eggs.size,cakes,chims,kinds:['trash','honey','dumpling','figstew','dux'].map(k=>PET_SP[k].kind),top:petArt('honey',4,null,'normal').top}});
   ok(r.cakes===28&&r.chims===17,'45 critters: 28 cat cakes and 17 chimeras');
-  ok(r.bad.length===0,'every critter draws at 64×64 in every stage, form, mood and frame ('+r.n+' drawings) '+r.bad.slice(0,4).join(' '));
+  ok(r.eyeless.length===0,'every eye has its critter\'s colour '+r.eyeless.join(' '));
+  ok(r.upright.length===0,'every chimera stands on four legs (an official four-legged picture, or a drawn body showing its feet) '+r.upright.join(' '));
+  ok(r.bad.length===0,'every critter draws at 96×96 in every stage, form, mood and frame ('+r.n+' drawings) '+r.bad.slice(0,4).join(' '));
   ok(r.same.length===0,'every adult looks different '+r.same.slice(0,4).join(' '));
   ok(r.shut.length===0,'closed eyes cover the eyes on every critter '+r.shut.join(' '));
   ok(r.clipped.length===0,'the jelly squash, stretch and sway stay inside the frame '+r.clipped.join(' '));

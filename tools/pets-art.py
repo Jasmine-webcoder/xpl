@@ -1,145 +1,266 @@
 #!/usr/bin/env python3
-"""Makes pets-art.js: the game's official pictures of the Honkai: Star Rail cat cakes and chimeras
-(from the HSR fandom wiki), turned into 64x64 pixel art, plus where each critter's eyes and mouth are
-(so the app can draw blinking, sleeping, happy eyes, tears and so on over them).
+"""Makes pets-art.js: the Honkai: Star Rail cat cakes and chimeras as clean 96x96 pixel art, from the game's official
+pictures on the HSR fandom wiki (the owner's choice, for personal use).
 
   python3 tools/pets-art.py <cache-dir>       # needs Pillow and access to static.wikia.nocookie.net
 
-Pictures are downloaded once into <cache-dir> and reused. The owner chose these critters for personal use.
+- Cel style: each picture is flattened to a few colours, each pixel takes the colour most of it covers (no blending),
+  a dark line goes where two very different colours meet, and a dark outline goes round the outside.
+- Chimeras stand on four legs, as in the game. Seven have an official four-legged picture; the other ten get their
+  official head and ruff (from the upright championship picture) on a simple drawn four-legged body in their colours.
+- The eyes are taken out of the picture (filled with the fur around them) and stored as data, so the app draws
+  every eye itself, open or closed, in one style (pets.js).
+Pictures are downloaded once into <cache-dir> and reused.
 """
-import sys, os, json, hashlib, urllib.parse, urllib.request
+import sys, os, json, hashlib, urllib.parse, urllib.request, colorsys
 from PIL import Image, ImageFilter
 
-N = 64
+N = 96
 WIKI = 'https://static.wikia.nocookie.net/houkai-star-rail/images/{}/{}/{}/revision/latest'
-# key: (wiki file name, left eye centre, right eye centre or None when covered, e.g. an eyepatch)
+ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz:;!?#%&*+-<=>@^_~'   # A (index 0) is see-through
+
+# key: (kind, wiki picture, eyes [x, y, half width, half height] in that picture's pixels, None = covered, eye style)
+# kind: cake | four (an official four-legged picture) | up (an upright picture, put on a four-legged body)
+# eye styles: round (default), star (a gold star inside), sparkle (a white four-point sparkle), ring (dark eyes with a bright rim)
 CRITTERS = {
-  'snowcap': ('Rare_Creation_Coconut_Snow_Cap', (30, 39), (46, 39)),
-  'dumpling': ('Rare_Creation_Rice_Dumpling', (31, 36), (46, 36)),
-  'redbean': ('Rare_Creation_Red_Bean_Milk', (27, 38), (45, 38)),
-  'mochi': ('Rare_Creation_Diviner_Mochi', (32, 38), (46, 38)),
-  'trouble': ('Rare_Creation_Troublemaker', (30, 36), (45, 36)),
-  'wisteria': ('Rare_Creation_Wisteria_Cake', (31, 38), (46, 38)),
-  'dango': ('Rare_Creation_Flower-Viewing_Dango', (29, 38), (43, 38)),
-  'dozing': ('Rare_Creation_Dozing_Meow', (29, 38), (44, 38)),
-  'latte': ('Rare_Creation_AstraLatte', (30, 37), (44, 37)),
-  'shader': ('Rare_Creation_Shader_Cat', (30, 37), (45, 37)),
-  'trash': ('Rare_Creation_Trash_Cake', (30, 37), (45, 37)),
-  'sugar': ('Rare_Creation_Pure_Sugar_Child', (31, 37), (46, 37)),
-  'firefly': ('Rare_Creation_Fluffy_Firefly', (30, 38), (45, 38)),
-  'tiramisu': ('Rare_Creation_Mint_Tiramisu', (30, 38), (45, 38)),
-  'lucky': ('Rare_Creation_Lucky_Snack', (30, 38), (45, 38)),
-  'sesame': ('Rare_Creation_Sesame_Cake', (30, 39), (45, 39)),
-  'lambda': ("Rare_Creation_Lambda's_Friend", (29, 37), (46, 37)),
-  'icecake': ('Rare_Creation_Ice_Cake', (30, 38), (46, 38)),
-  'honey': ('Rare_Creation_Honey_Dice', (30, 38), (45, 38)),
-  'gravi': ('Rare_Creation_GraviCrisp', (30, 39), (45, 39)),
-  'peamousse': ('Rare_Creation_Butterfly_Pea_Mousse', (30, 38), (45, 38)),
-  'peach': ('Rare_Creation_White_Peach_Pudding', (30, 38), (45, 38)),
-  'sundae': ('Rare_Creation_Sundae_Angelica', (30, 38), (45, 38)),
-  'jade': ('Rare_Creation_White_Jade_Green_Dumpling', (31, 38), (46, 38)),
-  'gamer': ('Rare_Creation_Gateau_Gamer', (29, 37), (45, 37)),
-  'blueberry': ('Rare_Creation_Blueberry_Jar', (29, 39), (45, 39)),
-  'charmony': ('Rare_Creation_Charmony_Kitty', (30, 39), (45, 39)),
-  'akivimeow': ('Rare_Creation_Akivimeow', (30, 39), (44, 39)),
-  'catthief': ('Chrysos_Awoo_Championship_Master_Cat-Thief', (30, 22), (44, 22)),
-  'figstew': ('Chrysos_Awoo_Championship_Fig_Stew', (30, 18), (46, 18)),
-  'krenabis': ('Chrysos_Awoo_Championship_Krenabis', (31, 23), (46, 23)),
-  'gummy': ('Chrysos_Awoo_Championship_Gummy_Roll', (29, 23), (44, 23)),
-  'butterfly': ('Chrysos_Awoo_Championship_Butterfly_Cake', (31, 25), (45, 25)),
-  'oatmeal': ('Chrysos_Awoo_Championship_Oatmeal', (30, 25), (46, 25)),
-  'cyrup': ('Chrysos_Awoo_Championship_Cyrup', (31, 21), (46, 21)),
-  'dux': ('Chrysos_Awoo_Championship_Dux_Beast', (31, 23), (46, 23)),
-  'gurgle': ('Chrysos_Awoo_Championship_Gurgling_Fish', (33, 25), (46, 25)),
-  'vigethos': ('Chrysos_Awoo_Championship_Vigethos', (30, 27), (45, 27)),
-  'apple': ('Chrysos_Awoo_Championship_Candied_Apple', (31, 21), (46, 21)),
-  'nanus': ('Chrysos_Awoo_Championship_Nanus', (30, 25), None),
-  'toasty': ('Chrysos_Awoo_Championship_Toasty_Dragon', (30, 24), (44, 24)),
-  'lostmera': ('Item_Lostmera', (10, 28), (24, 29)),
-  'kafkanon': ('Item_Kafkanon', (7, 25), (23, 26)),
-  'sugarcam': ('Item_Sugarcrystal_Camera', (11, 25), (26, 27)),
-  'sesamepaste': ('Item_Sesame_Paste', (8, 23), (23, 26)),
+  'snowcap': ('cake', 'Rare_Creation_Coconut_Snow_Cap', [[238, 284, 34, 41], [348, 288, 37, 37]], 'round'),
+  'dumpling': ('cake', 'Rare_Creation_Rice_Dumpling', [[242, 284, 33, 36], [346, 284, 33, 36]], 'ring'),
+  'redbean': ('cake', 'Rare_Creation_Red_Bean_Milk', [[220, 280, 37, 37], [345, 277, 34, 41]], 'round'),
+  'mochi': ('cake', 'Rare_Creation_Diviner_Mochi', [[246, 283, 34, 37], [351, 283, 30, 37]], 'round'),
+  'trouble': ('cake', 'Rare_Creation_Troublemaker', [[238, 287, 43, 33], [346, 280, 40, 40]], 'round'),
+  'wisteria': ('cake', 'Rare_Creation_Wisteria_Cake', [[238, 298, 36, 36], [349, 298, 36, 36]], 'round'),
+  'dango': ('cake', 'Rare_Creation_Flower-Viewing_Dango', [[235, 283, 37, 37], [333, 286, 41, 41]], 'round'),
+  'dozing': ('cake', 'Rare_Creation_Dozing_Meow', [[234, 283, 37, 37], [350, 279, 30, 41]], 'round'),
+  'latte': ('cake', 'Rare_Creation_AstraLatte', [[241, 273, 37, 37], [341, 273, 37, 37]], 'round'),
+  'shader': ('cake', 'Rare_Creation_Shader_Cat', [[238, 291, 36, 36], [349, 284, 36, 36]], 'round'),
+  'trash': ('cake', 'Rare_Creation_Trash_Cake', [[238, 294, 36, 40], [346, 287, 33, 40]], 'ring'),
+  'sugar': ('cake', 'Rare_Creation_Pure_Sugar_Child', [[238, 287, 36, 40], [349, 294, 43, 40]], 'round'),
+  'firefly': ('cake', 'Rare_Creation_Fluffy_Firefly', [[245, 277, 41, 34], [345, 277, 34, 41]], 'round'),
+  'tiramisu': ('cake', 'Rare_Creation_Mint_Tiramisu', [[234, 273, 37, 37], [348, 280, 44, 37]], 'round'),
+  'lucky': ('cake', 'Rare_Creation_Lucky_Snack', [[238, 291, 29, 36], [342, 291, 36, 36]], 'sparkle'),
+  'sesame': ('cake', 'Rare_Creation_Sesame_Cake', [[238, 301, 36, 33], [349, 298, 36, 29]], 'ring'),
+  'lambda': ('cake', "Rare_Creation_Lambda's_Friend", [[231, 291, 43, 43], [353, 287, 40, 40]], 'ring'),
+  'icecake': ('cake', 'Rare_Creation_Ice_Cake', [[238, 298, 36, 36], [353, 291, 40, 36]], 'sparkle'),
+  'honey': ('cake', 'Rare_Creation_Honey_Dice', [[243, 279, 45, 34], [351, 283, 37, 37]], 'star'),
+  'gravi': ('cake', 'Rare_Creation_GraviCrisp', [[241, 288, 37, 37], [348, 288, 37, 37]], 'round'),
+  'peamousse': ('cake', 'Rare_Creation_Butterfly_Pea_Mousse', [[234, 284, 37, 41], [345, 277, 34, 41]], 'round'),
+  'peach': ('cake', 'Rare_Creation_White_Peach_Pudding', [[238, 277, 41, 41], [345, 277, 34, 41]], 'round'),
+  'sundae': ('cake', 'Rare_Creation_Sundae_Angelica', [[241, 277, 37, 41], [348, 280, 37, 37]], 'ring'),
+  'jade': ('cake', 'Rare_Creation_White_Jade_Green_Dumpling', [[238, 273, 34, 37], [348, 273, 37, 37]], 'round'),
+  'gamer': ('cake', 'Rare_Creation_Gateau_Gamer', [[234, 273, 37, 37], [352, 270, 41, 41]], 'round'),
+  'blueberry': ('cake', 'Rare_Creation_Blueberry_Jar', [[234, 284, 37, 41], [345, 284, 34, 41]], 'ring'),
+  'charmony': ('cake', 'Rare_Creation_Charmony_Kitty', [[234, 286, 37, 41], [350, 283, 30, 37]], 'round'),
+  'akivimeow': ('cake', 'Rare_Creation_Akivimeow', [[234, 284, 37, 41], [345, 280, 34, 37]], 'star'),
+  'catthief': ('up', 'Chrysos_Awoo_Championship_Master_Cat-Thief', [[178, 156, 22, 20], [242, 152, 18, 20]], 'round'),
+  'figstew': ('up', 'Chrysos_Awoo_Championship_Fig_Stew', [[179, 160, 20, 18], [244, 156, 16, 18]], 'round'),
+  'krenabis': ('four', 'Item_Krenabis', [[51, 116, 11, 22], [106, 122, 16, 20]], 'star'),
+  'gummy': ('up', 'Chrysos_Awoo_Championship_Gummy_Roll', [[178, 154, 21, 23], [244, 154, 21, 23]], 'round'),
+  'butterfly': ('up', 'Chrysos_Awoo_Championship_Butterfly_Cake', [[173, 143, 23, 20], [248, 145, 20, 23]], 'round'),
+  'oatmeal': ('up', 'Chrysos_Awoo_Championship_Oatmeal', [[168, 156, 23, 21], [244, 156, 19, 21]], 'round'),
+  'cyrup': ('four', 'Item_Cyrup', [[48, 107, 10, 21], [103, 116, 15, 21]], 'round'),
+  'dux': ('up', 'Chrysos_Awoo_Championship_Dux_Beast', [[168, 157, 21, 21], [242, 157, 16, 21]], 'round'),
+  'gurgle': ('up', 'Chrysos_Awoo_Championship_Gurgling_Fish', [[180, 156, 24, 22], [245, 153, 20, 24]], 'round'),
+  'vigethos': ('four', 'Item_Vigethos', [[52, 113, 11, 22], [108, 117, 17, 21]], 'round'),
+  'apple': ('up', 'Chrysos_Awoo_Championship_Candied_Apple', [[178, 153, 22, 22], [245, 153, 18, 22]], 'round'),
+  'nanus': ('up', 'Chrysos_Awoo_Championship_Nanus', [[177, 145, 23, 23], None], 'round'),
+  'toasty': ('up', 'Chrysos_Awoo_Championship_Toasty_Dragon', [[179, 158, 18, 21], [245, 156, 18, 18]], 'round'),
+  'lostmera': ('four', 'Item_Lostmera', [[51, 112, 16, 20], [110, 116, 18, 20]], 'round'),
+  'kafkanon': ('four', 'Item_Kafkanon', [[46, 113, 17, 17], [107, 115, 17, 18]], 'round'),
+  'sugarcam': ('four', 'Item_Sugarcrystal_Camera', [[52, 105, 15, 17], [111, 116, 19, 17]], 'round'),
+  'sesamepaste': ('four', 'Item_Sesame_Paste', [[51, 99, 17, 19], [107, 108, 19, 17]], 'ring'),
 }
-ALPHA = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz:;!?#%&*+-<=>@^_~'   # index 0 (first) is see-through
 
 def fetch(cache, name):
     f = name + '.png'; path = os.path.join(cache, f)
     if not os.path.exists(path):
         h = hashlib.md5(f.encode()).hexdigest()
         urllib.request.urlretrieve(WIKI.format(h[0], h[:2], urllib.parse.quote(f)), path)
-    return path
+    return Image.open(path).convert('RGBA')
 
-def pixelate(path):
-    im = Image.open(path).convert('RGBA'); im = im.crop(im.getchannel('A').point(lambda a: 255 if a > 24 else 0).getbbox())
-    w, h = im.size; s = (N - 2) / max(w, h); nw, nh = max(1, round(w * s)), max(1, round(h * s))
-    sm = im.resize((nw * 4, nh * 4), Image.LANCZOS).resize((nw, nh), Image.BOX).filter(ImageFilter.UnsharpMask(radius=1, percent=60, threshold=2))
-    can = Image.new('RGBA', (N, N)); can.paste(sm, ((N - nw) // 2, N - 1 - nh), sm)
-    a = can.getchannel('A').point(lambda v: 255 if v > 110 else 0)
-    px = can.load(); A = a.load(); ol = []
-    # a dark outline, tinted by what it borders
+def lum(c): return (.3 * c[0] + .59 * c[1] + .11 * c[2]) / 255
+def bbox(im): return im.getchannel('A').point(lambda a: 255 if a > 24 else 0).getbbox()
+
+def median_colour(im, box):
+    px = [im.getpixel((x, y)) for x in range(box[0], box[2], 2) for y in range(box[1], box[3], 2)]
+    px = sorted((p for p in px if p[3] > 200), key=lum); return px[len(px) // 2][:3]
+
+def body_colours(up):
+    x0, y0, x1, y1 = bbox(up); cut = y1 - 75   # the bottom of the ruff (all championship pictures share one scale)
+    back = median_colour(up, (x0 + int((x1 - x0) * .35), y0 + int((y1 - y0) * .12), x0 + int((x1 - x0) * .65), y0 + int((y1 - y0) * .2)))
+    belly = median_colour(up, (x0 + int((x1 - x0) * .4), cut + int((y1 - cut) * .3), x0 + int((x1 - x0) * .6), cut + int((y1 - cut) * .6)))
+    return cut, back, belly
+
+def four_legged(up, eyes):
+    """an upright chimera made four-legged: a simple drawn body (body, four legs, tail) behind its official head and ruff"""
+    cut, back, belly = body_colours(up); x0, y0, x1, y1 = bbox(up)
+    bust = up.crop((x0, y0, x1, cut)); m = bust.getchannel('A'); mp = m.load()
+    for y in range(bust.height - 20, bust.height):   # round off the bottom corners: a chest, not a straight cut
+        for x in range(bust.width):
+            t = (x - bust.width / 2) / (bust.width / 2)
+            if abs(t) > .5 and y > bust.height - 21 + 20 * (1 - t * t) ** .5: mp[x, y] = 0
+    bust.putalpha(m)
+    BW = 66; Bg, at, s = cel(bust, width=BW, at=(3, 78))
+    G = [[None] * N for _ in range(N)]
+    shade = lambda c, k: tuple(int(v * k) for v in c)
+    line = shade(back if lum(back) < .8 else belly, .32)
+    def blob(cx, cy, rx, ry, top, bot, far=False, split=None):
+        k = .82 if far else 1
+        for y in range(int(cy - ry) - 1, int(cy + ry) + 2):
+            for x in range(int(cx - rx) - 1, int(cx + rx) + 2):
+                if not (0 <= x < N and 0 <= y < N): continue
+                d = ((x + .5 - cx) / rx) ** 2 + ((y + .5 - cy) / ry) ** 2
+                if d <= 1:
+                    c = top if split is not None and y < split else bot
+                    if (x + .5 - cx) / rx > .45 and (y + .5 - cy) / ry > -.2: c = shade(c, .86)   # shade on the far side
+                    G[y][x] = shade(c, k) if d < .8 else line
+    def leg(x, top, bot, w, far=False):
+        k = .8 if far else 1
+        for y in range(top, bot + 1):
+            for xx in range(x, x + w):
+                edge = xx in (x, x + w - 1) or y == bot or (y == bot - 1 and xx in (x + 1, x + w - 2))
+                if y == bot and xx in (x, x + w - 1): continue   # rounded toes
+                G[y][xx] = line if edge else shade(belly, k * (.9 if y > bot - 3 else 1))
+    # tail: a fluffy curl rising from the back
+    for i in range(14):
+        t = i / 13; cx = 84 + 5 * t; cy = 68 - 18 * t; r = 3.4 - t * .8
+        blob(cx, cy, r, r, back, back)
+    leg(68, 78, 91, 11, far=True); leg(44, 78, 92, 11, far=True)   # far legs: short and stubby
+    blob(62, 72, 28, 15, back, belly, split=67)                     # body: back colour on top, belly below
+    leg(77, 80, 93, 12); leg(26, 78, 94, 12)                        # near legs
+    for y in range(N):   # the head and ruff on top
+        for x in range(N):
+            if Bg[y][x]: G[y][x] = Bg[y][x]
+    return G, [None if e is None else [*at(e[0] - x0, e[1] - y0), e[2] * s, e[3] * s] for e in eyes]
+
+def eye_colours(im, e, style):
+    """iris colour from the picture's eye (its most common clearly-coloured pixel), and for ring eyes the rim colour"""
+    cx, cy, rx, ry = e; n = {}; ring = {}
+    for y in range(int(cy - ry), int(cy + ry)):
+        for x in range(int(cx - rx), int(cx + rx)):
+            d = ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2
+            if d > 1 or not (0 <= x < im.width and 0 <= y < im.height): continue
+            r, g, b, a = im.getpixel((x, y))
+            if a < 200: continue
+            h, s, v = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+            if s > .3 and .25 < v:
+                key = (r // 24 * 24 + 12, g // 24 * 24 + 12, b // 24 * 24 + 12)
+                (ring if d > .5 else n)[key] = (ring if d > .5 else n).get(key, 0) + 1
+    pick = lambda c: max(c, key=c.get) if c else None
+    iris = pick(n) or pick(ring) or (90, 110, 160)
+    if style == 'ring': return '%02x%02x%02x' % (pick(ring) or iris)
+    return '%02x%02x%02x' % iris
+
+def cel(im, K=16, T=.2, width=None, at=None):
+    """flat-colour pixel art at N: returns rows of (r,g,b) or None, and the picture→pixel transform.
+    By default it fills the frame, standing on the bottom; with width/at it is that wide, its bottom-left at `at`."""
+    x0, y0, x1, y1 = bbox(im); im = im.crop((x0, y0, x1, y1)); w, h = im.size
+    s = width / w if width else (N - 2) / max(w, h); nw, nh = max(1, round(w * s)), max(1, round(h * s)); f = 4
+    med = im.resize((nw * f, nh * f), Image.LANCZOS); A = med.getchannel('A').load()
+    q = med.convert('RGB').filter(ImageFilter.MedianFilter(3)).quantize(colors=K, method=Image.Quantize.MEDIANCUT, kmeans=3, dither=Image.Dither.NONE)
+    pal = q.getpalette()[:3 * K]; P = [tuple(pal[3 * i:3 * i + 3]) for i in range(K)]; Q = q.load()
+    g = [[None] * nw for _ in range(nh)]
+    for y in range(nh):
+        for x in range(nw):
+            cnt = {}; al = 0
+            for j in range(y * f, y * f + f):
+                for i in range(x * f, x * f + f):
+                    if A[i, j] > 110: al += 1; cnt[Q[i, j]] = cnt.get(Q[i, j], 0) + 1
+            if al * 2 >= f * f: g[y][x] = max(cnt, key=cnt.get)
+    for _ in range(2):   # lone pixels take their neighbours' colour
+        g2 = [r[:] for r in g]
+        for y in range(1, nh - 1):
+            for x in range(1, nw - 1):
+                v = g[y][x]; nb = [g[y - 1][x], g[y + 1][x], g[y][x - 1], g[y][x + 1]]
+                if v is not None and v not in nb and None not in nb:
+                    c = {}; [c.__setitem__(n, c.get(n, 0) + 1) for n in nb]; g2[y][x] = max(c, key=c.get)
+        g = g2
+    col = [[P[v] if v is not None else None for v in r] for r in g]
+    out = [r[:] for r in col]
+    for y in range(nh):   # a dark line on the darker side of a strong edge
+        for x in range(nw):
+            c = col[y][x]
+            if c is None: continue
+            for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+                xx, yy = x + dx, y + dy
+                if 0 <= xx < nw and 0 <= yy < nh and col[yy][xx] is not None and lum(col[yy][xx]) - lum(c) > T:
+                    out[y][x] = tuple(int(v * .55 + 8) for v in c); break
+    ox, oy = (at[0], at[1] - nh) if at else ((N - nw) // 2, N - 1 - nh)
+    G = [[None] * N for _ in range(N)]
+    for y in range(nh):
+        for x in range(nw):
+            if 0 <= oy + y < N and 0 <= ox + x < N: G[oy + y][ox + x] = out[y][x]
+    return G, lambda px, py: (ox + (px - x0) * s, oy + (py - y0) * s), s
+
+def outline(G):
+    ol = []
     for y in range(N):
         for x in range(N):
-            if A[x, y]: continue
-            nb = [px[x + dx, y + dy] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if 0 <= x + dx < N and 0 <= y + dy < N and A[x + dx, y + dy]]
-            if nb: ol.append((x, y, [sum(c[i] for c in nb) / len(nb) for i in range(3)]))
-    for x, y, (r, g, b) in ol: px[x, y] = (int(r * .22 + 22), int(g * .22 + 15), int(b * .22 + 29), 255); A[x, y] = 128
-    rgb = Image.new('RGB', (N, N)); rgb.paste(can.convert('RGB'), (0, 0), a.point(lambda v: 255 if v else 0))
-    q = rgb.quantize(colors=len(ALPHA) - 1, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
-    pal = q.getpalette()[:3 * (len(ALPHA) - 1)]; Q = q.load()
-    grid = [[(Q[x, y] + 1) if A[x, y] else 0 for x in range(N)] for y in range(N)]
-    cols = ['%02x%02x%02x' % tuple(pal[3 * i:3 * i + 3]) for i in range(len(pal) // 3)]
-    return grid, cols
+            if G[y][x]: continue
+            nb = [G[y + dy][x + dx] for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)) if 0 <= x + dx < N and 0 <= y + dy < N and G[y + dy][x + dx]]
+            if nb: ol.append((x, y, tuple(int(sum(c[i] for c in nb) / len(nb) * .18 + (26, 18, 38)[i]) for i in range(3))))
+    for x, y, c in ol: G[y][x] = c
 
-def lum(c): return (.3 * int(c[0:2], 16) + .59 * int(c[2:4], 16) + .11 * int(c[4:6], 16)) / 255
+def take_out_eye(G, cx, cy, rx, ry):
+    """fill the eye with the fur just below and beside it (the most common colour in a ring round its lower half)"""
+    n = {}
+    for y in range(int(cy), int(cy + ry + 4)):
+        for x in range(int(cx - rx - 4), int(cx + rx + 5)):
+            d = ((x - cx) / (rx + 1.5)) ** 2 + ((y - cy) / (ry + 1.5)) ** 2
+            if 1.05 < d < 2.2 and 0 <= x < N and 0 <= y < N and G[y][x] and lum(G[y][x]) > .12: n[G[y][x]] = n.get(G[y][x], 0) + 1
+    fur = max(n, key=n.get) if n else (255, 255, 255)
+    for y in range(int(cy - ry - 2), int(cy + ry + 3)):
+        for x in range(int(cx - rx - 2), int(cx + rx + 3)):
+            if 0 <= x < N and 0 <= y < N and G[y][x] and ((x - cx) / (rx + 1)) ** 2 + ((y - cy) / (ry + 1)) ** 2 <= 1: G[y][x] = fur
+    return fur
 
-def eye(grid, cols, c, chim):
-    """from a rough centre: the fur around the eye (most common colour in a ring), then the eye = the non-fur blob in the middle"""
-    cx, cy = c; R = 6 if not chim else 5
-    ring = {}
-    for y in range(cy - R - 3, cy + R + 4):
-        for x in range(cx - R - 3, cx + R + 4):
-            d = ((x - cx) ** 2 + (y - cy) ** 2) ** .5
-            if R + .5 <= d <= R + 3 and 0 <= x < N and 0 <= y < N and grid[y][x]: ring[grid[y][x]] = ring.get(grid[y][x], 0) + 1
-    fur = max(ring, key=ring.get); fl = lum(cols[fur - 1])
-    def far(v): return v and abs(lum(cols[v - 1]) - fl) > .14
-    pts = [(x, y) for y in range(cy - R, cy + R + 1) for x in range(cx - R, cx + R + 1)
-           if 0 <= x < N and 0 <= y < N and ((x - cx) ** 2 + (y - cy) ** 2) ** .5 <= R and far(grid[y][x])]
-    if len(pts) < 6: return [cx, cy, 3.5 if chim else 4.5, 4 if chim else 5]
-    xs = sorted(p[0] for p in pts); ys = sorted(p[1] for p in pts)
-    lo = lambda a: a[len(a) // 12]; hi = lambda a: a[-1 - len(a) // 12]
-    ex = (lo(xs) + hi(xs)) / 2; ey = (lo(ys) + hi(ys)) / 2
-    rx = min(5.5 if not chim else 4.5, max(3, (hi(xs) - lo(xs) + 1) / 2)); ry = min(6 if not chim else 5, max(3.5, (hi(ys) - lo(ys) + 1) / 2))
-    return [round(ex, 1), round(ey, 1), rx, ry]
-
-def mouth(grid, cols, eyes):
-    e = [x for x in eyes if x]; mx = round(sum(x[0] for x in e) / len(e)) if len(e) > 1 else round(e[0][0] + 7)
-    y0 = round(max(x[1] + x[3] for x in e)) - 1
-    base = grid[y0][mx]; bl = lum(cols[base - 1]) if base else 1
-    for y in range(y0, min(N, y0 + 8)):
-        for x in range(mx - 2, mx + 3):
-            v = grid[y][x]
-            if v and abs(lum(cols[v - 1]) - bl) > .25: return [mx, y]
+def mouth(G, eyes, fur):
+    e = [x for x in eyes if x]; mx = round(sum(x[0] for x in e) / len(e)) if len(e) > 1 else round(e[0][0] + e[0][2] * 1.6)
+    y0 = round(max(x[1] + x[3] for x in e))
+    for y in range(y0, min(N, y0 + 10)):
+        for x in range(mx - 3, mx + 4):
+            v = G[y][x]
+            if v and abs(lum(v) - lum(fur)) > .25: return [mx, y]
     return [mx, y0 + 3]
 
-def rle(grid):
-    flat = [v for row in grid for v in row]; out = []; i = 0
+def encode(G):
+    img = Image.new('RGB', (N, N)); mask = Image.new('L', (N, N)); ip = img.load(); mp = mask.load()
+    for y in range(N):
+        for x in range(N):
+            if G[y][x]: ip[x, y] = G[y][x]; mp[x, y] = 255
+    q = img.quantize(colors=len(ALPHA) - 1, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE); Q = q.load()
+    pal = q.getpalette()[:3 * (len(ALPHA) - 1)]
+    flat = [(Q[x, y] + 1) if mp[x, y] else 0 for y in range(N) for x in range(N)]
+    out = []; i = 0
     while i < len(flat):
         j = i
         while j < len(flat) and flat[j] == flat[i]: j += 1
         out.append(ALPHA[flat[i]] + (str(j - i) if j - i > 1 else '')); i = j
-    return ''.join(out)
+    return ''.join('%02x%02x%02x' % tuple(pal[3 * i:3 * i + 3]) for i in range(len(pal) // 3)), ''.join(out)
 
 def main():
     cache = sys.argv[1]; os.makedirs(cache, exist_ok=True); art = {}
-    for k, (name, le, re) in CRITTERS.items():
-        grid, cols = pixelate(fetch(cache, name)); chim = not name.startswith('Rare_')
-        eyes = [eye(grid, cols, le, chim), eye(grid, cols, re, chim) if re else None]
-        art[k] = {'p': ''.join(cols), 'd': rle(grid), 'e': eyes, 'm': mouth(grid, cols, eyes)}
+    for k, (kind, name, eyes, style) in CRITTERS.items():
+        im = fetch(cache, name)
+        if kind == 'up': G, pe = four_legged(im, eyes); at = lambda x, y: (x, y); s = 1
+        else: G, at, s = cel(im); pe = eyes
+        E = []
+        for e, e0 in zip(pe, eyes):
+            if e is None: E.append(None); continue
+            x, y = at(e[0], e[1]); E.append([round(x, 1), round(y, 1), round(max(2.5, e[2] * s), 1), round(max(3, e[3] * s), 1), eye_colours(im, e0, style)])
+        sat = lambda h: colorsys.rgb_to_hsv(*[int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)])[1]
+        best = max((e[4] for e in E if e), key=sat)
+        for e in E:
+            if e: e[4] = best
+        furs = [take_out_eye(G, *e[:4]) for e in E if e]
+        outline(G)
+        p, d = encode(G)
+        art[k] = {'p': p, 'd': d, 'e': E, 's': style, 'm': mouth(G, E, furs[0]), 'b': {'cake': 'cake', 'four': 'four-legged picture', 'up': 'drawn four-legged body'}[kind]}
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(root, 'pets-art.js'), 'w') as f:
-        f.write('// Generated by tools/pets-art.py: the game\'s pictures of each critter as 64x64 pixel art (personal use).\n'
+        f.write("// Generated by tools/pets-art.py: each critter as 96x96 cel-style pixel art made from the game's pictures (personal use).\n"
                 '// p: palette (6 hex digits each), d: pixels (one letter per palette colour, A = see-through, then a run length),\n'
-                '// e: eyes [x, y, half width, half height] (null when covered), m: mouth [x, y].\n'
+                '// e: eyes [x, y, half width, half height, iris colour] (null when covered; the picture has no eyes, pets.js draws them),\n'
+                '// s: eye style (round, star, sparkle, ring), m: mouth [x, y], b: where the body comes from.\n'
                 'const HSR_ART=' + json.dumps(art, separators=(',', ':')) + ';\n')
     print('pets-art.js:', os.path.getsize(os.path.join(root, 'pets-art.js')), 'bytes')
 
