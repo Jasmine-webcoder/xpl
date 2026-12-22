@@ -1488,8 +1488,8 @@ function petAlbumHTML(){const tab=UI.albumTab||'stars',rg=UI.petRange||'week';
   if(tab==='col'){const got=petCollected(),ct=UI.colTab||'cake',list=HSR_KEYS.filter(k=>HSR[k].t===ct);
     body=`<div class="seg col-tabs"><button type="button" data-act="pet-ctab" data-v="cake" class="${ct==='cake'?'on':''}">Cat cakes</button><button type="button" data-act="pet-ctab" data-v="chim" class="${ct==='chim'?'on':''}">Chimeras</button></div>
       <p class="faint fs-82 m-0">${got.size}/${HSR_KEYS.length} collected · mystery eggs hatch into ones you don't have yet</p>
-      <div class="col-grid">${list.map(k=>{const h=HSR[k],have=got.has(k),art=petArt(k,4,null,have?'normal':'shadow');return`<div class="col-c${have?'':' no'}"><span class="pet-fig" style="width:64px;height:64px"><span class="pet-spr" role="img" aria-label="${have?esc(h.name):'Not collected yet'}" style="--f:${art.n};--w:64px;background-image:url(${art.u})"></span></span>
-        <b>${have?esc(h.name):'???'}</b><small>${have?esc(h.who):'&nbsp;'}</small></div>`}).join('')}</div>`}
+      <div class="col-grid">${list.map(k=>{const h=HSR[k],have=got.has(k),art=petArt(k,4,null,have?'normal':'shadow');return`<button type="button" class="col-c${have?'':' no'}" data-act="pet-peek" data-v="${k}" aria-label="${have?esc(h.name):'Not collected yet'}: show it"><span class="pet-fig" style="width:64px;height:64px"><span class="pet-spr" role="img" aria-label="${have?esc(h.name):'Not collected yet'}" style="--f:${art.n};--w:64px;background-image:url(${art.u})"></span></span>
+        <b>${have?esc(h.name):'???'}</b><small>${have?esc(h.who):'&nbsp;'}</small></button>`}).join('')}</div>`}
   else if(tab==='pets'){body=(cur?[{...cur,live:1}]:[]).concat(pets).map(e=>{const pr={species:e.species,hatched:e.hatched,xp:e.live?e.xp:0,form:e.form,dead:e.live?null:1,hat:null};
       const lv=e.live?petLevel(e.xp).level:e.level;
       return`<div class="al-pet">${e.live?petFig(e,{size:48}):`<span class="pet-fig" style="width:48px;height:48px"><span class="pet-spr" role="img" aria-label="Gravestone" style="--f:1;--w:48px;background-image:url(${petArt(e.species,0,null,'dead').u})"></span></span>`}
@@ -1508,6 +1508,11 @@ function petAlbumHTML(){const tab=UI.albumTab||'stars',rg=UI.petRange||'week';
     ${tab==='stars'?`<div class="seg al-rg">${[['day','Day'],['week','Week'],['month','Month'],['year','Year']].map(([k,l])=>`<button type="button" data-act="pet-range" data-v="${k}" class="${rg===k?'on':''}">${l}</button>`).join('')}</div>`:''}
     ${body}</div>`}
 
+// a look at any critter from the Collection, raised or not (looking doesn't collect it)
+function petPeek(k){const h=HSR[k];if(!h)return;const have=petCollected().has(k);
+  sheet(`<div class="peek">${petFig({species:k,hatched:1,xp:1e6,name:h.name},{size:128,mood:'happy'})}<h3>${esc(h.name)}</h3><p class="muted m-0">${esc(PET_SP[k].kind)}</p>
+    <p class="faint fs-82">${have?'In your collection.':"Not raised yet: a mystery egg may hatch into it. Looking doesn't count as collecting it."}</p></div>
+    <div class="acts"><button class="btn" value="ok">Close</button></div>`,()=>{})}
 /* focus rounds: finished ones feed the pet's XP; giving up (or leaving in Strict mode) makes it sad */
 function petFocus(min,ok,skillId){min=Math.round(min*10)/10;if(min<1)return;
   DayLog.record('focus',{minutes:Math.round(min),ok:!!ok,skillId:skillId||null,title:ok?`⭐ Focus round · ${Math.round(min)} min`:`💔 Gave up after ${Math.round(min)} min`});
@@ -3118,6 +3123,7 @@ case 'tab':document.querySelector('.drawer-wrap')?.remove();if(UI.view!==v){UI.h
     case 'pet-play':petGame();break;
     case 'pet-atab':UI.albumTab=v;render();break;
     case 'pet-ctab':UI.colTab=v;render();break;
+    case 'pet-peek':petPeek(v);break;
     case 'pet-range':UI.petRange=v;render();break;
     case 'pet-star':toast(v);break;
     case 'skill':skillSheet(getSkill(id));break;

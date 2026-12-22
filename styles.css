@@ -1307,6 +1307,8 @@ div.pc-warn{margin-top:10px;font-size:.85rem;text-align:center}
 .col-c{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px 7px;border:1px solid rgba(var(--tint),.08);border-radius:10px;background:rgba(0,0,0,calc(.18*var(--sunk)));text-align:center;min-width:0}
 .col-c b{font-size:.74rem;line-height:1.2;overflow-wrap:anywhere}.col-c small{font-size:.66rem;color:var(--muted);line-height:1.2}
 .col-c.no b{color:var(--faint)}
+button.col-c{font:inherit;color:inherit;cursor:pointer}button.col-c:hover{border-color:rgba(var(--acc),.5)}
+.peek{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px}.peek h3{margin:6px 0 0}
 .pet-name{display:block;width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(var(--tint),.06);color:var(--text);font:inherit}
 .pet-name:focus{outline:2px solid var(--accent);outline-offset:1px}
 .pet-room.dead{text-align:center}.pet-room.dead h2{margin:6px 0}

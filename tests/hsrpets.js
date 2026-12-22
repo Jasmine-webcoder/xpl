@@ -46,6 +46,12 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     ok(col.n===28&&col.have.includes('Trash Cake')&&col.q===28-col.have.length,tag+': Collection → Cat cakes: 28 cards, raised ones named, the rest "???" '+JSON.stringify(col.have));
     ok(col.cols===(ph?3:5)&&col.fit,tag+': '+col.cols+' columns, fits the screen');
     if(ph){await q.locator('.col-grid').scrollIntoViewIfNeeded();await q.screenshot({path:'hsr_collection.png'})}
+    await q.click('.col-c.no >> nth=0');await wait(300);
+    const pk=await q.evaluate(()=>({name:(document.querySelector('.sheet .peek h3')||{}).textContent,spr:!!document.querySelector('.sheet .peek .pet-spr'),note:/Not raised yet/.test(document.querySelector('.sheet').textContent),got:petCollected().size}));
+    ok(pk.name&&pk.name!=='???'&&pk.spr&&pk.note,tag+': tapping a silhouette shows that critter in colour ('+pk.name+')');
+    if(ph)await q.screenshot({path:'hsr_peek.png'});
+    await q.click('.sheet .btn[value=ok]');await wait(250);
+    ok(await q.evaluate(n=>petCollected().size===n&&document.querySelectorAll('.col-c.no').length===28-[...document.querySelectorAll('.col-c:not(.no)')].length,pk.got),tag+': looking doesn\'t collect it');
     await q.click('[data-act=pet-ctab][data-v=chim]');await wait(250);
     ok(await q.locator('.col-c').count()===17,tag+': Chimeras: 17 cards');
     await q.click('[data-act=pet-atab][data-v=pets]');await wait(250);
