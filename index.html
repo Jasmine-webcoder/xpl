@@ -1402,7 +1402,7 @@ function starArt(ok){if(STAR_ART[ok])return STAR_ART[ok];const m=['....#....','.
   m.forEach((r,y)=>[...r].forEach((ch,i)=>{if(ch!=='#')return;x.fillStyle=ok?(y<2||i===4&&y<4?'#fff4c2':'#ffd25a'):((i+y)%3===0?'#5e5a6b':'#a8a3b8');x.fillRect(i,y,1,1)}));
   if(!ok){x.clearRect(4,2,1,1);x.clearRect(3,3,1,1);x.clearRect(5,4,1,1)}
   return STAR_ART[ok]=c.toDataURL()}
-// the pet as an animated sprite; o.walk lets it wander about (the pet room only)
+// the pet as an animated sprite; o.walk: the pet room (a shadow under it; it stays in place)
 function petFig(p,o={}){const stage=petStage(p),mood=o.mood||petMood(p),a=petArt(p?p.species:HSR_KEYS[0],stage,p&&p.form,mood,o.crack||0),sz=o.size||128;   // no pet yet: the mystery egg
   const alt=esc(p?`${p.name||(PET_SP[p.species]||PET_SP.blob).name}, ${PET_MOOD_L[mood]}`:'An egg');
   const spr=`<span class="pet-spr" role="img" aria-label="${alt}" style="--f:${a.n};--w:${sz}px;background-image:url(${a.u})"></span>`;
@@ -1451,7 +1451,7 @@ function vPet(){petTick();const p=S.pet;
       <div class="pr-top"><b>${esc(p.name)}</b>${p.hatched?`<span class="pill">Lv ${L.level}</span><span class="faint fs-80">${PET_STAGES[stage]}${p.form?` · ${p.form==='bright'?'Bright':'Scruffy'}`:''}</span>`:'<span class="faint fs-80">Egg</span>'}${st.paused?'<span class="pill">Paused</span>':''}</div>
       <div class="pr-stage">
         ${petFig(p,{size:128,crack,walk:p.hatched&&!asleep,pat:true,tapped:UI.petPat&&Date.now()-UI.petPat<1500,hearts:UI.petPat&&Date.now()-UI.petPat<1500&&!asleep})}${asleep?`<span class="zzz${UI.petPat&&Date.now()-UI.petPat<1500?' stir':''}" aria-hidden="true">z<i>Z</i></span>`:''}
-        ${p.poop?`<span class="poops" aria-label="${p.poop} to clean">${('<img src="'+sprite('💩')+'" alt="">').repeat(p.poop)}</span>`:''}</div>
+        ${p.poop?`<span class="poops">${Array.from({length:p.poop},(_,i)=>`<button type="button" class="poop-b" data-act="pet-scoop" aria-label="Pick up poop${p.poop>1?` (${i+1} of ${p.poop})`:''}"><img src="${sprite('💩')}" alt=""></button>`).join('')}</span>`:''}</div>
       ${p.hatched?`<div class="pr-xp"><div class="bar"><i style="width:${(L.pct*100).toFixed(1)}%"></i></div><small>${L.into} / ${L.need} focus min to level ${L.level+1}${stage<4?` · ${PET_STAGES[stage+1]} at level ${PET_LV[stage+1]}`:''}</small></div>`
         :`<p class="muted fs-85 t-center">Do a focus round of 5 minutes or more to hatch ${esc(p.name)}. The egg cracks as the minutes pass.</p>`}
       ${asleep&&p.light?'<div class="pr-hint">💡 Light’s still on. Turn it off for the night.</div>':''}
@@ -1460,6 +1460,7 @@ function vPet(){petTick();const p=S.pet;
     <div class="pet-acts">${btn('feed','🍙','Feed')}${btn('play','⭐','Play')}${btn('clean','🧹','Clean',!p.poop)}${btn('med','💊','Medicine')}${btn('light','💡',p.light?'Light off':'Light on')}
       ${btn('pat','🤚','Pet')}${btn('status','📋','Status')}${btn('album','📖','Album')}</div>`
     :`<div class="pet-acts">${btn('album','📖','Album')}</div>`}
+    <button type="button" class="btn ghost pet-shop-b" data-act="pet-shop">🛍️ Pet shop <span class="g">🪙 ${fmtNum(S.gold)} gold</span></button>
     ${panel==='feed'?petFeedHTML():panel==='status'?petStatusHTML(p):panel==='album'?petAlbumHTML():''}
     <div class="faint fs-75 t-center mt-14">Asleep ${fmtT(st.bed)}–${fmtT(st.wake)} · ${st.die?`passes away after ${st.die} days in a row without focus`:'never passes away from missed days'} · <button type="button" class="lnk" data-act="settings">change in Settings</button></div></section>`}
 function petFeedHTML(){const b=petBag(),foods=PET_ITEMS.filter(i=>i.food);
@@ -1536,6 +1537,8 @@ function petAct(kind,v){const p=S.pet;if(!petAlive(p))return;if(!p.hatched){if(k
     b[v]--;if(v==='meal'){p.full=Math.min(4,p.full+2);p.weight+=1;p.hungerT=0}else{p.joy=Math.min(4,p.joy+1);p.weight+=2;p.joyT=0}
     mood('eat');petSound('eat');toast(`${nm} ate the ${it.name.toLowerCase()} ${it.e}`)}
   else if(kind==='clean'){if(!p.poop)return;p.poop=0;p.poopSince=null;p.marks.poop=0;mood('happy');petSound('clean');toast('All clean ✨')}
+  else if(kind==='scoop'){if(!p.poop)return;p.poop--;petSound('clean');   // tap one poop to pick it up
+    if(!p.poop){p.poopSince=null;p.marks.poop=0;mood('happy');toast('All clean ✨')}}
   else if(kind==='med'){if(!p.sick)return no(`${nm} isn't sick`);if(!(b.med>0)){UI.shopTab='pet';return no('No medicine in your bag. Buy some in the Shop')}b.med--;p.sick=false;p.sickT=0;mood('happy');petSound('happy');toast(`${nm} feels better 💊`)}
   else if(kind==='light'){p.light=!p.light;toast(p.light?'Light on':`Lights off. Sleep well, ${nm}`)}
   else if(kind==='pat'){if(asleep){UI.petPat=now;render();return toast(`Shh, ${nm} is sleeping`)}
@@ -1586,7 +1589,7 @@ function petGame(){const p=S.pet;if(!petAlive(p)||!p.hatched)return;petSim();
 function petReminders(now,add){const p=S.pet,st=PS();if(!petAlive(p)||!p.hatched||st.paused||!st.remind)return;
   const after=awake=>{let t=p.at,a=0;for(let i=0;i<7*144&&a<awake;i++){t+=PET_STEP;if(!petAsleep(t))a+=PET_STEP}return a>=awake?t:null};
   if(p.full>0){const at=after(p.full*4*HR-p.hungerT);if(at)add(at,`🍙 ${p.name} is hungry`,'Feed it a snack from your bag.','pet-hungry','./?v=pet')}
-  if(!p.poop){const at=after(6*HR-p.poopT);if(at)add(at+2*HR,`💩 ${p.name} needs cleaning`,'Tap 🧹 in the pet room.','pet-poop','./?v=pet')}
+  if(!p.poop){const at=after(6*HR-p.poopT);if(at)add(at+2*HR,`💩 ${p.name} needs cleaning`,'Tap the poop in the pet room.','pet-poop','./?v=pet')}
   const left=petDaysLeft(p),t0=dkey();if(left!=null&&left<=2)add(remindAt(t0,19*60),`⚠️ ${p.name} needs you`,`${left<=1?'Last day':`${left} days left`}: do a 5-minute focus round today to keep ${p.name} safe.`,'pet-miss-'+t0,'./?v=home')}
 
 /* ---------- chains (don't break the chain) ---------- */
@@ -3112,7 +3115,7 @@ case 'tab':document.querySelector('.drawer-wrap')?.remove();if(UI.view!==v){UI.h
     case 'pet-shop':UI.shopTab='pet';UI.view='shop';render();window.scrollTo(0,0);break;
     case 'pet-feed':case 'pet-status':case 'pet-album':{const k=a.slice(4);UI.petPanel=UI.petPanel===k?'':k;render();break}
     case 'pet-eat':petAct('eat',v);break;
-    case 'pet-clean':case 'pet-med':case 'pet-light':case 'pet-pat':petAct(a.slice(4));break;
+    case 'pet-clean':case 'pet-scoop':case 'pet-med':case 'pet-light':case 'pet-pat':petAct(a.slice(4));break;
     case 'pet-play':petGame();break;
     case 'pet-atab':UI.albumTab=v;render();break;
     case 'pet-ctab':UI.colTab=v;render();break;

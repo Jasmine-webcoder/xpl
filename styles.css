@@ -1245,11 +1245,6 @@ button.pet-fig:focus-visible{outline:2px solid var(--accent);outline-offset:4px;
 @keyframes heartUp{0%{opacity:1;transform:translateY(0)}80%{opacity:1}100%{opacity:0;transform:translateY(-120%)}}
 .zzz.stir{animation:zStir .6s steps(3) 1}
 @keyframes zStir{50%{transform:translateY(-8px) scale(1.25)}}
-/* in the pet room it wanders the floor, turning around at each end */
-.pet-fig.walk.m-normal .pet-mv{animation:petWalk 14s steps(56) infinite}
-.pet-fig.walk.m-normal .pet-flip{animation:petTurn 14s step-end infinite}
-@keyframes petWalk{0%,8%{transform:translateX(0)}30%,42%{transform:translateX(-62%)}58%,66%{transform:translateX(0)}88%,96%{transform:translateX(62%)}100%{transform:translateX(0)}}
-@keyframes petTurn{0%{transform:none}8%{transform:scaleX(1)}30%{transform:scaleX(-1)}42%{transform:scaleX(1)}66%{transform:scaleX(-1)}88%{transform:scaleX(-1)}96%{transform:scaleX(1)}}
 @keyframes petHop{0%,100%{transform:translateY(0)}33%{transform:translateY(-14%)}66%{transform:translateY(-6%)}}
 @keyframes petNom{50%{transform:translateY(3%) scaleY(.94)}}
 @keyframes petShiver{0%{transform:translateX(-2%)}100%{transform:translateX(2%)}}
@@ -1287,7 +1282,10 @@ div.pc-warn{margin-top:10px;font-size:.85rem;text-align:center}
 .pr-stage>.pet-fig{z-index:1}
 .pr-hint{margin-top:8px;text-align:center;font-size:.8rem;color:var(--muted)}
 .zzz{position:absolute;right:24%;top:18px;color:var(--muted);font-weight:700;z-index:2}.zzz i{font-style:normal;font-size:1.3em}
-.poops{position:absolute;right:6%;bottom:4px;display:flex;gap:2px}.poops img{width:26px;height:26px;image-rendering:pixelated}
+.poops{position:absolute;right:6%;bottom:2px;display:flex;gap:2px;z-index:2}.poops img{width:26px;height:26px;image-rendering:pixelated}
+.poop-b{display:grid;place-items:center;min-width:36px;min-height:36px;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform 140ms cubic-bezier(.23,1,.32,1)}
+.poop-b:active{transform:scale(.9)}.poop-b:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:8px}
+.pet-shop-b{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:6px}.pet-shop-b .g{color:var(--muted);font-size:.85em}
 .pr-xp{margin-top:8px}.pr-xp small{display:block;margin-top:4px;color:var(--muted);font-size:.76rem;text-align:center}
 .pr-stats{display:flex;flex-direction:column;gap:10px}
 .pet-acts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
