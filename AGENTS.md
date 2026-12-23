@@ -5,6 +5,7 @@ XP Life is a game-style habit tracker: a focus timer, daily habits, skills with 
 ## The code
 - It's a vanilla JS PWA with no framework and no build step for the website. Almost all the app is in `index.html` (logic and markup) and `styles.css`.
   - `planner.js` is the Calendar page: the day timeline, week, month and year, the slide-up editor, dragging, the inbox, Replan, energy. Its file header describes the data. Planned tasks are `S.events`; ticks go through the `plan` kind in `DayLog`. It loads before the main script, so its top level can't use `S`, `UI` or other globals.
+  - `clock.js` guards the time zone: it remembers the device's usual one, asks when the device reports another, and swaps `Date` for a zoned one while a zone is kept or picked. Use plain `Date` everywhere else.
   - `sw.js` is the offline service worker.
   - `cloud.js` handles sign-in and sync (Firebase).
   - `version.js` holds the version number.

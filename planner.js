@@ -300,7 +300,10 @@ function plPaintNow(){const tl=$('.pl-tl'),today=dkey(),m=nowMin();
   tl.querySelectorAll('.pl-row').forEach(r=>{const s=+r.dataset.s,t=+r.dataset.t,p=fillAt(s,t,m);r.classList.toggle('past',p===1);r.classList.toggle('cur',p>0&&p<1);r.querySelector('.pl-fill').style.transform=`scaleY(${p})`;
     r.querySelectorAll('.pl-tm').forEach(l=>{const ly=+r.dataset.y+(l.classList.contains('end')?r.offsetHeight-9:l.offsetTop+9);l.classList.toggle('hid',Math.abs(ly-y)<18)})});
   if(!UI.plExp)UI.plL.gaps.forEach((g,i)=>{const el=tl.querySelectorAll('.pl-gap')[i];if(!el)return;el.classList.toggle('over',m>=g.b&&!g.last);const c=el.querySelector('.pl-cd');if(c&&g.next&&m<g.b&&m>=(g.first?0:g.a))c.textContent=gapTxt(g,m)})}
-setInterval(()=>{if(UI.view==='cal'&&!UI.plExp&&typeof $==='function')plPaintNow()},30000);
+const plTick=()=>{if(typeof $==='function'&&S&&UI.view==='cal'&&!UI.plExp)plPaintNow()};
+setInterval(plTick,30000);
+// coming back to the app: straight away, not at the next half minute
+for(const t of['focus','pageshow'])addEventListener(t,plTick);document.addEventListener('visibilitychange',()=>{if(!document.hidden)plTick()});
 
 /* ---------- 9. small sheets: a quest or habit, subtasks, energy, the day menu, wake-up and bedtime ---------- */
 const menuRow=(p,ic,label,cls='')=>`<button type="button" class="mi${cls?' '+cls:''}" data-p="${p}"><i>${ic}</i><span class="ml">${label}</span></button>`;

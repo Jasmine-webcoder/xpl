@@ -12,6 +12,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <script src="version.js"></script>
+<script src="clock.js"></script>
 <script type="module" src="cloud.js"></script>
 <script src="sync.js"></script>
 <script src="sound.js"></script>
@@ -716,7 +717,12 @@ function timeUp(o){document.querySelectorAll('.sheet.timeup').forEach(f=>f.paren
     f.addEventListener('click',e=>{const b=e.target.closest('[data-tu]');if(!b)return;const x=o.btns.find(y=>y[0]===b.dataset.tu);close();if(x&&x[2])x[2]()});
     setTimeout(()=>{const b=f.querySelector('[data-tu]');if(b)b.focus()},50)})}
 setInterval(()=>{const t=S.timer;if(t&&t.running&&t.mode!=='stopwatch'&&elapsed()>=t.duration)timerFinish();updateTimerUI();
-  if(dkey()!==UI.today){UI.today=dkey();applyPenalties();render()}},250);
+  newDay()},250);
+// A new day began: close yesterday, and move the Calendar along if it was on today.
+function newDay(){if(dkey()===UI.today)return;Clock.check();const k=dkey();if(k===UI.today)return;
+  if(UI.calDate===UI.today){UI.calDate=k;UI.cvTop=null}UI.today=k;applyPenalties();render()}
+// The device's time zone changed, or another one was picked (clock.js).
+Clock.onchange=()=>{newDay();lastSched='';render();schedulePushSync()};
 /* Phone apps: the running timer outside the app (iPhone Lock Screen + Dynamic Island Live Activity, Android
    notification). Their clocks count by themselves, so this only sends a change: start, pause, resume, a new phase, stop. */
 var liveSig=null;   // var: updateTimerUI can run during start-up
@@ -2810,6 +2816,11 @@ function rewardForm(r){
     save();render()},
   f=>bindIconField(f));
 }
+// Settings → Time zone: automatic, or one picked by hand
+function zoneField(){const c=Clock.state(),by={},opt=(v,l)=>`<option value="${esc(v)}"${c.pick===v?' selected':''}>${esc(l)}</option>`;
+  for(const z of Clock.zones()){const i=z.indexOf('/');(by[i<0?'Other':z.slice(0,i)]||(by[i<0?'Other':z.slice(0,i)]=[])).push([z,i<0?z:z.slice(i+1).replace(/_/g,' ').replace(/\//g,', ')])}
+  return`<div id="tz-field"><label class="f">Time zone</label><div class="rem"><select name="tz" aria-label="Time zone">${opt('',`Automatic (${Clock.city(c.auto)}, ${fmtT(c.autoMin)})`)}${Object.keys(by).sort().map(g=>`<optgroup label="${esc(g)}">${by[g].map(x=>opt(...x)).join('')}</optgroup>`).join('')}</select>
+    ${c.off&&!c.pick?`<div class="rem-row"><span class="fs-80">Your device says ${esc(Clock.city(c.device))}, ${fmtT(c.deviceMin)}.</span><button type="button" class="btn sm ghost" data-x="tzdev">Use that</button></div>`:'<div class="faint fs-78">Only change this if the time in XP Life is wrong.</div>'}</div></div>`}
 function settingsSheet(){
   const st=S.settings;
   sheet(`<h3>Settings</h3>
@@ -2845,6 +2856,7 @@ function settingsSheet(){
       <div class="rem-row"><span>Timer finished</span><select name="rt"><option value="1"${st.remind.timer!==false?' selected':''}>On</option><option value="0"${st.remind.timer===false?' selected':''}>Off</option></select></div>
       <div class="rem-row"><span class="faint fs-78">Habit times are set on each habit (⏰ Remind).</span><button type="button" class="btn sm ghost" data-x="pushtest">Send a test</button></div></div>
     ${NATIVE&&NATIVE.autostart?`<label class="f">Start-up</label><div class="rem"><div class="rem-row"><span>Open XP Life when I sign in to this computer</span><button type="button" class="btn sm ghost" data-x="auto">…</button></div><div class="faint fs-78">It starts in the tray, so your reminders keep coming.</div></div>`:''}
+    ${zoneField()}
     <label class="f">Backup</label><div class="row-g"><button type="button" class="btn ghost grow" data-x="export">Export data</button><button type="button" class="btn ghost grow" data-x="import">Import data</button></div>
     <input type="file" accept="application/json" class="hidden" id="impf">
     <div class="acts"><button type="submit" class="btn danger" value="reset">Reset all</button><button class="btn" value="ok">Save</button></div>
@@ -2856,11 +2868,12 @@ function settingsSheet(){
     st.alarmWork=fd.get('aw')||'arcade';st.alarmBreak=fd.get('ab')||'chime';st.volume=Math.max(0,Math.min(100,Math.round(Number(fd.get('vol')))));
     if(fd.get('pdie')!=null){petSim();st.pet={...PS(),strict:fd.get('pfm')==='1',die:+fd.get('pdie')||0,bed:+fd.get('pbed'),wake:+fd.get('pwake'),remind:fd.get('prem')==='1',paused:fd.get('ppause')==='1'}}
     st.remind={...st.remind,blocks:fd.get('rblk')||'0',quests:fd.get('rq')||'off',timer:fd.get('rt')!=='0'};lastSched='';
-    save();render();toast('Settings saved')},
+    save();render();const tz=fd.get('tz');if(tz!=null&&tz!==Clock.state().pick)Clock.pick(tz);toast('Settings saved')},
   (f,close)=>{
     f.querySelector('.seg').addEventListener('click',e=>{const v=e.target.dataset.s;if(v==null)return;f.sound.value=v;f.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.s===v))});
     f.querySelector('[data-x=syncnow]').onclick=()=>{toast('Syncing…');requestSync({pull:true,manual:true})};
     bindThemeGrid(f);
+    const td=f.querySelector('[data-x=tzdev]');if(td)td.onclick=()=>{Clock.useDevice();f.querySelector('#tz-field').outerHTML=zoneField()};
     const pn=f.querySelector('#push-note'),pb=f.querySelector('[data-x=push]'),say=t=>{pn.textContent=t};
     pb.onclick=async()=>{pb.disabled=true;if(pushOn())await pushDisable(say);else await pushEnable(say);pb.disabled=false;pb.textContent=pushOn()?'Turn off':'Turn on';pb.classList.toggle('ghost',pushOn())};
     f.querySelector('[data-x=pushtest]').onclick=()=>pushTestFlow(say);
@@ -3019,7 +3032,7 @@ document.addEventListener('change',e=>{const ch=e.target.dataset.change;if(ch===
   else if(ch==='coin-a'||ch==='coin-b'){const c=UI.coin,v=e.target.value,pool=leafOpenTasks();if(ch==='coin-a'){if(c.b===v)c.b=c.a;c.a=v}else{if(c.a===v)c.a=c.b;c.b=v}
     if(c.a===c.b)c.b=(pool.find(n=>n.id!==c.a)||{}).id||'';c.result=null;render()}});
 window.addEventListener('resize',()=>{const el=$('#rfloat');if(el)placeFloat(el);const tb=$('#tboard'),tr=S.trees.find(x=>x.id===UI.treeId);if(tb&&tr)applyView(tb,tr)});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateTimerUI();if(dkey()!==UI.today){UI.today=dkey();applyPenalties();render()}}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateTimerUI();newDay()}});
 window.addEventListener('pagehide',()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}flushPush()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushPush()});
 window.addEventListener('offline',()=>{if(SY.uid)setSync('offline')});
@@ -3057,7 +3070,7 @@ var pushSyncT=0,lastSched='';   // var: save() can run during start-up, before t
 function schedulePushSync(){localSoon();if(!S.settings.remind||!S.settings.remind.on)return;clearTimeout(pushSyncT);pushSyncT=setTimeout(pushSyncNow,2500)}
 async function pushSyncNow(){clearTimeout(pushSyncT);pushSyncT=0;if(!SY.uid||!cloudOK||!window.Cloud||!Cloud.saveSchedule||!S.settings.remind||!S.settings.remind.on)return{ok:false,err:'not signed in or reminders off'};
   const items=buildSchedule(Date.now()),j=JSON.stringify(items);if(j===lastSched)return{ok:true};lastSched=j;
-  try{await Cloud.saveSchedule(SY.uid,{items,updated:Date.now(),tz:(Intl.DateTimeFormat().resolvedOptions()||{}).timeZone||''});return{ok:true}}catch(e){lastSched='';console.warn('reminders',e);return{ok:false,err:e&&(e.code||e.message)||String(e)}}}
+  try{await Cloud.saveSchedule(SY.uid,{items,updated:Date.now(),tz:Clock.state().zone});return{ok:true}}catch(e){lastSched='';console.warn('reminders',e);return{ok:false,err:e&&(e.code||e.message)||String(e)}}}
 // timer changes are saved straight away: phones freeze the app moments after you switch away
 function pushSyncSoon(){if(NATIVE)localSync();if(S.settings.remind&&S.settings.remind.on)pushSyncNow()}
 /* Apps: reminders are scheduled on the device itself from the same list (no server, works offline and signed out).
