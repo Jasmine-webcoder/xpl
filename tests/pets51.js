@@ -1,6 +1,6 @@
 // v51 pets (puppy, bunny, frog, owl, penguin, axolotl, baby dragon...): since v65 they're not offered for new eggs, but existing ones still draw in every stage and mood
 const {chromium}=require('playwright');const H=require('./harness');
-(async()=>{const srv=await H.serve(8765);const b=await chromium.launch();let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
+(async()=>{const srv=await H.serve();const b=await chromium.launch();let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  for(const [w,h,n] of [[390,844,'phone'],[1280,800,'desk']]){const errs=[];const p=await H.device(b,H.makeDB(),{signedIn:true,errs,w,h,touch:w<500});await p.goto(H.URL);await wait(1000);
   await p.evaluate(()=>{S.petSeen=1;S.petV=2;S.pet=null;save();UI.view='pet';render()});await wait(250);

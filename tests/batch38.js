@@ -2,8 +2,8 @@
 const {chromium}=require('playwright');const H=require('./harness');
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-(async()=>{const b=await chromium.launch(),srv=await H.serve(8796),db=H.makeDB(),errs=[];
-let p=await H.device(b,db,{errs,signedIn:true,w:390,h:844,touch:true});await p.goto('http://localhost:8796/');await wait(700);
+(async()=>{const b=await chromium.launch(),srv=await H.serve(),db=H.makeDB(),errs=[];
+let p=await H.device(b,db,{errs,signedIn:true,w:390,h:844,touch:true});await p.goto(H.URL);await wait(700);
 await p.evaluate(()=>{S.tasks=[];UI.view='tasks';save();render()});await wait(200);
 // ---- date menu: Repeat + Custom open, everything on screen, no scrollbar
 await p.click('[data-act=cmp-add]');await wait(150);await p.keyboard.type('Gym');
@@ -39,7 +39,7 @@ ok(rowT.includes(' · '+(await p.evaluate(()=>fmtT(900)))),'quest row shows the 
 const sch=await p.evaluate(()=>{S.settings.remind={...S.settings.remind};const d=new Date();d.setHours(6,0,0,0);return buildSchedule(d.getTime()).filter(x=>/^qt-/.test(x.tag)).map(x=>({t:x.title,h:new Date(x.at).getHours()}))});
 ok(sch.length===1&&sch[0].h===15&&sch[0].t.includes('Call mom'),'reminder at 15:00 '+JSON.stringify(sch));
 await p.evaluate(()=>{setCalView('day');UI.view='cal';render()});await wait(300);
-const blk=await p.locator('.cv-ev.cv-q').count();ok(blk===1,'calendar day view: a timed quest block ('+blk+')');
+const blk=await p.locator('.pl-row[data-k=q]').count();ok(blk===1,'calendar day view: a timed quest block ('+blk+')');
 // ---- Pop out: none on touch phones
 await p.evaluate(()=>{UI.view='home';render()});await wait(200);
 ok(await p.evaluate(()=>!canPop()),'touch phone: no Pop out');
@@ -85,6 +85,6 @@ await p.screenshot({path:__dirname+'/b38-last.png'});
 ok(errs.length===0,'no errors '+errs.join(' | '));
 await p.context().close();
 // desktop keeps Pop out
-p=await H.device(b,db,{errs,signedIn:true,w:1280,h:860});await p.goto('http://localhost:8796/');await wait(600);
+p=await H.device(b,db,{errs,signedIn:true,w:1280,h:860});await p.goto(H.URL);await wait(600);
 ok(await p.evaluate(()=>canPop()),'computer: Pop out still there');
 await b.close();srv.close()})();

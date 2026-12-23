@@ -14,7 +14,7 @@ const GEO=()=>{const tr=S.trees.find(t=>t.id===UI.treeId)||S.trees[0],P=[{id:'go
   for(let i=0;i<P.length;i++)for(let j=i+1;j<P.length;j++)if(Math.abs(P[i].x-P[j].x)<96&&Math.abs(P[i].y-P[j].y)<100)overlap++;
   for(const n of tr.nodes){const par=n.parentId?tr.nodes.find(m=>m.id===n.parentId):{y:tr.gy};if(!(n.y>par.y))above++}
   return{w:Math.max(...xs)-Math.min(...xs),overlap,above,n:tr.nodes.length,stored:tr.nodes.filter(n=>'wrap' in n).length,rails:[...document.querySelectorAll('.tlink')].filter(e=>/H/.test(e.getAttribute('d'))).length}};
-(async()=>{const b=await chromium.launch(),srv=await H.serve(8765),errs=[];const URL='http://localhost:8765/';
+(async()=>{const b=await chromium.launch(),srv=await H.serve(),errs=[];const URL=H.URL;
   for(const ph of [true,false]){const tag=ph?'phone':'desktop';
     const p=await H.device(b,H.makeDB(),ph?{errs,signedIn:true,w:390,h:844,touch:true,scale:2}:{errs,signedIn:true,w:1280,h:860});await p.goto(URL);await wait(700);
     await p.evaluate(()=>{S.trees=[];save();UI.view='tree';UI.treeId=null;render()});await wait(200);

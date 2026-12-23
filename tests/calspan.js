@@ -5,20 +5,20 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const sp=__dirname;
 (async()=>{const b=await chromium.launch(),srv=await H.serve(),errs=[];
   for(const ph of [false,true]){const tag=ph?'phone':'desktop';
     const p=await H.device(b,H.makeDB(),ph?{errs,signedIn:true,w:390,h:844,touch:true,scale:2}:{errs,signedIn:true,w:1280,h:860});await p.goto(H.URL);await wait(900);
-    await p.evaluate(()=>{S.events=[{id:'one',title:'Dentist',date:dkey(),start:600,end:660}];save();UI.view='cal';setCalView('week');render()});await wait(300);
-    const plan=async text=>{await p.evaluate(()=>{planAt({date:dkey()})});await wait(300);await p.fill('.cmp-name',text);await wait(200)};
-    const save=async()=>{await p.keyboard.press('Enter');await wait(400);if(await p.locator('.cmp').count())await p.keyboard.press('Escape');await wait(200)};
+    await p.evaluate(()=>{S.settings.dayFrame=1;S.events=[{id:'one',title:'Dentist',date:dkey(),start:600,end:660}];save();UI.view='cal';setCalView('week');render()});await wait(300);
+    const plan=async text=>{await p.evaluate(()=>{openPlan({date:dkey()})});await wait(300);await p.fill('.cmp-name',text);await wait(200)};
+    const save=async()=>{await p.keyboard.press('Enter');await wait(400)};
     const ev=t=>p.evaluate(t=>{const e=S.events.find(x=>x.title===t);return e&&{date:e.date,span:e.span||1,allDay:!!e.allDay,start:e.start,end:e.end,rep:e.rep||null}},t);
     // ---- typed all-day range
     await plan('Trip to Lisbon dec 22-26');
-    const chip=await p.textContent('.cmp-chip[data-k=date]');ok(/Dec 22 → Dec 26/.test(chip),tag+': typing "dec 22-26" → date chip "Dec 22 → Dec 26" ('+chip.trim()+')');
+    const chip=await p.textContent('.pe [data-x=date] span');ok(/Dec 22 → Dec 26/.test(chip),tag+': typing "dec 22-26" → date chip "Dec 22 → Dec 26" ('+chip.trim()+')');
     await save();const trip=await ev('Trip to Lisbon');
     ok(trip&&trip.date.endsWith('-12-22')&&trip.span===5&&trip.allDay,tag+': saved as one all-day block over 5 days '+JSON.stringify(trip));
     // ---- week view: one bar across Mon-Fri
     await p.evaluate(d=>{UI.calDate=d;setCalView('week');render()},trip.date);await wait(300);
-    const wb=await p.$$eval('.cv-allrow .cv-span',l=>l.map(x=>[x.textContent,x.style.gridColumn]));
+    const wb=await p.$$eval('.pw-all .cv-span',l=>l.map(x=>[x.textContent,x.style.gridColumn]));
     ok(wb.length===1&&/Trip to Lisbon/.test(wb[0][0])&&/span 5/.test(wb[0][1]),tag+': week view shows one bar over 5 days '+JSON.stringify(wb));
-    ok(await p.locator('.cv-col .cv-ev',{hasText:'Trip'}).count()===0,'...and not as a block in the hour grid');
+    ok(await p.locator('.pw-col .pw-ev',{hasText:'Trip'}).count()===0,'...and not as a block in the hour grid');
     // ---- a range across a week break, month view
     await plan('Holidays dec 26 - jan 2');await save();const hol=await ev('Holidays');
     ok(hol&&hol.span===8&&hol.date.endsWith('-12-26'),tag+': "dec 26 - jan 2" → 8 days '+JSON.stringify(hol));
@@ -33,20 +33,20 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const sp=__dirname;
     ok(await p.evaluate(d=>{const b=document.querySelector(`.cv-year [data-v="${d}"]`);return b&&/n\d/.test(b.className)},trip.date.slice(0,8)+'24'),tag+': year view marks the middle day of a span');
     // ---- Starts / Ends in the date menu
     await p.evaluate(()=>{setCalView('week');render()});await plan('Course');
-    await p.click('.cmp-chip[data-k=date]');await wait(250);await p.click('[data-se=end]');await wait(200);
-    const start=await p.evaluate(()=>cmpVals(CX).due),end3=await p.evaluate(s=>addDays(s,2),start);
+    await p.click('.pe [data-x=date]');await wait(250);await p.click('[data-se=end]');await wait(200);
+    const start=await p.evaluate(()=>cmpVals(PE).due),end3=await p.evaluate(s=>addDays(s,2),start);
     await p.click(`.mcal-g [data-day="${end3}"]`);await wait(250);
-    ok(/→/.test(await p.textContent('.cmp-chip[data-k=date]'))&&await p.evaluate(()=>cmpVals(CX).span)===3,tag+': Ends in the date menu sets the last day (3 days)');
-    await p.click('.cmp-chip[data-k=date]');await wait(250);await p.click('[data-se=end]');await wait(200);
+    ok(/→/.test(await p.textContent('.pe [data-x=date] span'))&&await p.evaluate(()=>cmpVals(PE).span)===3,tag+': Ends in the date menu sets the last day (3 days)');
+    await p.click('.pe [data-x=date]');await wait(250);await p.click('[data-se=end]');await wait(200);
     const before=await p.evaluate(s=>addDays(s,-1),start);
     if(await p.locator(`.mcal-g [data-day="${before}"]`).count()){await p.click(`.mcal-g [data-day="${before}"]`);await wait(250);
-      ok(await p.evaluate(b=>{const v=cmpVals(CX);return v.due===b&&v.span===1},before),tag+': an end before the start moves the start there')}
-    await p.keyboard.press('Escape');await wait(150);if(await p.locator('.cmp').count())await p.keyboard.press('Escape');await wait(200);
+      ok(await p.evaluate(b=>{const v=cmpVals(PE);return v.due===b&&v.span===1},before),tag+': an end before the start moves the start there')}
+    await p.keyboard.press('Escape');await wait(300);
     // ---- timed span
     await plan('Retreat fri 6pm to sun 2pm');await save();const rt=await ev('Retreat');
     ok(rt&&rt.span===3&&!rt.allDay&&rt.start===1080&&rt.end===840,tag+': "fri 6pm to sun 2pm" → 3 days, 6pm to 2pm '+JSON.stringify(rt));
     await p.evaluate(d=>{UI.calDate=d;setCalView('week');render()},rt.date);await wait(250);
-    ok(/6pm → Sun 2pm/.test(await p.textContent('.cv-allrow')),tag+': its bar reads "6pm → Sun 2pm"');
+    ok(/6pm → Sun 2pm/.test(await p.textContent('.pw-all')),tag+': its bar reads "6pm → Sun 2pm"');
     const rem=await p.evaluate(()=>{S.settings.remind={...(S.settings.remind||{}),blocks:'0'};return buildSchedule(Date.now()).filter(i=>/Retreat/.test(i.title)).length});
     ok(rem===1,tag+': it gets one reminder, at the start ('+rem+')');
     // ---- "for 3 days" and a repeating span
@@ -57,7 +57,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const sp=__dirname;
     ok(await p.evaluate(()=>occurrences('2027-02-06','2027-02-06').some(o=>o.e.id==='rp')),'a span that started earlier still shows on its middle day');
     // ---- the one-day block is unchanged
     await p.evaluate(()=>{UI.calDate=dkey();setCalView('week');render()});await wait(250);
-    ok(await p.locator('.cv-col .cv-ev',{hasText:'Dentist'}).count()===1,tag+': a one-day timed block is still a block in the hour grid');
+    ok(await p.locator('.pw-col .pw-ev',{hasText:'Dentist'}).count()===1,tag+': a one-day timed block is still a block in the hour grid');
     if(ph)await p.screenshot({path:sp+'/calspan-week-phone.png'});
     // ---- drag a bar 2 days in month view (mouse), then Undo
     if(!ph){await p.evaluate(d=>{UI.calDate=d;setCalView('month');render()},trip.date);await wait(300);

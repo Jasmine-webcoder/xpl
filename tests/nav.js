@@ -34,7 +34,7 @@ const t2=await p.evaluate(()=>{const f=document.querySelector('#fab');return f?f
 ok(t2&&t2.includes('Add habit'),'FAB tooltip on home page mentions habit');
 await p.click('#tabs [data-v=cal]');await wait(300);
 const t3=await p.evaluate(()=>{const f=document.querySelector('#fab');return f?f.getAttribute('title'):null;});
-ok(t3&&t3.includes('Plan a block'),'FAB tooltip on cal page mentions block');
+ok(t3&&t3.includes('Plan a task'),'FAB tooltip on cal page mentions a task');
 
 // ---- back button hidden on home --------------------------------------------
 await p.evaluate(()=>{UI.hist=[];UI.view='home';render();window.scrollTo(0,0)});await wait(300);

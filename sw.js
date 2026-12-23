@@ -1,7 +1,7 @@
 // Offline cache for XP Life. The version lives in version.js: bump it there when you change files.
 importScripts('version.js');
 const VERSION = self.APP_VERSION;
-const FILES = ['./', 'index.html', 'version.js', 'styles.css', 'cloud.js', 'sync.js', 'sound.js', 'import.js', 'pets-art.js', 'pets.js', 'emoji.json', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'fonts/TwemojiCountryFlags.woff2', 'fonts/ArcadeClassic.ttf', 'fonts/DotGothic16.woff2', 'fonts/PixelifySans-400.woff2', 'fonts/PixelifySans-600.woff2'];
+const FILES = ['./', 'index.html', 'version.js', 'styles.css', 'cloud.js', 'sync.js', 'sound.js', 'import.js', 'pets-art.js', 'pets.js', 'planner.js', 'emoji.json', 'manifest.json', 'icon.svg', 'icon-192.png', 'icon-512.png', 'fonts/TwemojiCountryFlags.woff2', 'fonts/ArcadeClassic.ttf', 'fonts/DotGothic16.woff2', 'fonts/PixelifySans-400.woff2', 'fonts/PixelifySans-600.woff2'];
 const SDK = ['app', 'auth', 'firestore'].map(n => `https://www.gstatic.com/firebasejs/11.0.2/firebase-${n}.js`);
 
 self.addEventListener('install', e => {

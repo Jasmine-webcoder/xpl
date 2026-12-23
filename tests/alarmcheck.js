@@ -1,7 +1,7 @@
 const {chromium}=require('playwright');const H=require('./harness');
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};const wait=ms=>new Promise(r=>setTimeout(r,ms));
-(async()=>{const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']}),srv=await H.serve(8796),db=H.makeDB(),errs=[];
-const p=await H.device(b,db,{errs,signedIn:true,w:420,h:900});await p.goto('http://localhost:8796/');await wait(800);
+(async()=>{const b=await chromium.launch({args:['--autoplay-policy=no-user-gesture-required']}),srv=await H.serve(),db=H.makeDB(),errs=[];
+const p=await H.device(b,db,{errs,signedIn:true,w:420,h:900});await p.goto(H.URL);await wait(800);
 ok(await p.evaluate(()=>S.settings.alarmWork==='arcade'&&S.settings.alarmBreak==='chime'&&S.settings.volume===70),'defaults: Level up for focus, Chime for breaks, 70%');
 await p.evaluate(()=>{window.__played=[];const real=playAlarm;window.playAlarm=(id,o={})=>{__played.push([id,o.preview?'preview':'alarm',o.volume]);real(id,o)}});
 await p.evaluate(()=>settingsSheet());await wait(200);

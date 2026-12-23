@@ -11,7 +11,7 @@ const PLAN=`${CSS}<h1>Learn Piano</h1><p>This plan covers the basics first and t
 // Typed bullets (• and –) with a long item that wraps to a second line.
 const TYPED=`${CSS}<h1>Running</h1><div style="width:220px">${['• Easy runs three times a week to build up a base 30h','• Hills','<span style="padding-left:24px">– Short hill repeats</span>'].map(t=>`<p style="padding-left:14px;text-indent:-14px;margin:4px 0">${t}</p>`).join('')}</div>`;
 const BOOK=`${CSS}<h1>Cooking</h1><h2>Knife skills</h2><h3>Dicing</h3><p>Cut evenly.</p><h3>Julienne</h3><p>Thin strips.</p><h2>Baking</h2><h3>Bread</h3><p>Knead well.</p>`;
-(async()=>{const b=await chromium.launch(),srv=await H.serve(8765),errs=[];const URL='http://localhost:8765/';
+(async()=>{const b=await chromium.launch(),srv=await H.serve(),errs=[];const URL=H.URL;
   const mk=await b.newPage();const pdf=async(html,o={})=>{await mk.setContent(html);return mk.pdf({format:'A4',...o})};
   const plan=await pdf(PLAN,{displayHeaderFooter:true,headerTemplate:'<div style="font-size:9px;width:100%;text-align:center">My study notes</div>',footerTemplate:'<div style="font-size:9px;width:100%;text-align:center"><span class="pageNumber"></span></div>',margin:{top:'60px',bottom:'60px'}});
   const book=await pdf(BOOK,{outline:true,tagged:true});

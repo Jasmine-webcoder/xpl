@@ -4,6 +4,7 @@ XP Life is a game-style habit tracker: a focus timer, daily habits, skills with 
 
 ## The code
 - It's a vanilla JS PWA with no framework and no build step for the website. Almost all the app is in `index.html` (logic and markup) and `styles.css`.
+  - `planner.js` is the Calendar page: the day timeline, week, month and year, the slide-up editor, dragging, the inbox, Replan, energy. Its file header describes the data. Planned tasks are `S.events`; ticks go through the `plan` kind in `DayLog`. It loads before the main script, so its top level can't use `S`, `UI` or other globals.
   - `sw.js` is the offline service worker.
   - `cloud.js` handles sign-in and sync (Firebase).
   - `version.js` holds the version number.
@@ -34,12 +35,12 @@ XP Life is a game-style habit tracker: a focus timer, daily habits, skills with 
   npm install
   npx playwright install chromium
   ```
-- **Run the suite:** `npm test` (that's `runall.js`). It runs every test in turn, writes one line per test to `tests/reg.txt`, and ends with "ALL TESTS PASSED" or "TESTS FAILED", exiting nonzero when anything fails or crashes.
+- **Run the suite:** `npm test` (that's `runall.js`). It runs every test, three at a time (`JOBS=1 npm test` for one by one), writes one line per test to `tests/reg.txt`, and ends with "ALL TESTS PASSED" or "TESTS FAILED", exiting nonzero when anything fails or crashes.
 - **Skipped unless you ask:**
   - `test4` talks to the live Firebase SDK and only runs with `LIVE=1 npm test`.
   - `nativecheck` and `livecheck` need `native/www`, made with `cd native && npm ci && node build.mjs`. Without it they're skipped.
 - **Run one test:** `node <name>.js`.
-- `harness.js` serves the repo on port 8765 and gives each test a fake signed-in device (`H.device(browser, H.makeDB(), {signedIn, w, h, touch, ...})`). Run tests one at a time, because they share that port.
+- `harness.js` serves the repo on port 8765 (or `TEST_PORT`) and gives each test a fake signed-in device (`H.device(browser, H.makeDB(), {signedIn, w, h, touch, ...})`). If you start tests yourself side by side, give each its own `TEST_PORT`.
 
 ## Working with the owner
 - Answer short and in plain language.

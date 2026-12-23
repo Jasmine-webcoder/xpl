@@ -1,6 +1,6 @@
 // v42 pet: core functions only, stat bars, sprite animation; v71: the pet is there from a fresh start and after Reset all.
 const {chromium}=require('playwright');const H=require('./harness');
-(async()=>{const srv=await H.serve(8765);const b=await chromium.launch();let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
+(async()=>{const srv=await H.serve();const b=await chromium.launch();let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
  const db=H.makeDB(),errs=[];const p=await H.device(b,db,{signedIn:true,errs,scale:2});await p.goto(H.URL);await p.waitForTimeout(1500);await p.evaluate(()=>{S.settings.pet={bed:0,wake:0};save()});
  // v71: the pet is there from a fresh start, with no focus time logged
  ok(await p.evaluate(()=>/A mystery egg is waiting/.test(document.querySelector('.pet-card.pet-new')?.textContent||'')),'fresh account: Home shows "A mystery egg is waiting"');

@@ -1,5 +1,5 @@
 const {chromium}=require('playwright');const H=require('./harness');
-(async()=>{const srv=await H.serve(8765);const b=await chromium.launch();let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
+(async()=>{const srv=await H.serve();const b=await chromium.launch();let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
  // 1. Brand-new account: gate -> sign in -> popup
  {const db=H.makeDB(),errs=[];const p=await H.device(b,db,{errs,welcome:true});await p.goto(H.URL);await p.waitForSelector('#gate');
   await p.fill('[data-form=signin] [name=email]','me@test.com');await p.fill('[data-form=signin] [name=password]','pw123456');await p.click('[data-form=signin] button');

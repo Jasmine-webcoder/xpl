@@ -2,7 +2,8 @@
 const http=require('http'),fs=require('fs'),path=require('path');
 const ROOT=process.env.XROOT||require('path').resolve(__dirname,'..');
 const MIME={'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.woff2':'font/woff2','.md':'text/markdown'};
-function serve(port=8765){return new Promise(r=>{const s=http.createServer((q,res)=>{let f=decodeURIComponent(q.url.split('?')[0]);if(f==='/')f='/index.html';
+const PORT=Number(process.env.TEST_PORT)||8765;
+function serve(port=PORT){return new Promise(r=>{const s=http.createServer((q,res)=>{let f=decodeURIComponent(q.url.split('?')[0]);if(f==='/')f='/index.html';
   const p=path.join(ROOT,f);fs.readFile(p,(e,d)=>{if(e){res.writeHead(404);return res.end()}res.writeHead(200,{'Content-Type':MIME[path.extname(p)]||'application/octet-stream'});res.end(d)})});s.listen(port,()=>r(s))})}
 const MOCK=`const call=(op,...a)=>window.__db(op,...a);
 let user=null;try{user=JSON.parse(localStorage.getItem('__mockuser'))}catch(e){}
@@ -37,8 +38,8 @@ async function device(browser,db,{w=390,h=844,signedIn=false,errs=[],touch=false
       for(const pg of db.pages)if(pg!==src.page&&!db.offline.has(pg))pg.evaluate(([c,v])=>window.__fireWatch&&window.__fireWatch(c,v),[x.core,ver]).catch(()=>{});return ver}});
   if(signedIn)await ctx.addInitScript(()=>{if(!localStorage.getItem('__init')){localStorage.setItem('__init','1');localStorage.setItem('__mockuser',JSON.stringify({uid:'u1',email:'me@test.com'}));localStorage.setItem('questly.sync',JSON.stringify({uid:'u1',email:'me@test.com',lastUid:'u1',syncedAt:0}))}});
   // Older tests start brand-new accounts; close the first sign-in popups (theme, habits, tour) for them.
-  if(!welcome)await ctx.addInitScript(()=>{new MutationObserver(()=>{for(const q of ['.th-welcome','.hw-row']){const g=document.querySelector(q);if(g){const bd=g.closest('.backdrop');if(bd)bd.remove()}}document.querySelectorAll('.tour,.tour-ring').forEach(e=>e.remove())}).observe(document,{childList:true,subtree:true})});
+  if(!welcome)await ctx.addInitScript(()=>{new MutationObserver(()=>{for(const q of ['.th-welcome','.hw-row','.pl-frame']){const g=document.querySelector(q);if(g){const bd=g.closest('.backdrop');if(bd)bd.remove()}}document.querySelectorAll('.tour,.tour-ring').forEach(e=>e.remove())}).observe(document,{childList:true,subtree:true})});
   const p=await ctx.newPage();db.pages.add(p);
   p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});p.on('dialog',d=>d.accept());
   return p}
-module.exports={serve,makeDB,device,URL:'http://localhost:8765/'};
+module.exports={serve,makeDB,device,URL:`http://localhost:${PORT}/`};

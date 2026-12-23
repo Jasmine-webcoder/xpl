@@ -1,6 +1,6 @@
 // v43: no scold, petting, hunger + feelings on the pet, Personal rewards, Skills page, tree edit keeps its menu
 const {chromium}=require('playwright');const H=require('./harness');
-(async()=>{const srv=await H.serve(8765);const b=await chromium.launch();let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
+(async()=>{const srv=await H.serve();const b=await chromium.launch();let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  for(const [w,h,n] of [[390,844,'phone'],[1280,800,'desk']]){const db=H.makeDB(),errs=[];const p=await H.device(b,db,{signedIn:true,errs,w,h});await p.goto(H.URL);await wait(1200);
   await p.evaluate(()=>{S.settings.pet={bed:0,wake:0};S.skills[0].minutes=60;S.petSeen=1;S.pet=newPet('kit','Pip');S.pet.hatched=Date.now()-5*864e5;S.pet.xp=400;save();UI.view='pet';render()});await wait(300);

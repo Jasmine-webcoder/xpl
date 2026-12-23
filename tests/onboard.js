@@ -1,6 +1,6 @@
 // First sign-in: theme → 3 habits → 5-step tour (phone + desktop), plus skip paths.
 const {chromium}=require('playwright');const H=require('./harness');
-(async()=>{const srv=await H.serve(8765);const b=await chromium.launch();let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
+(async()=>{const srv=await H.serve();const b=await chromium.launch();let fails=0;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
  for(const [w,h,n] of [[390,844,'phone'],[1280,800,'desk']]){const db=H.makeDB(),errs=[];const p=await H.device(b,db,{signedIn:true,errs,w,h,welcome:true,scale:2});await p.goto(H.URL);
   await p.waitForSelector('.th-welcome',{timeout:4000});await p.click('.sheet .btn[value=ok]');
   await p.waitForSelector('.hw-row',{timeout:3000}).catch(()=>{});ok(await p.$('.hw-row'),n+': habits step follows the theme');
