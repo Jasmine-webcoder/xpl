@@ -25,6 +25,7 @@ XP Life is a game-style habit tracker: a focus timer, daily habits, skills with 
    ```
    - If the iPhone job gets cancelled because no Mac is free, add `-f ios_mac=macos-15-intel`.
    - To rebuild only one platform, set the others to false (`-f android=false` and so on).
+   - **While the repo is private**, GitHub gives only 2,000 free Actions minutes a month, and an app build uses about 50–60 of them (Mac minutes count 10×, Windows 2×). So run Build apps only when the owner asks for an app update, or once after a batch of changes, not after every push. The website deploy runs on every push and costs about a minute. Check with `gh api repos/Jasmine-webcoder/Habit-Tracker -q .private`. If jobs fail with "recent account payments have failed or your spending limit needs to be increased", the free minutes are used up: nothing is owed. Builds work again when the month resets, or right away if the owner makes the repo public.
 
 ## Tests
 - **Setup:**
