@@ -794,7 +794,6 @@ function render(){applyTheme();petTick();
   updateTimerUI();
   renderFloat();
   cmpMount(cf);fabUpdate();
-  if(!petUnlocked()&&loggedMin()>=PET_UNLOCK_MIN&&!UI.surpT)UI.surpT=setTimeout(()=>{UI.surpT=0;petSurprise()},1600);
 }
 // The header and the bottom tab bar's real heights (CSS uses them so pages end inside the window).
 function measureBars(){const h=$('#hdr'),t=$('#tabs'),r=document.documentElement.style;if(h)r.setProperty('--hdr-h',h.offsetHeight+'px');
@@ -1147,17 +1146,8 @@ const petItem=id=>PET_ITEMS.find(i=>i.id===id);
 const PS=()=>Object.assign({strict:false,die:7,bed:1380,wake:420,paused:false,remind:true},(S.settings&&S.settings.pet)||{});
 const petBag=()=>S.petBag||(S.petBag={});
 // The pet is a surprise: it stays hidden until 15 minutes of time are logged, then an egg turns up
-const PET_UNLOCK_MIN=15,loggedMin=()=>S.skills.reduce((a,s)=>a+(s.minutes||0),0);
-// "Seen" is also kept per device and account: two devices can show the surprise at once, and a synced save from both would clash.
-const petSeenKey=()=>'xplife.petSeen.'+((typeof SY!=='undefined'&&SY.uid)||'local');
-const petSeenHere=()=>{try{return!!localStorage.getItem(petSeenKey())}catch(e){return false}};
-const petUnlocked=()=>!!(S.pet||(S.petAlbum||[]).length||S.petSeen||petSeenHere());
-function petSurprise(){if(!UI.booted||petUnlocked()||loggedMin()<PET_UNLOCK_MIN||document.querySelector('.backdrop'))return;
-  S.petSeen=Date.now();persistLocal();try{localStorage.setItem(petSeenKey(),'1')}catch(e){}petSound('hatch');   // no save(): it rides along with the next synced change
-  sheet(`<div class="pet-surp">${petFig(null,{size:128,mood:'egg'})}<h3>An egg turned up!</h3>
-    <p class="muted">Your first ${PET_UNLOCK_MIN} minutes woke something up: a mystery egg. It hatches into a Honkai: Star Rail cat cake or chimera that grows while you focus.</p></div>
-    <div class="acts"><button class="btn ghost" value="later">Later</button><button class="btn" value="ok">See your egg</button></div>`,
-    (fd,sub)=>{if(!sub||sub.value!=='later')UI.view='pet';render();window.scrollTo(0,0)})}
+// The pet is always there, from a fresh start on (and after Reset all): take a mystery egg any time.
+const petUnlocked=()=>true;
 function petMigrate(){if(!S||S.petV>=2)return;let g=0;const b=S.petBag||{},o=S.petOwned||{};
   for(const k of ['berry','cake','feather'])if(b[k]>0){g+=b[k]*PET_RETIRED[k];delete b[k]}
   if(o.ball)g+=PET_RETIRED.ball;for(const k of [...(o.hats||[]),...(o.rooms||[])])g+=PET_RETIRED[k]||0;
@@ -1430,7 +1420,7 @@ function petNeeds(p){const st=PS(),now=Date.now(),asleep=!st.paused&&petAsleep(n
 
 /* Home: the pet under the timer */
 function petCard(){const p=S.pet;if(!petUnlocked())return'';
-  if(!p)return`<button type="button" class="card pet-card pet-new" data-act="tab" data-v="pet">${petFig(null,{size:64,mood:'egg'})}<span class="pc-main"><b>An egg is waiting</b><small>Pick your pet and give it a name.</small></span><span class="pc-go">›</span></button>`;
+  if(!p)return`<button type="button" class="card pet-card pet-new" data-act="tab" data-v="pet">${petFig(null,{size:64,mood:'egg'})}<span class="pc-main"><b>A mystery egg is waiting</b><small>Take it, then focus to hatch it.</small></span><span class="pc-go">›</span></button>`;
   if(p.dead)return`<button type="button" class="card pet-card" data-act="tab" data-v="pet">${petFig(p,{size:56})}<span class="pc-main"><b>${esc(p.name)} passed away</b><small>Tap to remember them, or hatch a new egg.</small></span><span class="pc-go">›</span></button>`;
   const L=petLevel(p.xp),left=petDaysLeft(p),nd=petNeeds(p);
   return`<button type="button" class="card pet-card" data-act="tab" data-v="pet" aria-label="${esc(p.name)}${nd.length?`, ${nd.join(', ')}`:''}: open the pet room"><span class="pc-fig">${petFig(p,{size:64})}${p.poop?`<img class="pc-poop" src="${sprite('💩')}" alt="">`:''}</span>
@@ -2403,7 +2393,9 @@ function findTokens(text,kinds){const out=[],t=dkey();
   if(kinds.includes('dur'))run('for\\s+(\\d{1,3}(?:[.,]\\d{1,2})?)\\s?(m|min|mins|minutes?|h|hr|hrs|hours?)','dur',g=>{const n=parseFloat(g[1].replace(',','.')),m=Math.round(/^h/i.test(g[2])?n*60:n);return m>=5&&m<=1440?m:null});
   if(kinds.includes('span')){const T='(\\d{1,2})(?::(\\d{2}))?\\s?(am|pm)',TO='\\s*(?:-|–|to|until|till|→)\\s*',D=`(?:${RX_MO}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?|${RX_WD}|today|tomorrow|tmr)`;
     run(`(${D})\\s+(?:at\\s+)?${T}${TO}(${D})\\s+(?:at\\s+)?${T}`,'span',g=>{const a=spanDay(g[1],t),b=a&&spanDay(g[5],t,a),s=toMin(g[2],g[3],g[4]),e=toMin(g[6],g[7],g[8]);return s==null||e==null?null:spanTok(a,b,{s,e})});   // fri 6pm to sun 2pm
-    run(`(${RX_MO})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?${TO}(?:(${RX_MO})\\.?\\s+)?(\\d{1,2})(?:st|nd|rd|th)?`,'span',g=>{const a=(mdDate(g[1],g[2],null,t)||{}).due,b=a&&(mdDate(g[3]||g[1],g[4],null,a)||{}).due;return spanTok(a,b)});   // dec 22-26, dec 30 - jan 2
+    run(`(${RX_MO})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?${TO}(?:(${RX_MO})\\.?\\s+)?(\\d{1,2})(?:st|nd|rd|th)?`,'span',g=>{const y0=parseKey(t).getFullYear()+'-01-01',a0=(mdDate(g[1],g[2],null,y0)||{}).due,b0=a0&&(mdDate(g[3]||g[1],g[4],null,a0)||{}).due;
+      if(a0&&b0&&a0<t&&b0>=t)return spanTok(a0,b0);   // under way now (dec 22-26 on dec 23): this year, not next
+      const a=(mdDate(g[1],g[2],null,t)||{}).due,b=a&&(mdDate(g[3]||g[1],g[4],null,a)||{}).due;return spanTok(a,b)});   // dec 22-26, dec 30 - jan 2
     run(`(${RX_WD})${TO}(${RX_WD})`,'span',g=>{const a=nextWday(t,wdIdx(g[1]),true);return spanTok(a,nextWday(a,wdIdx(g[2]),true))});   // fri to sun
     run('for\\s+(\\d{1,3}|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\\s+(day|week)s?','span',g=>{const n=(/^\d+$/.test(g[1])?Number(g[1]):NUMW[g[1].toLowerCase()])*(/^w/i.test(g[2])?7:1);return n>=2&&n<=366?{span:n}:null})}   // for 3 days
   if(kinds.includes('hours'))run('(\\d{1,5}(?:[.,]\\d)?)\\s?(?:h|hr|hrs|hour|hours)','hours',g=>{const h=Math.round(parseFloat(g[1].replace(',','.'))*2)/2;return h>=.5&&h<=10000?h:null});

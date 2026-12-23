@@ -68,6 +68,12 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));const sp=__dirname;
       ok(/2 days later/.test(await p.textContent('#utoast')),'the toast says "2 days later"');
       await p.click('#utoast button');await wait(300);ok((await ev('Trip to Lisbon')).date===trip.date,'Undo puts it back');
       await p.evaluate(d=>{UI.calDate=d;setCalView('week');render()},trip.date);await wait(300);await p.screenshot({path:sp+'/calspan-week.png'})}
+    if(!ph){   // v71: a typed span that's under way stays this year (on Dec 23, "dec 22-26" is this week, not next year)
+      const r=await p.evaluate(()=>{const R=Date,at=(...a)=>new R(...a);window.Date=class extends R{constructor(...a){a.length?super(...a):super(2026,11,23,10)}static now(){return at(2026,11,23,10).getTime()}};
+        const tok=t=>{const x=findTokens(t,['span']).find(o=>o.v&&o.v.span);return x&&x.v.due+'+'+x.v.span},out=[tok('trip dec 22-26'),tok('trip dec 10-12'),tok('trip dec 30 - jan 2')];window.Date=R;return out});
+      ok(r[0]==='2026-12-22+5','on Dec 23, "dec 22-26" (under way) stays this year: '+r[0]);
+      ok(r[1]==='2027-12-10+3','on Dec 23, "dec 10-12" (over) means next year: '+r[1]);
+      ok(r[2]==='2026-12-30+4','on Dec 23, "dec 30 - jan 2" runs into next January: '+r[2])}
     await p.context().close()}
   ok(errs.length===0,'no page errors '+errs.join(' | '));
   await b.close();srv.close()})().catch(e=>{console.error(e);process.exit(1)});
