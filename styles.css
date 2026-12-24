@@ -1589,7 +1589,8 @@ div.pc-warn{margin-top:10px;font-size:.85rem;text-align:center}
 .pet-room{position:relative;overflow:hidden;background:radial-gradient(120% 80% at 50% 100%,rgba(var(--acc),.22),transparent 70%),var(--card)}
 .pet-room.lights-off::after{content:"";position:absolute;inset:0;background:rgba(3,2,10,.62);pointer-events:none}
 .pr-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pr-top b{font-size:1.1rem}
-.pr-stage{position:relative;display:flex;justify-content:center;align-items:flex-end;min-height:176px;padding:10px 0 14px;margin:0 -16px;background:linear-gradient(to top,rgba(var(--tint),.07) 0 14px,rgba(var(--tint),.16) 14px 16px,transparent 16px)}
+.pr-stage{position:relative;display:flex;justify-content:center;align-items:flex-end;min-height:176px;padding:10px 0 14px;margin:0 -16px;--floor:84px;
+  background:linear-gradient(to top,rgba(var(--tint),.13),rgba(var(--tint),.06) calc(var(--floor) - 2px),rgba(var(--tint),.18) 0 var(--floor),transparent 0)}   /* the floor reaches up behind the pet: the cake's back edge sits up to 60px above its tail at full size */
 .pr-stage>.pet-fig{z-index:1}
 .pr-hint{margin-top:8px;text-align:center;font-size:.8rem;color:var(--muted)}
 .zzz{position:absolute;right:24%;top:18px;color:var(--muted);font-weight:700;z-index:2}.zzz i{font-style:normal;font-size:1.3em}

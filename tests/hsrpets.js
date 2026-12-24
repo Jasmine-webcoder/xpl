@@ -71,6 +71,12 @@ const PH={signedIn:true,w:390,h:844,touch:true,scale:2},DT={signedIn:true,w:1280
     // growth, forms, and everything inside the room
     const sz=await p.evaluate(()=>[20,300,900,3000].map(xp=>{S.pet.xp=xp;S.pet.form=null;render();const e=document.querySelector('.pr-stage .cake').getBoundingClientRect(),f=document.querySelector('.pr-stage .pet-fig').getBoundingClientRect(),r=document.querySelector('.pet-room').getBoundingClientRect();return{st:petStage(S.pet),w:Math.round(e.width),low:Math.abs(e.bottom-f.bottom)<4,fits:f.left>=r.left&&f.right<=r.right}}));
     ok(sz.map(s=>s.st).join()==='1,2,3,4'&&sz.every((s,i)=>!i||s.w>sz[i-1].w)&&sz.every(s=>s.low&&s.fits),'it grows from Baby to Adult, standing on the ground: '+sz.map(s=>s.w).join(' → ')+' px');
+    // every cake, at every size, sits on the floor: all of its bottom edge is below the floor's back line
+    const fl=await p.evaluate(async()=>{const bad=[];for(const k of HSR_KEYS){const A=HSR_ART[k],n=A.n,im=new Image();im.src=A.u;await im.decode();const c=document.createElement('canvas');c.width=c.height=n;const x=c.getContext('2d');x.drawImage(im,0,0);const d=x.getImageData(0,0,n,n).data;
+        let up=0;for(let X=Math.round(n*.1);X<n*.92;X++)for(let y=n-1;y>=0;y--)if(d[(y*n+X)*4+3]){up=Math.max(up,n-1-y);break}
+        for(const xp of [20,300,900,3000]){S.pet.species=k;S.pet.xp=xp;S.pet.form=null;render();const st=document.querySelector('.pr-stage'),e=st.querySelector('.cake'),cs=getComputedStyle(st),foot=parseFloat(cs.paddingBottom)+up/n*e.offsetWidth;
+          if(foot>parseFloat(cs.getPropertyValue('--floor'))-4||parseFloat(cs.getPropertyValue('--floor'))>e.offsetWidth*.6)bad.push(k+' '+xp+' '+foot.toFixed(0))}}S.pet.species='redbean';render();return bad});
+    ok(!fl.length,'every pet sits on the floor, at every age '+fl.join(', '));
     const form=await p.evaluate(()=>['bright','scruffy'].map(f=>{S.pet.form=f;render();const g=document.querySelector('.pr-stage .pet-fig');return[getComputedStyle(g.querySelector('.pet-mv'),'::after').backgroundImage!=='none',getComputedStyle(g.querySelector('.cake')).filter!=='none']}));
     ok(form[0][0]&&!form[0][1]&&!form[1][0]&&form[1][1],'Bright sparkles, Scruffy is dusty');
     await p.evaluate(()=>{S.pet.form=null;render()});await p.click('.pr-stage .pet-fig');await wait(150);
