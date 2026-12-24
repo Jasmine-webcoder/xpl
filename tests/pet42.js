@@ -29,18 +29,18 @@ const {chromium}=require('playwright');const H=require('./harness');
  await p.evaluate(()=>{UI.view='pet';UI.petPanel='feed';render()});await p.click('[data-act=pet-eat][data-v=snack]');ok(await p.evaluate(()=>S.pet.joy===4&&S.pet.weight===7),'snack: +1 joy, +2 weight');
  await p.screenshot({path:'p42_room.png'});
  // sprite animates
- const anim=await p.$eval('.pr-stage .pet-spr',e=>getComputedStyle(e).animationName);ok(anim==='petFrames','sprite frames animate');
+ const anim=await p.$eval('.pr-stage .pet-spr',e=>getComputedStyle(e).animationName);ok(anim==='petBlink','the pet blinks ('+anim+')');
  const walk=await p.evaluate(()=>{S.pet.mood=null;render();const m=document.querySelector('.pr-stage .pet-fig');return m.className});console.log(walk);
  await p.evaluate(()=>{UI.view='home';render()});await p.waitForTimeout(200);ok((await p.$$('.pet-card .sbar.cmp')).length===3,'home card: 3 compact bars');
  await p.screenshot({path:'p42_home.png'});
  // migration refunds retired items
  await p.evaluate(()=>{S.petV=1;S.petBag={berry:2,feather:1,meal:1};S.petOwned={ball:true,hats:['crown'],rooms:['space']};S.gold=0;render()});await p.waitForTimeout(200);
- ok(await p.evaluate(()=>S.gold===2*5+300+25+150+100&&!S.petBag.berry&&!S.petBag.feather&&S.petBag.meal===1&&!S.petOwned&&S.petV===2),'old items refunded once');
+ ok(await p.evaluate(()=>S.gold===2*5+300+25+150+100&&!S.petBag.berry&&!S.petBag.feather&&S.petBag.meal===1&&!S.petOwned&&S.petV===3),'old items refunded once');
  await p.evaluate(()=>render());ok(await p.evaluate(()=>S.gold===585),'refund not repeated');
  ok(errs.length===0,'no errors '+errs.join('|'));
  // Reset all: the pet option stays, with a new egg to take
  {const db2=H.makeDB();const q=await H.device(b,db2,{signedIn:true});await q.goto(H.URL);await q.waitForTimeout(1200);
-  await q.evaluate(()=>{S.pet=newPet('trash','Ash');S.pet.hatched=Date.now();save();render()});
+  await q.evaluate(()=>{S.pet=newPet('gravi','Ash');S.pet.hatched=Date.now();save();render()});
   await q.evaluate(()=>{S=defaultState();save();UI.view='home';render()});await q.waitForTimeout(300);
   ok(await q.$('.pet-card.pet-new'),'after Reset all: Home still shows the waiting egg');
   await q.evaluate(()=>{UI.view='pet';render()});ok(await q.evaluate(()=>UI.view)==='pet'&&await q.$('.egg-mys'),'after Reset all: the Pet page offers a new egg')}

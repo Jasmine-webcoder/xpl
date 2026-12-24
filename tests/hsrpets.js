@@ -1,76 +1,122 @@
-// v65–v68: Honkai: Star Rail cat cakes and chimeras as pets: 45 critters drawn at 32×32 in every stage, mood, frame and form;
-// every eye drawn by the app (open and shut match), chimeras on four legs;
-// mystery eggs that roll one you haven't raised yet and reveal it on hatching; the Collection in the album
+// v75: the pets are the owner's cat cake pictures: three frames each (eyes open, half shut, closed), blinking in the app;
+// mystery eggs, the Collection, and pets whose cake was taken out turn into one that's still here (the same on every device)
 const {chromium}=require('playwright');const H=require('./harness');
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
+const CAKES=['snowcap','redbean','wisteria','gravi'];
+const PH={signedIn:true,w:390,h:844,touch:true,scale:2},DT={signedIn:true,w:1280,h:860};
 (async()=>{const b=await chromium.launch(),srv=await H.serve(),errs=[];
-  // ---- the art
-  const p=await H.device(b,H.makeDB(),{errs,signedIn:true,w:1280,h:860});await p.goto(H.URL);await wait(900);
-  const r=await p.evaluate(()=>{const bad=[],grids={};let n=0;
-    for(const sp of HSR_KEYS){for(const stage of [0,1,2,3,4])for(const form of [null,'bright','scruffy'])for(const mood of Object.keys(HSR_FRAMES))for(const f of new Set(HSR_FRAMES[mood]))for(const crack of stage?[0]:[0,2,4]){
-        const g=hsrDraw(sp,stage,form,mood,crack,f),px=g.filter(Boolean).length;n++;if(g.length!==HSR_N*HSR_N||px<HSR_N*HSR_N*(stage===1?.065:.1))bad.push([sp,stage,form,mood,f,px].join('/'))}
-      grids[sp]=hsrDraw(sp,4,null,'normal',0,'n')}
-    const same=[];for(let i=0;i<HSR_KEYS.length;i++)for(let j=i+1;j<HSR_KEYS.length;j++){const a=grids[HSR_KEYS[i]],c=grids[HSR_KEYS[j]];let d=0;for(let k=0;k<HSR_N*HSR_N;k++)if(a[k]!==c[k])d++;if(d<HSR_N*HSR_N*.054)same.push(HSR_KEYS[i]+'~'+HSR_KEYS[j]+':'+d)}
-    const eggs=new Set(HSR_KEYS.map(k=>petArt(k,0,null,'egg').u));
-    const cakes=HSR_KEYS.filter(k=>HSR[k].t==='cake').length,chims=HSR_KEYS.filter(k=>HSR[k].t==='chim').length;
-    // closed eyes really cover each critter's eyes; the jelly squash and stretch keep it inside the frame
-    const shut=HSR_KEYS.filter(k=>{const o=hsrDraw(k,4,null,'normal',0,'n'),c=hsrDraw(k,4,null,'sleep',0,'n');let d=0;
-      for(const e of HSR_ART[k].e.filter(Boolean))for(let y=Math.floor(e[1]-e[3]);y<=e[1]+e[3];y++)for(let x=Math.floor(e[0]-e[2]);x<=e[0]+e[2];x++)if(o[y*HSR_N+x]!==c[y*HSR_N+x])d++;return d<Math.max(4,HSR_N*HSR_N/460)});
-    const clipped=HSR_KEYS.filter(k=>['q','t','l','r'].some(f=>{const g=hsrDraw(k,4,null,'normal',0,f);const N=HSR_N;for(let y=0;y<N;y++)if(g[y*N]&&g[y*N+N-1])return true;return g.slice(0,N).filter(Boolean).length>30}));
-    // the pictures have no eyes of their own (the app draws them), every eye has a colour, and chimeras stand on four legs (wider than tall)
-    const eyeless=HSR_KEYS.filter(k=>HSR_ART[k].e.some(e=>e&&!/^[0-9a-f]{6}$/.test(e[4])));
-    const feet=g=>{const N=HSR_N;let b=0;g.forEach((c,i)=>{if(c)b=Math.max(b,Math.floor(i/N))});let best=0;for(let y=b-6;y<b;y++){let n=0,on=false;for(let x=0;x<N;x++){const c=!!g[y*N+x];if(c&&!on)n++;on=c}best=Math.max(best,n)}return best};
-    const upright=HSR_KEYS.filter(k=>HSR[k].t==='chim').filter(k=>{const b=HSR_ART[k].b;return !(b==='four-legged picture'||b==='four-legged picture, recoloured')});
-    return{N:HSR_N,eyeless,upright,shut,clipped,n,bad,same,eggs:eggs.size,cakes,chims,kinds:['trash','honey','dumpling','figstew','dux'].map(k=>PET_SP[k].kind),top:petArt('honey',4,null,'normal').top}});
-  ok(r.cakes===28&&r.chims===17,'45 critters: 28 cat cakes and 17 chimeras');
-  ok(r.eyeless.length===0,'every eye has its critter\'s colour '+r.eyeless.join(' '));
-  ok(r.upright.length===0,'every chimera stands on four legs (its official four-legged picture, or General Doe-Eyes recoloured to it) '+r.upright.join(' '));
-  ok(r.bad.length===0,'every critter draws at '+r.N+'×'+r.N+' in every stage, form, mood and frame ('+r.n+' drawings) '+r.bad.slice(0,4).join(' '));
-  ok(r.same.length===0,'every adult looks different '+r.same.slice(0,4).join(' '));
-  ok(r.shut.length===0,'closed eyes cover the eyes on every critter '+r.shut.join(' '));
-  ok(r.clipped.length===0,'the jelly squash, stretch and sway stay inside the frame '+r.clipped.join(' '));
-  ok(/'pets-art\.js'/.test(require('fs').readFileSync(__dirname+'/../sw.js','utf8')),'the pictures (pets-art.js) are in the offline cache');
-  ok(r.eggs===1,'every egg looks the same (a mystery egg gives nothing away)');
-  ok(JSON.stringify(r.kinds)===JSON.stringify(['Cat cake · Trailblazer','Cat cake · Aventurine','Cat cake · Dan Heng','Chimera · Mydei','Chimera · Cerydra']),'each shows its character '+r.kinds.join(', '));
-  ok(r.top>0&&r.top<32,'the art reports its top row in 32-pixel units, for the hunger bubble ('+r.top+')');
-  // ---- mystery eggs: something you haven't raised yet, then anything once you have them all
-  const roll=await p.evaluate(()=>{const keep=HSR_KEYS.slice(0,44);S.petAlbum=keep.map((k,i)=>({id:'a'+i,name:HSR[k].name,species:k,born:1,hatched:2,died:3,cause:'missed',level:1,stage:1,focusMin:0}));S.pet=null;
-    const a=new Set();for(let i=0;i<40;i++)a.add(petRoll());const left=[...a];
-    S.petAlbum.push({id:'z',name:'x',species:HSR_KEYS[44],born:1,hatched:2,died:3,cause:'missed',level:1,stage:1,focusMin:0});const b=new Set();for(let i=0;i<200;i++)b.add(petRoll());return{left,all:b.size}});
-  ok(roll.left.length===1&&roll.left[0]==='sesamepaste','with 44 raised, the egg is always the one left ('+roll.left+')');
-  ok(roll.all>20,'with all 45 raised, it can be any of them ('+roll.all+' different in 200 rolls)');
-  await p.context().close();
-  for(const ph of [true,false]){const tag=ph?'phone':'desktop';
-    const q=await H.device(b,H.makeDB(),ph?{errs,signedIn:true,w:390,h:844,touch:true,scale:2}:{errs,signedIn:true,w:1280,h:860});await q.goto(H.URL);await wait(900);
-    await q.evaluate(()=>{S.petSeen=1;S.petV=2;S.pet=null;S.petAlbum=[{id:'o',name:'Old Pup',species:'pup',born:Date.now()-9e8,hatched:Date.now()-8e8,died:Date.now()-1e8,cause:'missed',level:6,stage:2,focusMin:300},
-      {id:'t',name:'Trash Cake',species:'trash',born:Date.now()-9e8,hatched:Date.now()-8e8,died:Date.now()-2e8,cause:'missed',level:9,stage:2,focusMin:400}];save();UI.view='pet';render()});await wait(300);
-    ok(await q.locator('.egg-mys').count()===1&&/2\/45 collected/.test(await q.textContent('.egg-mys')),tag+': no pet: a mystery egg card, "2/45 collected"');
-    await q.click('[data-act=pet-new]');await wait(300);
-    const egg=await q.evaluate(()=>({sp:S.pet.species,name:S.pet.name,hidden:!document.querySelector('.pet-pg').textContent.includes(PET_SP[S.pet.species].name)}));
-    ok(egg.name==='Mystery egg'&&egg.hidden&&!['trash'].includes(egg.sp),tag+': the egg is a "Mystery egg" and its species stays hidden '+JSON.stringify(egg));
-    await q.evaluate(()=>{petFocus(6,true);document.querySelectorAll('.toast').forEach(t=>t.remove())});await wait(1200);
-    const hat=await q.evaluate(sp=>({name:S.pet.name,auto:S.pet.autoName,cel:[...document.querySelectorAll('.celebrate')].map(e=>e.textContent).join(' ')}),egg.sp);
-    ok(hat.name===await q.evaluate(()=>PET_SP[S.pet.species].name)&&!hat.auto&&/It's .+! \(.+\)/.test(hat.cel),tag+': hatching reveals it and gives it its own name ('+hat.cel+')');
+  const open=async(db,o)=>{const p=await H.device(b,db,{errs,...o});await p.goto(H.URL);await wait(800);await p.evaluate(()=>{S.settings.pet={...PS(),bed:0,wake:0};save()});return p};
+
+  // ---- the frames themselves
+  const partArt=async()=>{const p=await open(H.makeDB(),DT);
+    const r=await p.evaluate(async()=>{const out={};
+      for(const k of HSR_KEYS){const A=HSR_ART[k],im=new Image();im.src=A.u;await im.decode();const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);
+        const n=A.n,f=[0,1,2].map(i=>x.getImageData(i*n,0,n,n).data),bod={l:n,r:0,t:n,b:0};
+        for(let i=0;i<n*n;i++)if(f[0][i*4+3]){const X=i%n,Y=Math.floor(i/n);bod.l=Math.min(bod.l,X);bod.r=Math.max(bod.r,X);bod.t=Math.min(bod.t,Y);bod.b=Math.max(bod.b,Y)}
+        const diff=(a,c)=>{let d=0,same=true,away=0;for(let i=0;i<n*n;i++){if((a[i*4+3]>0)!==(c[i*4+3]>0))same=false;
+          if(Math.abs(a[i*4]-c[i*4])+Math.abs(a[i*4+1]-c[i*4+1])+Math.abs(a[i*4+2]-c[i*4+2])>60){d++;const Y=(Math.floor(i/n)-bod.t)/(bod.b-bod.t);if(Y<.33||Y>.9)away++}}return{d,same,away}};
+        out[k]={w:im.width,h:im.height,n,bod,top:A.top,clear:f[0][3]===0,half:diff(f[0],f[1]),shut:diff(f[0],f[2]),hs:diff(f[1],f[2])}}
+      return{keys:HSR_KEYS,out,names:Object.keys(HSR).length}});
+    ok(r.keys.join()===CAKES.join(),'four pets: '+r.keys.join(', '));
+    ok(r.names===45,'all 45 names stay known, for old album entries');
+    for(const k of r.keys){const o=r.out[k];
+      ok(o.w===3*o.n&&o.h===o.n&&o.clear,k+': three '+o.n+'×'+o.n+' frames on a see-through background');
+      ok([o.half,o.shut,o.hs].every(d=>d.d>200),k+': open, half shut and closed all differ ('+[o.half,o.shut,o.hs].map(d=>d.d).join(', ')+' pixels)');
+      ok([o.half,o.shut].every(d=>d.same&&d.away===0),k+': only the face changes, so nothing else flickers');
+      ok(o.bod.b===o.n-1&&o.bod.l>=0&&o.bod.r<o.n&&Math.abs(o.top-o.bod.t/o.n)<.01,k+': stands on the bottom edge and fits its frame')}
+    ok(/'pets-art\.js'/.test(require('fs').readFileSync(__dirname+'/../sw.js','utf8')),'the pictures are in the offline cache');
+    // the egg gives nothing away; a stone shows for any pet there has ever been
+    const st=await p.evaluate(()=>({egg:petFig({id:'a',species:'gravi',name:'E'}).includes(petStill('egg')),none:petFig(null,{mood:'egg'}).includes(petStill('egg')),
+      stone:Object.keys(PET_SP).every(k=>petFig({id:'a',species:k,name:'E',hatched:1,xp:0,dead:{at:1}}).includes(petStill('dead',0,PET_SP[k].c))),n:Object.keys(PET_SP).length,cr:petStill('egg',4)!==petStill('egg')}));
+    ok(st.egg&&st.none&&st.cr,'every egg looks the same, and cracks');ok(st.stone&&st.n===55,'all '+st.n+' pets there have ever been can still have a stone');
+    // eggs: one you haven't raised yet, then any
+    const roll=await p.evaluate(()=>{const e=k=>({id:k,name:k,species:k,born:1,hatched:2,died:3,cause:'missed',level:1,stage:1,focusMin:0});S.pet=null;S.petAlbum=[e('trash'),e('pup'),...HSR_KEYS.slice(0,3).map(e)];
+      const a=new Set();for(let i=0;i<40;i++)a.add(petRoll());const got=petCollected().size;S.petAlbum.push(e(HSR_KEYS[3]));const c=new Set();for(let i=0;i<200;i++)c.add(petRoll());return{a:[...a],got,c:c.size}});
+    ok(roll.a.join()==='gravi'&&roll.got===3,'with three raised, the egg is always the one left ('+roll.a+'), and removed cakes don\'t count');ok(roll.c===4,'with all four raised, it can be any of them');
+    await p.context().close()};
+
+  // ---- blinking and moods
+  const partMoods=async()=>{const p=await open(H.makeDB(),PH);
+    const setup=()=>p.evaluate(()=>{S.pet=newPet('redbean','Mochi');S.pet.hatched=Date.now()-3*864e5;S.pet.xp=3000;S.petV=3;save();UI.view='pet';UI.petPanel='';render()});await setup();await wait(200);
+    // step through a whole cycle of the blink
+    const seq=await p.evaluate(()=>{const e=document.querySelector('.pr-stage .cake'),a=e.getAnimations()[0];a.pause();const dur=a.effect.getTiming().duration,o=[];let t0=0,last=null;
+      for(let t=0;t<dur;t+=4){a.currentTime=t;const x=getComputedStyle(e).backgroundPositionX;if(x!==last){if(last!==null)o.push([last,t-t0]);last=x;t0=t}}o.push([last,dur-t0]);a.play();return{dur,o}});
+    const N={'0%':'open','50%':'half','100%':'closed'},names=seq.o.map(([x])=>N[x]).join(' ');
+    ok(names==='open half closed half open half closed half open half closed half open','the blink: '+names);
+    const len=seq.o.slice(1,4).reduce((a,x)=>a+x[1],0);ok(len>=150&&len<=300,'one blink takes '+len+' ms');
+    ok(seq.o[0][1]>2000,'eyes stay open '+(seq.o[0][1]/1000).toFixed(1)+' s before it');
+    const at=await p.evaluate(()=>{const f=(mood,o={})=>{const d=document.createElement('div');d.innerHTML=petFig(S.pet,{mood,size:168,...o});document.body.appendChild(d);const e=d.querySelector('.cake'),a=e.getAnimations()[0];if(a){a.pause();a.currentTime=0}
+        const r={x:getComputedStyle(e).backgroundPositionX,sign:(d.querySelector('.pet-sign')||{className:''}).className.replace('pet-sign s-',''),bub:!!d.querySelector('.pet-bub'),tint:getComputedStyle(e).filter!=='none',blinks:!!a};d.remove();return r};
+      return Object.fromEntries(['normal','happy','eat','hungry','focus','sad','angry','sick','sleep'].map(m=>[m,f(m)]))});
+    const eyes={normal:'open',happy:'open',eat:'open',hungry:'open',focus:'half',sad:'half',angry:'half',sick:'half',sleep:'closed'};
+    for(const m in eyes)ok(N[at[m].x]===eyes[m],m+': eyes '+N[at[m].x]);
+    ok(at.happy.sign==='happy'&&at.sad.sign==='sad'&&at.angry.sign==='angry'&&at.sick.sign==='sick'&&!at.normal.sign&&!at.focus.sign&&!at.sleep.sign,'heart, tear, anger mark and swirl beside the right moods');
+    ok(at.hungry.bub&&!at.normal.bub&&at.sick.tint&&!at.normal.tint&&!at.sleep.blinks,'a food bubble when hungry, a tint when sick, no blinking asleep');
+    // growth, forms, and everything inside the room
+    const sz=await p.evaluate(()=>[20,300,900,3000].map(xp=>{S.pet.xp=xp;S.pet.form=null;render();const e=document.querySelector('.pr-stage .cake').getBoundingClientRect(),f=document.querySelector('.pr-stage .pet-fig').getBoundingClientRect(),r=document.querySelector('.pet-room').getBoundingClientRect();return{st:petStage(S.pet),w:Math.round(e.width),low:Math.abs(e.bottom-f.bottom)<4,fits:f.left>=r.left&&f.right<=r.right}}));
+    ok(sz.map(s=>s.st).join()==='1,2,3,4'&&sz.every((s,i)=>!i||s.w>sz[i-1].w)&&sz.every(s=>s.low&&s.fits),'it grows from Baby to Adult, standing on the ground: '+sz.map(s=>s.w).join(' → ')+' px');
+    const form=await p.evaluate(()=>['bright','scruffy'].map(f=>{S.pet.form=f;render();const g=document.querySelector('.pr-stage .pet-fig');return[getComputedStyle(g.querySelector('.pet-mv'),'::after').backgroundImage!=='none',getComputedStyle(g.querySelector('.cake')).filter!=='none']}));
+    ok(form[0][0]&&!form[0][1]&&!form[1][0]&&form[1][1],'Bright sparkles, Scruffy is dusty');
+    await p.evaluate(()=>{S.pet.form=null;render()});await p.click('.pr-stage .pet-fig');await wait(150);
+    ok(await p.locator('.pr-stage .pet-hearts').count()===1&&await p.locator('.pr-stage .pet-sign').count()===0,'tapping it: hearts float up (no second heart beside it)');
+    await p.evaluate(()=>{UI.view='home';render()});await wait(150);
+    ok(await p.evaluate(()=>{const e=document.querySelector('.pet-card .cake');return!!e&&!e.classList.contains('px')&&document.documentElement.scrollWidth<=innerWidth}),'the Home card shows it, shrunk smoothly');
+    // a passing mood ends by itself: happy after a round, then back to focusing on the timer, with no tap
+    await p.evaluate(()=>{const t=T();t.mode='pomo';t.phase='work';t.running=true;t.startedAt=Date.now();t.acc=0;S.pet.mood={k:'happy',t:Date.now()-4500};render()});
+    const m0=await p.getAttribute('#tt-pet .pet-fig','class');await wait(2800);const m1=await p.getAttribute('#tt-pet .pet-fig','class'),m2=await p.getAttribute('.pet-card .pet-fig','class');
+    ok(/m-happy/.test(m0)&&/m-focus/.test(m1)&&/m-focus/.test(m2),'happy passes by itself, then it focuses with you on the timer and the Home card');
+    await p.evaluate(()=>{const t=T();t.running=false;t.startedAt=0;S.pet.mood={k:'eat',t:Date.now()-4500};S.settings.pet={...PS(),bed:0,wake:1439};UI.view='pet';render()});await wait(2800);
+    ok(await p.evaluate(()=>/m-sleep/.test(document.querySelector('.pr-stage .pet-fig').className)&&!!document.querySelector('.zzz')||new Date().getHours()*60+new Date().getMinutes()===1439),'at bedtime it falls asleep by itself');
+    await p.evaluate(()=>{S.settings.pet={...PS(),bed:0,wake:0}});
+    await p.emulateMedia({reducedMotion:'reduce'});await setup();await wait(100);
+    ok(await p.evaluate(()=>{const e=document.querySelector('.pr-stage .cake');return getComputedStyle(e).animationName==='none'&&getComputedStyle(e).backgroundPositionX==='0%'&&getComputedStyle(e.parentElement).animationName==='none'}),'reduced motion: eyes open, no movement');
+    await p.context().close()};
+
+  // ---- a pet whose cake was taken out, on two devices
+  const partSwap=async()=>{
+    for(const [sp,name,own,what] of [['trash','Trash Cake',false,'never named'],['figstew','Ember',true,'named'],['pup','Pup',false,'an old puppy']]){
+      const db=H.makeDB(),a=await open(db,PH);
+      await a.evaluate(([sp,name])=>{S.pet=newPet('redbean',name);S.pet.species=sp;S.pet.hatched=Date.now()-9*864e5;S.pet.xp=900;S.pet.joy=3;S.petAlbum=[{id:'t',name:'Old',species:'honey',born:1,hatched:2,died:Date.now(),cause:'missed',level:9,stage:2,focusMin:400}];S.petV=2;save();if(typeof syncNow==='function')syncNow()},[sp,name]);
+      const before=await a.evaluate(()=>JSON.parse(JSON.stringify(S)));
+      const c=await open(H.makeDB(),DT);
+      const run=(p,s)=>p.evaluate(s=>{S=JSON.parse(JSON.stringify(s));UI.view='pet';render();const q=S.pet;return{sp:q.species,name:q.name,lv:petLevel(q.xp).level,joy:q.joy,v:S.petV,al:S.petAlbum[0].species}},s);
+      const x=await run(a,before),y=await run(c,before);
+      ok(CAKES.includes(x.sp)&&x.sp===y.sp,what+' ('+sp+'): becomes '+x.sp+' on both devices');
+      ok(x.lv===12&&x.joy===3&&x.v===3&&x.al==='honey',what+': level and care stay, and so does the album');
+      const own2=await a.evaluate(()=>PET_SP[S.pet.species].name);
+      ok(own?x.name===name:x.name===own2,what+': '+(own?'keeps the name "'+x.name+'"':'takes its new cake\'s name, "'+x.name+'"'));
+      ok(await a.evaluate(()=>{const n=S.pet.species;render();render();return S.pet.species===n&&!!document.querySelector('.pr-stage .cake')}),what+': swapped once, and drawn');
+      await a.context().close();await c.context().close()}
+    // an app that hasn't updated yet can still send one: it's drawn as a cake, and hatches into it
+    const p=await open(H.makeDB(),PH);
+    const r=await p.evaluate(()=>{S.petV=3;S.pet=newPet('dux');S.pet.species='dux';UI.view='pet';render();const pic=petPic(S.pet);petFocus(6,true);return{pic,sp:S.pet.species,name:S.pet.name,want:PET_SP[pic].name}});
+    ok(CAKES.includes(r.pic)&&r.sp===r.pic&&r.name===r.want,'an egg from an app that isn\'t updated yet hatches into one of the four ('+r.name+')');
+    await p.context().close()};
+
+  // ---- taking an egg, hatching, the Collection
+  const partEgg=async ph=>{const tag=ph?'phone':'desktop',q=await open(H.makeDB(),ph?PH:DT);
+    await q.evaluate(()=>{S.petSeen=1;S.petV=3;S.pet=null;const e=(id,name,species)=>({id,name,species,born:Date.now()-9e8,hatched:Date.now()-8e8,died:Date.now()-1e8,cause:'missed',level:6,stage:2,focusMin:300});
+      S.petAlbum=[e('o','Old Pup','pup'),e('t','Trash Cake','trash'),e('g','Gravi','gravi')];save();UI.view='pet';render()});await wait(250);
+    ok(/1\/4 collected/.test(await q.textContent('.egg-mys'))&&!/chimera/i.test(await q.textContent('.egg-mys')),tag+': no pet: a mystery egg card, "1/4 collected"');
+    await q.click('[data-act=pet-new]');await wait(250);
+    const egg=await q.evaluate(()=>({sp:S.pet.species,name:S.pet.name,hidden:!document.querySelector('.pet-pg').textContent.includes(PET_SP[S.pet.species].name)&&!document.querySelector('.pr-stage .cake')}));
+    ok(egg.name==='Mystery egg'&&egg.hidden&&CAKES.includes(egg.sp)&&egg.sp!=='gravi',tag+': the egg keeps its cake a secret '+JSON.stringify(egg));
+    await q.evaluate(()=>petFocus(6,true));await wait(1100);
+    const hat=await q.evaluate(()=>({name:S.pet.name,want:PET_SP[S.pet.species].name,cel:[...document.querySelectorAll('.celebrate')].map(e=>e.textContent).join(' ')}));
+    ok(hat.name===hat.want&&hat.cel.includes("It's "+hat.want+'!'),tag+': hatching reveals it ('+hat.cel+')');
     await wait(2500);
-    // the Collection
-    await q.evaluate(()=>{UI.view='pet';UI.petPanel='album';UI.albumTab='col';UI.colTab='cake';render()});await wait(300);
-    const col=await q.evaluate(()=>({n:document.querySelectorAll('.col-c').length,have:[...document.querySelectorAll('.col-c:not(.no) b')].map(e=>e.textContent),q:document.querySelectorAll('.col-c.no').length,
-      cols:getComputedStyle(document.querySelector('.col-grid')).gridTemplateColumns.split(' ').length,fit:document.documentElement.scrollWidth<=innerWidth}));
-    ok(col.n===28&&col.have.includes('Trash Cake')&&col.q===28-col.have.length,tag+': Collection → Cat cakes: 28 cards, raised ones named, the rest "???" '+JSON.stringify(col.have));
-    ok(col.cols===(ph?3:5)&&col.fit,tag+': '+col.cols+' columns, fits the screen');
-    if(ph){await q.locator('.col-grid').scrollIntoViewIfNeeded();await q.screenshot({path:'hsr_collection.png'})}
-    await q.click('.col-c.no >> nth=0');await wait(300);
-    const pk=await q.evaluate(()=>({name:(document.querySelector('.sheet .peek h3')||{}).textContent,spr:!!document.querySelector('.sheet .peek .pet-spr'),note:/Not raised yet/.test(document.querySelector('.sheet').textContent),got:petCollected().size}));
-    ok(pk.name&&pk.name!=='???'&&pk.spr&&pk.note,tag+': tapping a silhouette shows that critter in colour ('+pk.name+')');
-    if(ph)await q.screenshot({path:'hsr_peek.png'});
-    await q.click('.sheet .btn[value=ok]');await wait(250);
-    ok(await q.evaluate(n=>petCollected().size===n&&document.querySelectorAll('.col-c.no').length===28-[...document.querySelectorAll('.col-c:not(.no)')].length,pk.got),tag+': looking doesn\'t collect it');
-    await q.click('[data-act=pet-ctab][data-v=chim]');await wait(250);
-    ok(await q.locator('.col-c').count()===17,tag+': Chimeras: 17 cards');
-    await q.click('[data-act=pet-atab][data-v=pets]');await wait(250);
-    ok(/Old Pup/.test(await q.textContent('.album'))&&/Trash Cake/.test(await q.textContent('.album')),tag+': the Pets tab still lists the old puppy and the cat cake');
-    if(ph){await q.evaluate(()=>{UI.petPanel='';S.pet.xp=900;S.pet.hatched=Date.now()-9*864e5;S.settings.pet={...PS(),bed:0,wake:0};render()});await wait(400);await q.screenshot({path:'hsr_room.png'})}
-    await q.context().close()}
+    await q.evaluate(()=>{UI.petPanel='album';UI.albumTab='col';UI.colTab='chim';render()});await wait(250);
+    const col=await q.evaluate(()=>({n:document.querySelectorAll('.col-c').length,have:[...document.querySelectorAll('.col-c:not(.no) b')].map(e=>e.textContent),shade:document.querySelectorAll('.col-c.no .shade').length,tabs:document.querySelectorAll('.col-tabs').length,fit:document.documentElement.scrollWidth<=innerWidth}));
+    ok(col.n===4&&col.have.length===2&&col.have.includes('GraviCrisp')&&col.shade===2&&col.fit,tag+': Collection: four cards, two raised, two shapes '+JSON.stringify(col.have));
+    ok(col.tabs===0,tag+': no Chimeras tab while there are none');
+    await q.click('.col-c.no >> nth=0');await wait(250);
+    ok(await q.evaluate(()=>!!document.querySelector('.sheet .peek .cake')&&/Not raised yet/.test(document.querySelector('.sheet').textContent)),tag+': tapping a shape shows that cake');
+    await q.click('.sheet .btn[value=ok]');await wait(200);
+    await q.click('[data-act=pet-atab][data-v=pets]');await wait(200);
+    const al=await q.textContent('.album');ok(/Old Pup/.test(al)&&/Trash Cake/.test(al)&&/Cat cake · Trailblazer/.test(al),tag+': the Pets tab still lists the pets from before');
+    await q.context().close()};
+
+  await Promise.all([partArt(),partMoods(),partSwap(),partEgg(true),partEgg(false)]);
   ok(errs.length===0,'no page errors '+errs.join(' | '));
   await b.close();srv.close()})().catch(e=>{console.error(e);process.exit(1)});

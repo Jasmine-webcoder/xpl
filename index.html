@@ -906,7 +906,7 @@ function timerCard(){
   return `<div class="card timer-card">
     <div class="seg">${[['pomo','Pomodoro'],['stopwatch','Stopwatch'],['countdown','Countdown']].map(([k,l])=>`<button class="${t.mode===k?'on':''}" data-act="t-mode" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="ring"><svg viewBox="0 0 260 260" shape-rendering="crispEdges" aria-hidden="true"><g id="tm-ring">${TICKS}</g></svg>
-      <div class="tt">${petAlive(S.pet)&&active&&(t.mode!=='pomo'||t.phase==='work')?`<span class="tt-pet" id="tt-pet">${petFig(S.pet,{size:48,crack:S.pet.hatched?0:Math.min(4,Math.floor(elapsed()/75000))})}</span>`:''}<span>${phaseLbl}</span><b id="tm-time">00:00</b>${t.mode==='pomo'?`<span class="fs-75">${'●'.repeat(t.cycles%4)}${'○'.repeat(4-t.cycles%4)}</span>`:''}</div></div>
+      <div class="tt">${petAlive(S.pet)&&active&&(t.mode!=='pomo'||t.phase==='work')?`<span class="tt-pet" id="tt-pet">${petFig(S.pet,{size:S.pet.hatched?60:48,crack:S.pet.hatched?0:Math.min(4,Math.floor(elapsed()/75000))})}</span>`:''}<span>${phaseLbl}</span><b id="tm-time">00:00</b>${t.mode==='pomo'?`<span class="fs-75">${'●'.repeat(t.cycles%4)}${'○'.repeat(4-t.cycles%4)}</span>`:''}</div></div>
     ${active?'':`<div class="t-chips">${len?`<button type="button" class="chip t-chip" data-act="t-len" aria-haspopup="dialog"><i class="ce">⏱</i>${len} ▾</button>`:''}<button type="button" class="chip t-chip" data-act="t-sk" aria-haspopup="menu">${q?`<i class="ce">${esc(tg.emoji)}</i>Quest: ${esc(q.title)}${targetSk?' · '+esc(targetSk.name):''}`:targetSk?`<i class="ce">${esc(targetSk.emoji)}</i>${esc(targetSk.name)}`:`<i class="ce">✦</i>No skill or quest picked`} ▾</button></div>`}
     <div class="t-ctrl">
       ${t.running?`<button class="btn" data-act="t-pause">Pause</button>`:`<button class="btn" data-act="t-start">${t.acc>0?'Resume':'Start'}</button>`}
@@ -962,13 +962,16 @@ const PET_STEP=600000,HR=3600000;
 const PET_SP={blob:{name:'Blob',kind:'Slime',c:'#6fe3b4',d:'#2c9c70',l:'#d4fff0'},kit:{name:'Kit',kind:'Fox',c:'#ffa25e',d:'#c05a22',l:'#fff1e2'},moth:{name:'Moth',kind:'Star moth',c:'#b994ff',d:'#6f47c9',l:'#ffe27a'},
   pup:{name:'Pup',kind:'Puppy',c:'#eab077',d:'#8a5530',l:'#fff6e8'},bun:{name:'Bun',kind:'Bunny',c:'#e6dcf7',d:'#ab98d4',l:'#ffb0c8'},frog:{name:'Lily',kind:'Frog',c:'#a6dc52',d:'#4f8424',l:'#f4f7c6'},
   owl:{name:'Hoot',kind:'Owl',c:'#b98a5a',d:'#6a462a',l:'#fff1d6'},peng:{name:'Waddle',kind:'Penguin',c:'#34467c',d:'#172040',l:'#ffa63d'},axo:{name:'Lotl',kind:'Axolotl',c:'#ffb6cf',d:'#c9638d',l:'#ff5c8f'},drag:{name:'Ember',kind:'Baby dragon',c:'#86cdf5',d:'#3a74aa',l:'#ffaa66'}};
-// the Star Rail critters (pets.js), added to the same table: name, kind ("Cat cake · Aventurine"), colours
-for(const k of HSR_KEYS){const h=HSR[k],c=h.c;PET_SP[k]={name:h.name,kind:(h.t==='cake'?'Cat cake':'Chimera')+' · '+h.who,who:h.who,c,d:hsrMix(c,'#24182f',.4),l:hsrMix(c,'#ffffff',.55),hsr:h.t}}
+// the Star Rail critters (pets.js), added to the same table: name, kind ("Cat cake · Aventurine"), colours. Only the ones
+// with a picture (HSR_KEYS) are pets now; the rest, and the ones above, are names for the album's old entries
+for(const k in HSR){const h=HSR[k],c=h.c;PET_SP[k]={name:h.name,kind:(h.t==='cake'?'Cat cake':'Chimera')+' · '+h.who,who:h.who,c,d:hsrMix(c,'#24182f',.4),l:hsrMix(c,'#ffffff',.55),hsr:h.t}}
 const isHsr=sp=>!!HSR[sp];
 // a mystery egg: a critter you haven't raised yet (any of them once you have them all)
 function petRoll(){const seen=new Set((S.petAlbum||[]).map(e=>e.species));if(S.pet&&S.pet.hatched)seen.add(S.pet.species);
   const pool=HSR_KEYS.filter(k=>!seen.has(k));const from=pool.length?pool:HSR_KEYS;return from[Math.floor(Math.random()*from.length)]}
-const petCollected=()=>{const c=new Set((S.petAlbum||[]).filter(e=>e.hatched).map(e=>e.species));if(S.pet&&S.pet.hatched)c.add(S.pet.species);return c};
+const petCollected=()=>{const c=new Set((S.petAlbum||[]).filter(e=>e.hatched).map(e=>e.species));if(S.pet&&S.pet.hatched)c.add(petPic(S.pet));return new Set(HSR_KEYS.filter(k=>c.has(k)))};
+// the cake a pet looks like: its own, or, for one that has no picture, one picked by its id so every device agrees
+const petPic=p=>HSR_ART[p.species]?p.species:HSR_KEYS[Math.floor(hash01(p.id)*HSR_KEYS.length)];
 const PET_STAGES=['Egg','Baby','Child','Teen','Adult'];
 const PET_ITEMS=[
   {id:'meal',name:'Meal',e:'🍙',cost:12,what:'+2 fullness',food:1},
@@ -982,10 +985,14 @@ const petBag=()=>S.petBag||(S.petBag={});
 // The pet is a surprise: it stays hidden until 15 minutes of time are logged, then an egg turns up
 // The pet is always there, from a fresh start on (and after Reset all): take a mystery egg any time.
 const petUnlocked=()=>true;
-function petMigrate(){if(!S||S.petV>=2)return;let g=0;const b=S.petBag||{},o=S.petOwned||{};
+function petMigrate(){if(!S||S.petV>=3)return;
+  // v75: a living pet or egg whose cake was taken out becomes one that's still here; it keeps its level and the name you gave it
+  const p=S.pet;if(petAlive(p)&&!HSR_ART[p.species]){const was=PET_SP[p.species];p.species=petPic(p);if(was&&p.name===was.name)p.name=PET_SP[p.species].name}
+  if(S.petV>=2){S.petV=3;return true}
+  let g=0;const b=S.petBag||{},o=S.petOwned||{};
   for(const k of ['berry','cake','feather'])if(b[k]>0){g+=b[k]*PET_RETIRED[k];delete b[k]}
   if(o.ball)g+=PET_RETIRED.ball;for(const k of [...(o.hats||[]),...(o.rooms||[])])g+=PET_RETIRED[k]||0;
-  delete S.petOwned;if(S.pet){S.pet.hat=null;S.pet.room=null}S.petV=2;
+  delete S.petOwned;if(S.pet){S.pet.hat=null;S.pet.room=null}S.petV=3;
   if(g){DayLog.record('purchase',{title:'Pet shop refund: hats, rooms, toys and feathers are gone',gold:g});setTimeout(()=>toast(`🪙 +${fmtNum(g)} gold: the pet shop now sells just meals, snacks and medicine`),900)}
   return true}
 const petNeed=L=>20+10*L;   // focus minutes from pet level L to L+1
@@ -1041,194 +1048,12 @@ const PET_MOOD_L={egg:'an egg',dead:'gone',sleep:'asleep',sick:'sick',hungry:'hu
 // days left before missed days take it (null: no warning)
 function petDaysLeft(p){const st=PS();if(!petAlive(p)||!p.hatched||!st.die||st.paused||focusedOn(dkey()))return null;return st.die-(p.miss||0)}
 
-/* the pixel art: 32×32 sprites with four-tone shading, coloured outlines and a lit top-left, drawn in code and cached.
-   Each picture is a sprite sheet of animation frames side by side (idle squash, blink, chomp); CSS steps through them. */
-const PET_PAL={
-  blob:{hi:'#d4ffef',b:'#6fe3b4',sh:'#3eb68b',dk:'#24876a',ol:'#123d35',x:'#a9f5d8'},
-  kit:{hi:'#ffd6a8',b:'#ff9d52',sh:'#d8692c',dk:'#a4461c',ol:'#46190c',cr:'#fff4e4',crs:'#e9cfb6',ear:'#ff9fae'},
-  moth:{hi:'#e8dcff',b:'#b8a0f4',sh:'#8b70d6',dk:'#6249ad',ol:'#261a4e',cr:'#fff4d2',crs:'#e6d29e',w:'#d9cbff',ws:'#a993ec',sp:'#ffd25a'},
-  pup:{hi:'#ffe2b8',b:'#eab077',sh:'#c98d55',dk:'#a06a3a',ol:'#3d2412',cr:'#fff6e8',crs:'#ecd6bb',ear:'#8a5530',es:'#643a1d',pt:'#9b6436'},
-  bun:{hi:'#ffffff',b:'#efe8fa',sh:'#d2c5ec',dk:'#ab98d4',ol:'#3b2c5e',ear:'#ffb0c8',ct:'#ffffff'},
-  frog:{hi:'#e6ff9e',b:'#a6dc52',sh:'#79b538',dk:'#4f8424',ol:'#1f3a12',cr:'#f4f7c6',crs:'#d9e09a',ew:'#fffbe6'},
-  owl:{hi:'#e6c49a',b:'#b98a5a',sh:'#8e6440',dk:'#6a462a',ol:'#2e1c10',cr:'#fff1d6',crs:'#ecd3a8',bk:'#ffa63d',bks:'#d97a1c'},
-  peng:{hi:'#5f75b0',b:'#3a4d86',sh:'#283863',dk:'#1a2446',ol:'#0b0f22',cr:'#ffffff',crs:'#d8e2f0',bk:'#ffa63d',bks:'#d97a1c'},
-  axo:{hi:'#ffe3ee',b:'#ffb6cf',sh:'#ee8bb0',dk:'#c9638d',ol:'#5a1d3c',cr:'#ffe9f1',g:'#ff5c8f',gs:'#d93b72'},
-  drag:{hi:'#d4f1ff',b:'#86cdf5',sh:'#58a2d6',dk:'#3a74aa',ol:'#14294a',cr:'#fff3d0',crs:'#efd59a',hrs:'#d9b86a',wh:'#ffd0a6',wm:'#ffaa66',ws:'#e07a3a',spk:'#ff8a3d'}};
-const PET_INK='#1d1330',PET_ART=new Map();
-// frames for each mood: n = normal, q = squashed (breathing), b = blink, o = mouth open
-const PET_FRAMES={normal:'nnqqnnnb',focus:'nnnqqnnn',sad:'nnnnqqqq',sick:'nnqq',hungry:'nnqq',angry:'nqnq',happy:'nq',eat:'on',sleep:'nnqq',egg:'n',dead:'n'};
-function petArt(sp,stage,form,mood,crack=0){const key=[sp,stage,form,mood,crack].join('|');let a=PET_ART.get(key);if(a)return a;
-  const hsr=isHsr(sp),shadow=mood==='shadow',fr=shadow?'n':(hsr?HSR_FRAMES:PET_FRAMES)[mood]||PET_FRAMES.normal,N=hsr?HSR_N:32,c=document.createElement('canvas');c.width=N*fr.length;c.height=N;const x=c.getContext('2d');let top=N;
-  [...fr].forEach((f,i)=>{const g=hsr?hsrDraw(sp,stage,form,shadow?'normal':mood,crack,f):petDraw(sp,stage,form,mood,crack,f);for(let y=0;y<N;y++)for(let k=0;k<N;k++){let v=g[y*N+k];if(!v)continue;if(y<top&&v!=='#ffd25a')top=y;
-    if(shadow)v=g[y*N+k-1]&&g[y*N+k+1]&&(g[(y-1)*N+k])&&(g[(y+1)*N+k])?'#3a2f55':'#2a2240';   // not collected yet: a silhouette
-    x.fillStyle=v;x.fillRect(i*N+k,y,1,1)}});
-  a={u:c.toDataURL(),n:fr.length,top:top*32/N};PET_ART.set(key,a);return a}
-function petDraw(sp,stage,form,mood,crack,f){
-  const N=32,g=new Array(N*N).fill(null),P={...(PET_PAL[sp]||PET_PAL.blob)};
-  if(form==='scruffy')for(const k in P)if(k!=='ol')P[k]=mixHex(P[k],'#8d8676',.38);
-  if(mood==='sick')for(const k of ['hi','b','sh','dk'])P[k]=mixHex(P[k],'#9cc95a',.45);
-  const inb=(x,y)=>x>=0&&y>=0&&x<N&&y<N,set=(x,y,v)=>{x=Math.round(x);y=Math.round(y);if(inb(x,y))g[y*N+x]=v},get=(x,y)=>inb(x,y)?g[y*N+x]:null;
-  // a shaded ellipse: light comes from the top left
-  const blob=(cx,cy,rx,ry,T,clip)=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++){const nx=(x+.5-cx)/rx,ny=(y+.5-cy)/ry,r=nx*nx+ny*ny;if(r>1||clip&&!clip(x,y))continue;
-    const l=-.5*nx-.86*ny;g[y*N+x]=l>.62&&r>.3?T[0]:l>-.22?T[1]:l>-.66?T[2]:T[3]}};
-  const flat=(cx,cy,rx,ry,v,clip)=>{for(let y=0;y<N;y++)for(let x=0;x<N;x++){const nx=(x+.5-cx)/rx,ny=(y+.5-cy)/ry;if(nx*nx+ny*ny<=1&&(!clip||clip(x,y)))g[y*N+x]=v}};
-  const BODY=[P.hi,P.b,P.sh,P.dk],q=f==='q'?1:0,cx=16,base=29;
-  const outline=(skip)=>{const o=g.slice();for(let y=0;y<N;y++)for(let x=0;x<N;x++){if(g[y*N+x])continue;
-    if([[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>{const v=get(x+dx,y+dy);return v&&!(skip||[]).includes(v)}))o[y*N+x]=P.ol}return o};
-  if(mood==='dead'){   // a mossy gravestone with flowers
-    const S=['#c9c4d6','#a39db5','#7b7590','#5a546d'];
-    for(let y=6;y<27;y++)for(let x=9;x<23;x++){const dx=(x+.5-16)/7,dy=(y+.5-13)/7;if(y<13&&dx*dx+dy*dy>1)continue;const l=-.5*(x-16)/7-.86*(y-13)/12;g[y*N+x]=l>.55?S[0]:l>-.15?S[1]:l>-.6?S[2]:S[3]}
-    for(let y=11;y<21;y++)set(16,y,S[3]);for(let x=13;x<20;x++)set(x,14,S[3]);
-    for(const [x,y] of [[9,24],[10,25],[11,26],[21,23],[22,25],[20,26]])set(x,y,'#5f9b52');
-    for(let x=5;x<27;x++){set(x,27,'#4f7f44');set(x,28,'#3d6535')}
-    for(const [x,y,v] of [[7,26,'#ff8fb1'],[24,26,'#ffd25a'],[8,25,'#5f9b52'],[25,25,'#5f9b52']])set(x,y,v);
-    return outline(['#4f7f44','#3d6535','#5f9b52','#ff8fb1','#ffd25a'])}
-  if(stage===0){   // a speckled egg that cracks as you focus
-    blob(16,17.5,8.6,11.2,[mixHex(P.hi,'#ffffff',.55),mixHex(P.hi,'#ffffff',.25),mixHex(P.b,P.hi,.55),mixHex(P.sh,P.hi,.35)]);
-    for(const [x,y] of [[12,11],[18,9],[20,15],[11,18],[16,21],[19,23],[13,25]]){set(x,y,P.b);set(x+1,y,P.b);set(x,y+1,P.sh);set(x+1,y+1,P.b)}
-    set(13,10,'#ffffff');set(12,12,'#ffffff');
-    const zz=[[8,17],[9,16],[10,17],[11,18],[12,17],[13,16],[14,17],[15,18],[16,17],[17,16],[18,17],[19,18],[20,17],[21,16],[22,17],[23,16]];
-    zz.slice(0,Math.round(zz.length*Math.min(4,crack)/4)).forEach(([x,y])=>{if(get(x,y))set(x,y,PET_INK)});
-    if(crack>=3)for(const [x,y] of [[11,17],[15,17],[19,17]])if(get(x,y)&&get(x,y)!==PET_INK)set(x,y,'#fff6c2');
-    return outline()}
-  const s=[0,.56,.7,.85,1][stage];let face;
-  if(sp==='blob'){const rx=11*s+2+q*.7,ry=9.6*s+2-q,cy=base-ry+1;
-    blob(cx,cy,rx,ry,BODY,(x,y)=>y<=base);
-    for(let x=Math.round(cx-rx-1);x<=Math.round(cx+rx);x++)if(get(x,base-1)&&!get(x-1,base-1))set(x-1,base,P.dk);   // the slime spreads at its foot
-    for(let x=0;x<N;x++)if(get(x,base-1))set(x,base,P.dk);
-    flat(cx+rx*.15,cy+ry*.2,rx*.45,ry*.35,P.x,(x,y)=>g[y*N+x]===P.b);   // jelly core
-    const hx=Math.round(cx-rx*.5),hy=Math.round(cy-ry*.55);set(hx,hy,'#ffffff');set(hx+1,hy,'#ffffff');set(hx,hy+1,'#ffffff');set(hx+2,hy-1,P.hi);
-    if(stage>=3){const t=Math.round(cy-ry);set(cx,t-1,P.b);set(cx,t-2,P.b);set(cx+1,t-3,P.b);set(cx-1,t-2,P.hi);set(cx+1,t-2,P.sh)}   // a little drip on top
-    face={ey:Math.round(cy-ry*.12),d:Math.max(3,Math.round(4*s+.5)),my:Math.round(cy+ry*.36)}}
-  else if(sp==='kit'){const rx=8.4*s+1.6+q*.6,ry=7.8*s+1.6-q,cy=base-ry+.5;
-    // tail behind the body, with a cream tip
-    const tx=cx+rx+1.5*s,ty=cy-ry*.1;blob(tx,ty,2.8*s+1.2,5.6*s+1.4,BODY);blob(tx+.3,ty-4.4*s-.6,2*s+.8,2.2*s+.8,[P.cr,P.cr,P.crs,P.crs]);
-    blob(cx,cy,rx,ry,BODY,(x,y)=>y<=base);
-    flat(cx,cy+ry*.48,rx*.52,ry*.46,P.cr,(x,y)=>y<base);flat(cx,cy+ry*.78,rx*.42,ry*.2,P.crs,(x,y)=>y<base&&g[y*N+x]===P.cr);   // cream belly
-    const eh=Math.round(4.6*s+1.6),et=Math.round(cy-ry)+2;   // ears
-    for(const sx of [-1,1]){const ex=Math.round(cx-.5+sx*rx*.56);for(let i=0;i<eh;i++){const w=Math.floor((eh-i)/2);for(let k=-w;k<=w;k++)set(ex+k,et-i,k*sx<0?P.hi:i<2?P.sh:P.b)}
-      for(let i=1;i<eh-2;i++)set(ex,et-i,P.ear);set(ex,et-eh+1,P.dk)}
-    for(const sx of [-1,1])for(let k=0;k<3;k++)set(cx-.5+sx*(rx*.45)+k-1,base,P.dk);   // paws
-    face={ey:Math.round(cy-ry*.2),d:Math.max(3,Math.round(3.6*s+.6)),my:Math.round(cy+ry*.28),muzzle:1}}
-  else if(sp==='pup'){const rx=8.6*s+1.6+q*.6,ry=7.8*s+1.6-q,cy=base-ry+.5;
-    blob(cx+rx+(q?.9:-.3),cy-ry*.12-(q?0:.6),1.5*s+.9,3*s+1.1,BODY);   // a short tail that wags on the breathing frames
-    blob(cx,cy,rx,ry,BODY,(x,y)=>y<=base);
-    flat(cx,cy+ry*.5,rx*.5,ry*.44,P.cr,(x,y)=>y<base);flat(cx,cy+ry*.8,rx*.4,ry*.18,P.crs,(x,y)=>y<base&&g[y*N+x]===P.cr);   // cream belly
-    const d=Math.max(3,Math.round(3.6*s+.6)),ey=Math.round(cy-ry*.2);
-    flat(cx+d+1,ey+1.5,2.2*s+1,2.2*s+1,P.pt,(x,y)=>BODY.includes(g[y*N+x]));   // a patch round one eye
-    for(const sx of [-1,1])blob(cx-.5+sx*(rx*.88),cy-ry*.3,1.8*s+1,3.8*s+1.3,[P.ear,P.ear,P.es,P.es]);   // floppy ears
-    for(const sx of [-1,1])for(let k=0;k<3;k++)set(cx-.5+sx*(rx*.45)+k-1,base,P.dk);   // paws
-    if(stage>=3){const y=Math.round(cy+ry*.66);for(let x=0;x<N;x++)if(BODY.includes(get(x,y))||get(x,y)===P.cr||get(x,y)===P.crs)set(x,y,x%3?'#e0505e':'#b83646');set(cx-1,y+1,'#ffd25a');set(cx,y+1,'#e0a92e')}   // a red collar with a tag
-    face={ey,d,my:Math.round(cy+ry*.28),muzzle:1}}
-  else if(sp==='bun'){const rx=7.8*s+1.6+q*.6,ry=7.6*s+1.6-q,cy=base-ry+.5,eh=6.2*s+2.2;
-    for(const sx of [-1,1]){const ex=cx-.5+sx*(rx*.42),ec=cy-ry-eh*.42+q*.5;   // tall ears with pink insides
-      blob(ex,ec,1.5*s+1.1,eh*.6,BODY);flat(ex+sx*.2,ec+.8,.6*s+.45,eh*.6-1.6,P.ear)}
-    blob(cx+rx-.4,cy+ry*.45,1.9*s+.9,1.9*s+.9,[P.ct,P.ct,P.hi,P.sh]);   // cotton tail
-    blob(cx,cy,rx,ry,BODY,(x,y)=>y<=base);
-    for(const sx of [-1,1])for(let k=0;k<3;k++)set(cx-.5+sx*(rx*.45)+k-1,base,P.sh);
-    face={ey:Math.round(cy-ry*.18),d:Math.max(3,Math.round(3.4*s+.6)),my:Math.round(cy+ry*.32),teeth:1}}
-  else if(sp==='frog'){const rx=10.6*s+2+q*.8,ry=6.4*s+1.8-q,cy=base-ry+1,d=Math.max(3,Math.round(rx*.55-1)),br=2.8*s+1.2,by=cy-ry*.8,ey=Math.round(by-1.5);
-    for(const sx of [-1,1])blob(cx+sx*(d+1),by,br,br,BODY);   // eye bumps on top
-    blob(cx,cy,rx,ry,BODY,(x,y)=>y<=base);
-    for(const sx of [-1,1])flat(cx+sx*(d+1),ey+1.5,br*.62,br*.62,P.ew);
-    flat(cx,cy+ry*.5,rx*.62,ry*.5,P.cr,(x,y)=>y<base);flat(cx,cy+ry*.85,rx*.5,ry*.2,P.crs,(x,y)=>y<base&&g[y*N+x]===P.cr);   // pale belly
-    if(stage>=2)for(const [ax,ay] of [[-.72,-.05],[.62,.05],[.78,-.35],[-.5,-.4]]){const x=Math.round(cx+rx*ax),y=Math.round(cy+ry*ay);for(const [dx,dy] of [[0,0],[1,0],[0,1]])if(get(x+dx,y+dy)===P.b)set(x+dx,y+dy,P.sh)}   // spots
-    for(const sx of [-1,1])for(let k=0;k<4;k++)set(cx-.5+sx*(rx*.62)+k-1.5,base,k%2?P.dk:P.sh);   // webbed feet
-    face={ey,d,my:Math.round(cy+ry*.05),wide:1}}
-  else if(sp==='owl'){const rx=7.4*s+1.6+q*.6,ry=9*s+1.8-q,cy=base-ry+.5,d=Math.max(3,Math.round(3*s+.8)),ey=Math.round(cy-ry*.35);
-    for(const sx of [-1,1]){const n=Math.round(2.4*s+1.4),tt=Math.round(cy-ry*.72);   // ear tufts
-      for(let i=0;i<n;i++){const w=Math.max(1,n-i),xc=cx-.5+sx*(rx*.6+i*.7);for(let k=0;k<w;k++)set(xc-(w-1)/2+k,tt-i,i===n-1?P.dk:k===0?P.hi:P.b)}}
-    blob(cx,cy,rx,ry,BODY,(x,y)=>y<=base);
-    flat(cx,cy+ry*.42,rx*.6,ry*.48,P.crs,(x,y)=>y<base);   // speckled belly
-    if(stage>=2)for(const [ax,ay] of [[-.25,.3],[.15,.3],[-.05,.58],[-.4,.58],[.3,.58]]){const x=Math.round(cx+rx*ax),y=Math.round(cy+ry*ay);if(get(x,y)===P.crs){set(x,y,P.sh);set(x+1,y+1,P.sh);if(get(x+2,y)===P.crs)set(x+2,y,P.sh)}}
-    for(const sx of [-1,1]){blob(cx-.5+sx*(rx*.86),cy+ry*.15,1.8*s+.9,4.6*s+1.2,[P.b,P.sh,P.sh,P.dk]);   // wings
-      for(let k=0;k<3;k++)set(cx-.5+sx*(rx*.35)+k-1,base,k===1?P.bks:P.bk)}   // feet
-    for(const sx of [-1,1])flat(cx+sx*(d+1),ey+1.5,2.6*s+1.2,2.6*s+1.2,P.cr);   // big eye rings
-    face={ey,d,my:ey+3,beak:1}}
-  else if(sp==='peng'){const rx=7.6*s+1.6+q*.6,ry=8.8*s+1.8-q,cy=base-ry+.5,d=Math.max(3,Math.round(3*s+.6)),ey=Math.round(cy-ry*.32);
-    for(const sx of [-1,1])blob(cx-.5+sx*(rx+.3),cy+ry*.18,1.5*s+.9,4*s+1.2,[P.b,P.sh,P.sh,P.dk]);   // flippers
-    blob(cx,cy,rx,ry,BODY,(x,y)=>y<=base);
-    const inb2=(x,y)=>BODY.includes(g[y*N+x]);
-    flat(cx,cy+ry*.36,rx*.66,ry*.66,P.cr,inb2);for(const sx of [-1,1])flat(cx+sx*(d+1),ey+1.5,2.2*s+1.3,2.4*s+1.3,P.cr,inb2);   // white face and belly
-    for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(g[y*N+x]===P.cr&&(x>cx+rx*.32||y>cy+ry*.78))set(x,y,P.crs);
-    for(const sx of [-1,1])for(let k=0;k<3;k++)set(cx-.5+sx*(rx*.42)+k-1,base,k===1?P.bks:P.bk);   // orange feet
-    face={ey,d,my:ey+4,beak:1}}
-  else if(sp==='axo'){const rx=9.4*s+1.8+q*.7,ry=7.2*s+1.6-q,cy=base-ry+.5,gl=3.2*s+1.6;
-    for(const sx of [-1,1])for(const [a,oy] of [[-.8,-.5],[-.22,-.12],[.32,.24]]){const x0=cx-.5+sx*rx*.8,y0=cy+ry*oy;   // three feathery gills a side
-      for(let t=0;t<=gl;t+=.5){const x=x0+sx*Math.cos(a)*t,y=y0+Math.sin(a)*t;set(x,y,t>gl-1?P.gs:P.g);if(t>=1.5&&Math.round(t*2)%3===0)set(x+sx*Math.sin(a),y-Math.cos(a),P.gs)}}
-    blob(cx,cy,rx,ry,BODY,(x,y)=>y<=base);
-    flat(cx,cy+ry*.55,rx*.55,ry*.38,P.cr,(x,y)=>y<base);
-    for(const sx of [-1,1])for(let k=0;k<3;k++)set(cx-.5+sx*(rx*.5)+k-1,base,P.dk);
-    face={ey:Math.round(cy-ry*.15),d:Math.max(3,Math.round(4.4*s+.6)),my:Math.round(cy+ry*.3),wide:1}}
-  else if(sp==='drag'){const rx=8*s+1.6+q*.6,ry=8.2*s+1.6-q,cy=base-ry+.5;
-    for(const sx of [-1,1]){const x0=cx-.5+sx*rx*.55,y0=cy-ry*.5,W=3.8*s+2.4,ty=y0-2.4*s-1.6+q*.6,h=3.6*s+1.6;   // bat wings behind: a spar up to a point, the skin scalloped below
-      for(let i=0;i<=Math.ceil(rx*.45+W);i++){const x=x0+sx*i,u=Math.max(0,(i-rx*.45)/W);if(u>1)break;const top=Math.round(y0+(ty-y0)*u),bot=Math.round(y0+h*(1-u)-(i%2?1:0));
-        for(let y=top;y<=bot;y++)set(x,y,y===top?P.dk:y>bot-1?P.ws:u>.55?P.wh:P.wm)}}
-    const tl=Math.round(4*s+2);for(let t=0;t<tl;t++){const x=cx+rx-1.5+t,y=cy+ry*.6-t*t*.14;set(x,y,P.b);set(x,y+1,P.sh)}   // tail with a spade tip
-    {const x=Math.round(cx+rx-1.5+tl),y=Math.round(cy+ry*.6-tl*tl*.14);set(x,y,P.spk);set(x,y-1,P.spk);set(x+1,y,P.spk);set(x,y+1,P.ws)}
-    blob(cx,cy,rx,ry,BODY,(x,y)=>y<=base);
-    {const y0=Math.round(cy+ry*.05);flat(cx,cy+ry*.48,rx*.52,ry*.5,P.cr,(x,y)=>y<base);for(let y=0;y<N;y++)for(let x=0;x<N;x++)if(g[y*N+x]===P.cr&&(y-y0)%3===2)set(x,y,P.crs)}   // banded belly
-    const ht=Math.round(cy-ry);for(const sx of [-1,1]){const hx=cx-.5+sx*(rx*.42),n=Math.round(2*s+1.4);for(let i=0;i<n;i++){set(hx+sx*Math.floor(i/2),ht+1-i,i===n-1?P.hrs:P.cr);if(i===0)set(hx+sx,ht+1,P.hrs)}}   // horns
-    if(stage>=2){set(cx-1,ht,P.spk);set(cx,ht,P.spk);set(cx,ht-1,P.spk);set(cx-1,ht+1,P.ws)}   // a spike on top
-    for(const sx of [-1,1])for(let k=0;k<3;k++)set(cx-.5+sx*(rx*.45)+k-1,base,k===1?P.cr:P.dk);
-    const my=Math.round(cy+ry*.26);set(cx-2,my-1,P.dk);set(cx+1,my-1,P.dk);   // nostrils
-    face={ey:Math.round(cy-ry*.22),d:Math.max(3,Math.round(3.4*s+.6)),my}}
-  else{const bx=3.8*s+1.4+q*.5,by=7*s+1.6-q,cy=base-by+.5;   // star moth
-    for(const sx of [-1,1]){const wx=cx+sx*(bx+4.2*s),wy=cy-by*.3;
-      blob(wx,wy,5.6*s+1.4,6.4*s+1.4,[P.hi,P.w,P.ws,P.sh]);blob(wx+sx*.6*s,wy+6*s,3.6*s+.8,2.6*s+.8,[P.w,P.ws,P.sh,P.dk]);
-      set(wx+sx*1.2*s,wy-.6*s,P.sp);set(wx+sx*1.2*s+1,wy-.6*s,P.sp);set(wx+sx*1.2*s,wy-.6*s+1,P.sp);set(wx+sx*1.2*s+1,wy-.6*s+1,'#c9902a');   // gold eye-spots
-      if(stage>=2){set(wx-sx*1.6*s,wy+2.6*s,P.sp);set(wx+sx*2.6*s,wy-3*s,'#ffffff')}}
-    blob(cx,cy,bx,by,BODY,(x,y)=>y<=base);
-    flat(cx,cy-by*.42,bx*1.05,by*.3,P.cr);for(let x=0;x<N;x++)for(let y=0;y<N;y++)if(g[y*N+x]===P.cr&&!get(x,y+1))set(x,y,P.crs);   // fluffy collar
-    const at=Math.round(cy-by*.72);for(const sx of [-1,1]){const n=Math.round(3.2*s+1.6);for(let i=1;i<=n;i++){const ax=cx-.5+sx*(i*.75+.4);set(ax,at-i,P.dk);if(i%2)set(ax+sx,at-i,P.sh)}set(cx-.5+sx*(n*.75+.4),at-n-1,P.sp)}
-    face={ey:Math.round(cy-by*.18),d:Math.max(2,Math.round(2.2*s+.4)),my:Math.round(cy+by*.22)}}
-  if(form==='scruffy')for(const [dx,dy] of [[-5,-2],[4,-4],[-1,-6],[6,1]]){const x=cx+dx,y=base-6+dy;if(get(x,y)===P.b)set(x,y,P.sh)}
-  // the face
-  const {ey,d,my}=face,L=cx-d-1,R=cx+d,big=stage>=2,blink=f==='b',m=blink&&(mood==='normal'||mood==='focus'||mood==='sad')?'blink':mood;
-  if(face.muzzle)flat(cx,my,3.2,2,P.cr,(x,y)=>get(x,y)&&get(x,y)!==P.ol);
-  const eye=(x,r)=>{switch(m){
-    case 'happy':case 'eat':set(x,ey+1,PET_INK);set(x+1,ey,PET_INK);set(x+2,ey+1,PET_INK);break;   // ^ ^
-    case 'sleep':case 'blink':set(x,ey+1,PET_INK);set(x+1,ey+2,PET_INK);set(x+2,ey+1,PET_INK);break;
-    case 'focus':set(x,ey+1,PET_INK);set(x+1,ey+1,PET_INK);set(x+2,ey+1,PET_INK);set(x+1,ey+2,PET_INK);break;
-    case 'angry':set(x,ey+1,PET_INK);set(x+1,ey+1,PET_INK);set(x+2,ey+1,PET_INK);set(x+(r?1:0),ey+2,PET_INK);set(x+1+(r?1:0),ey+2,PET_INK);
-      if(r){set(x,ey-1,PET_INK);set(x+1,ey-1,PET_INK);set(x+2,ey-2,PET_INK);set(x+3,ey-2,PET_INK)}else{set(x-1,ey-2,PET_INK);set(x,ey-2,PET_INK);set(x+1,ey-1,PET_INK);set(x+2,ey-1,PET_INK)}break;
-    case 'sick':set(x,ey,PET_INK);set(x+2,ey,PET_INK);set(x+1,ey+1,PET_INK);set(x,ey+2,PET_INK);set(x+2,ey+2,PET_INK);break;
-    default:for(let yy=0;yy<(big?3:2);yy++)for(let xx=0;xx<2;xx++)set(x+xx+(r?1:0),ey+yy,PET_INK);set(x+(r?1:0),ey,'#ffffff');
-      if(m==='sad'){set(x+(r?0:3),ey-1,PET_INK)}}};
-  eye(L-1,0);eye(R-1,1);
-  if(m==='sad')for(let i=0;i<2;i++)set(L,ey+(big?3:2)+i,'#7fd4ff');
-  if(m==='sick'){set(R+3,ey-2,'#7fd4ff');set(R+3,ey-1,'#7fd4ff');set(R+2,ey-1,'#bfe9ff')}
-  const mo=PET_INK;
-  if(face.beak){const open=mood==='eat'&&f==='o'||mood==='happy'||m==='hungry';   // owl and penguin: a little beak, open to eat and smile
-    set(cx-2,my-1,P.bk);set(cx-1,my-1,P.bk);set(cx,my-1,P.bk);set(cx+1,my-1,P.bks);
-    if(open){set(cx-1,my,mo);set(cx,my,'#ff6f91');set(cx-1,my+1,P.bks);set(cx,my+1,P.bks);if(m==='hungry'&&q)set(cx+1,my+2,'#bfe9ff')}else{set(cx-1,my,P.bks);set(cx,my,P.bks)}}
-  else if(mood==='eat'&&f==='o'||mood==='happy'){set(cx-1,my,mo);set(cx,my,mo);set(cx+1,my,mo);set(cx-1,my+1,mo);set(cx,my+1,'#ff6f91');set(cx+1,my+1,mo);set(cx,my+2,mo)}
-  else if(mood==='eat'){set(cx-1,my+1,mo);set(cx,my+1,mo);set(cx+1,my+1,mo)}
-  else if(m==='sad'||m==='angry'){set(cx-2,my+1,mo);set(cx-1,my,mo);set(cx,my,mo);set(cx+1,my+1,mo)}
-  else if(m==='sick'){set(cx-1,my,mo);set(cx-1,my+1,mo)}   // the thermometer sits in the corner of its mouth (below)
-  else if(m==='hungry'){set(cx-1,my,mo);set(cx,my,mo);set(cx-1,my+1,mo);set(cx,my+1,'#ff6f91');set(cx-1,my+2,mo);set(cx,my+2,mo);if(q)set(cx+1,my+2,'#bfe9ff')}   // a hungry little "o", drooling
-  else if(mood==='focus'){set(cx-1,my,mo);set(cx,my,mo)}
-  else if(mood==='sleep'){set(cx,my,mo)}
-  else if(face.muzzle){set(cx-1,my-1,mo);set(cx,my-1,mo);set(cx-2,my+1,mo);set(cx-1,my+2,mo);set(cx,my+2,mo);set(cx+1,my+1,mo)}   // a fox's nose and smile
-  else if(face.teeth){set(cx-1,my-1,P.ear);set(cx,my-1,P.ear);set(cx-2,my,mo);set(cx-1,my,mo);set(cx,my,mo);set(cx+1,my,mo);set(cx-1,my+1,'#ffffff');set(cx,my+1,'#ffffff');set(cx-2,my+1,mo);set(cx+1,my+1,mo);set(cx-1,my+2,mo);set(cx,my+2,mo)}   // a bunny's nose and buck teeth
-  else if(face.wide){const w=Math.max(2,Math.round(d*.6));for(let x=cx-w;x<cx+w;x++)set(x,my+1,mo);set(cx-w-1,my,mo);set(cx+w,my,mo)}   // a wide smile
-  else{set(cx-1,my,mo);set(cx,my+1,mo);set(cx+1,my+1,mo);set(cx+2,my,mo)}
-  if(stage<=2&&m!=='sick'&&m!=='sad'||m==='happy'){set(L-2,ey+(big?3:2)+1,'#ff8fb1');set(L-1,ey+(big?3:2)+1,'#ff8fb1');set(R+2,ey+(big?3:2)+1,'#ff8fb1');set(R+3,ey+(big?3:2)+1,'#ff8fb1')}   // blush
-  if(m==='sick'){   // an ice bag (with its cap) resting on its head, and a thermometer in its mouth
-    let ht=N;for(let y=0;y<N;y++)if(get(cx,y)||get(cx-1,y)){ht=y;break}
-    const IP=['#e4f6ff','#9ed8f7','#68b4e2','#3f86bd'],rows=[[3,0],[5,1],[5,1],[4,2],[2,3]],y0=Math.max(2,ht-3);   // [half-width, shade]
-    rows.forEach(([w,c],i)=>{for(let k=-w;k<w;k++)set(cx+k,y0+i,k===-w&&i<3?IP[0]:k===w-1&&i>0?IP[3]:IP[c])});
-    set(cx-2,y0+1,'#ffffff');set(cx-3,y0+2,'#ffffff');   // shine
-    set(cx-1,y0-1,'#e0616f');set(cx,y0-1,'#e0616f');set(cx-1,y0-2,'#ff8a95');set(cx,y0-2,'#c44a58');   // the cap
-    const tx=cx+1,ty=my+1-q,st=[];for(let i=0;i<7;i++)st.push([tx+i,ty-Math.floor(i/2)]);
-    st.forEach(([x,y],i)=>{if(!st.some(([a,b])=>a===x&&b===y+1))set(x,y+1,PET_INK)});
-    st.forEach(([x,y],i)=>set(x,y,i<2?'#ff4d5e':i===6?'#b9b4c8':'#ffffff'))}
-  if(m==='angry'){   // a throbbing anger mark beside its head
-    const mx=Math.min(N-5,cx+d+4),my0=Math.max(0,ey-8),c=q?'#ff7a86':'#ff3f55',A=['.X.X.','XX.XX','.....','XX.XX','.X.X.'];
-    A.forEach((r,yy)=>[...r].forEach((ch,xx)=>{if(ch==='X')set(mx+xx-(q?0:0),my0+yy,c)}))}
-  const o=outline([PET_INK,'#ffffff','#ff8fb1','#7fd4ff','#bfe9ff',P.sp]);
-  if(form==='bright')for(const [x,y,v] of [[27,4,'#ffd25a'],[26,5,'#ffd25a'],[28,5,'#ffd25a'],[27,6,'#ffd25a'],[27,5,'#ffffff'],[4,9,'#ffd25a'],[29,13,'#fff4c2']])o[y*N+x]=v;
-  return o}
+/* the still pictures (32×32, from pets.js), made once each: 'egg' (cracked 0-4) or 'dead' (a stone, c: the colour of its flowers) */
+const PET_ART=new Map();
+function petStill(kind,crack=0,c){const key=[kind,crack,c].join('|');let u=PET_ART.get(key);if(u)return u;
+  const N=HSR_N,cv=document.createElement('canvas');cv.width=cv.height=N;const x=cv.getContext('2d');
+  hsrStill(kind,crack,c).forEach((v,i)=>{if(v){x.fillStyle=v;x.fillRect(i%N,Math.floor(i/N),1,1)}});
+  PET_ART.set(key,u=cv.toDataURL());return u}
 // a pixel star for the Album (gold = finished round, cracked grey = gave up)
 const STAR_ART={};
 function starArt(ok){if(STAR_ART[ok])return STAR_ART[ok];const m=['....#....','...###...','#########','.#######.','..#####..','.###.###.','.##...##.'];
@@ -1236,15 +1061,30 @@ function starArt(ok){if(STAR_ART[ok])return STAR_ART[ok];const m=['....#....','.
   m.forEach((r,y)=>[...r].forEach((ch,i)=>{if(ch!=='#')return;x.fillStyle=ok?(y<2||i===4&&y<4?'#fff4c2':'#ffd25a'):((i+y)%3===0?'#5e5a6b':'#a8a3b8');x.fillRect(i,y,1,1)}));
   if(!ok){x.clearRect(4,2,1,1);x.clearRect(3,3,1,1);x.clearRect(5,4,1,1)}
   return STAR_ART[ok]=c.toDataURL()}
+// how big each stage is drawn, from the egg to the adult
+const PET_SIZE=[1,.6,.73,.87,1];   // in small spots a young one is drawn bigger, so you can still see its face
+// a cake's three frames as one element: the stylesheet shows the right one for its mood and plays the blink.
+// k: how much of the box it fills; crisp pixels when each has room on this screen, smooth when it's shrunk
+const cakeSpr=(sp,sz,k,alt,cls='')=>`<span class="pet-spr cake${sz*k*Math.max(1,devicePixelRatio/2)>=HSR_ART[sp].n?' px':''}${cls}" role="img" aria-label="${alt}" style="--k:${k};--pic:url(${HSR_ART[sp].u})"></span>`;
+const stillSpr=(u,alt)=>`<span class="pet-spr" role="img" aria-label="${alt}" style="background-image:url(${u})"></span>`;
+// signs beside the pet for the moods its face alone can't show
+const PET_SIGNS=new Set(['happy','sad','angry','sick']);
 // the pet as an animated sprite; o.walk: the pet room (a shadow under it; it stays in place)
-function petFig(p,o={}){const stage=petStage(p),mood=o.mood||petMood(p),a=petArt(p?p.species:HSR_KEYS[0],stage,p&&p.form,mood,o.crack||0),sz=o.size||128;   // no pet yet: the mystery egg
+function petFig(p,o={}){const stage=petStage(p),mood=o.mood||petMood(p),sz=o.size||128,still=mood==='egg'||mood==='dead';   // no pet yet: the mystery egg
   const alt=esc(p?`${p.name||(PET_SP[p.species]||PET_SP.blob).name}, ${PET_MOOD_L[mood]}`:'An egg');
-  const spr=`<span class="pet-spr" role="img" aria-label="${alt}" style="--f:${a.n};--w:${sz}px;background-image:url(${a.u})"></span>`;
+  const k=still?1:sz<100?Math.max(.85,PET_SIZE[stage]):PET_SIZE[stage],pic=still?null:petPic(p),form=still?null:p.form;
+  const top=still?0:32*(1-k*(1-HSR_ART[pic].top));   // the empty part above it, out of 32, for the bubble and the signs
+  const spr=still?stillSpr(petStill(mood,o.crack||0,p&&(PET_SP[p.species]||{}).c),alt):cakeSpr(pic,sz,k,alt);
   const bub=mood==='hungry'?`<span class="pet-bub" aria-hidden="true"><img src="${sprite('🍗')}" alt=""></span>`:'';
   const hearts=o.hearts?`<span class="pet-hearts" aria-hidden="true"><i></i><i></i><i></i></span>`:'';
-  const inner=`<span class="pet-mv"><span class="pet-flip">${spr}</span>${bub}${hearts}</span>`;
-  return o.pat?`<button type="button" class="pet-fig m-${mood}${o.walk?' walk':''}${o.tapped?' tapped':''}" style="width:${sz}px;height:${sz}px;--w:${sz}px;--top:${a.top}" data-act="pet-pat" aria-label="Pet ${esc(p.name)} (${PET_MOOD_L[mood]})">${inner}</button>`
-    :`<span class="pet-fig m-${mood}${o.walk?' walk':''}" style="width:${sz}px;height:${sz}px;--w:${sz}px;--top:${a.top}">${inner}</span>`}
+  const sign=PET_SIGNS.has(mood)&&!o.hearts?`<span class="pet-sign s-${mood}" aria-hidden="true"></span>`:'';
+  const inner=`<span class="pet-mv"><span class="pet-flip">${spr}</span>${bub}${sign}${hearts}</span>`,cls=`pet-fig m-${mood}${still?'':' live'}${form?` ${form}`:''}${o.walk?' walk':''}`,box=`width:${sz}px;height:${sz}px;--w:${sz}px;--k:${k};--top:${top.toFixed(2)}"${p&&p===S.pet&&!o.mood?` data-own="${mood}" data-sz="${sz}`:''}`;
+  return o.pat?`<button type="button" class="${cls}${o.tapped?' tapped':''}" style="${box}" data-act="pet-pat" aria-label="Pet ${esc(p.name)} (${PET_MOOD_L[mood]})">${inner}</button>`
+    :`<span class="${cls}" style="${box}">${inner}</span>`}
+// a mood passes on its own (happy for a few seconds, then back to focusing; bedtime): show the new face without waiting for a tap
+function petFresh(){const p=S&&S.pet;if(!petAlive(p)||!p.hatched||document.hidden)return;const m=petMood(p);
+  for(const e of document.querySelectorAll('.pet-fig[data-own]'))if(e.dataset.own!==m){if(e.closest('.pr-stage')){render();return}e.outerHTML=petFig(p,{size:+e.dataset.sz})}}
+setInterval(petFresh,1000);
 // game-style meters: fullness and joy drain smoothly between steps; 4 notches = 4 points
 function petMeter(p,k){const v=k==='hp'?p.hp:Math.max(0,p[k]-(p[k]>0&&!petAsleep(Date.now())?(k==='full'?p.hungerT:p.joyT)/(4*HR):0));return Math.max(0,Math.min(4,v))}
 function statBar(p,k,compact){const L={full:['🍗','Hunger'],joy:['✨','Joy'],hp:['❤️','Health']}[k],v=petMeter(p,k),pct=Math.round(v/4*100);
@@ -1267,7 +1107,7 @@ function vPet(){petTick();const p=S.pet;
   if(!p){const got=petCollected().size;
     return`<section class="pet-pg"><div class="sec-h"><h2>Your focus pet</h2></div>
     <div class="card pet-pick egg-mys"><div class="egg-mys-fig">${petFig(null,{size:112,mood:'egg'})}</div>
-      <p class="muted">A mystery egg! It hatches after your next focus round of 5 minutes or more, into a Honkai: Star Rail cat cake or chimera${got&&got<HSR_KEYS.length?" you haven't raised yet":''}. Then it grows with every minute of focus: feed it from the Shop, play with it, keep it clean, and don't skip too many days in a row.</p>
+      <p class="muted">A mystery egg! It hatches after your next focus round of 5 minutes or more, into a Honkai: Star Rail cat cake${got&&got<HSR_KEYS.length?" you haven't raised yet":''}. Then it grows with every minute of focus: feed it from the Shop, play with it, keep it clean, and don't skip too many days in a row.</p>
       <p class="faint fs-82">${got}/${HSR_KEYS.length} collected</p>
       <label class="f" for="pet-name">Name <span class="faint">(optional: leave it empty to use its own name)</span></label><input id="pet-name" class="pet-name" maxlength="20" placeholder="Its own name" autocomplete="off">
       <div class="acts"><button type="button" class="btn" data-act="pet-new">Take the egg</button></div></div>
@@ -1284,7 +1124,7 @@ function vPet(){petTick();const p=S.pet;
     <div class="card pet-room${asleep&&!p.light?' lights-off':''}${UI.petPulse?' pulse':''}">
       <div class="pr-top"><b>${esc(p.name)}</b>${p.hatched?`<span class="pill">Lv ${L.level}</span><span class="faint fs-80">${PET_STAGES[stage]}${p.form?` · ${p.form==='bright'?'Bright':'Scruffy'}`:''}</span>`:'<span class="faint fs-80">Egg</span>'}${st.paused?'<span class="pill">Paused</span>':''}</div>
       <div class="pr-stage">
-        ${petFig(p,{size:128,crack,walk:p.hatched&&!asleep,pat:true,tapped:UI.petPat&&Date.now()-UI.petPat<1500,hearts:UI.petPat&&Date.now()-UI.petPat<1500&&!asleep})}${asleep?`<span class="zzz${UI.petPat&&Date.now()-UI.petPat<1500?' stir':''}" aria-hidden="true">z<i>Z</i></span>`:''}
+        ${petFig(p,{size:p.hatched?224:128,crack,walk:p.hatched&&!asleep,pat:true,tapped:UI.petPat&&Date.now()-UI.petPat<1500,hearts:UI.petPat&&Date.now()-UI.petPat<1500&&!asleep})}${asleep?`<span class="zzz${UI.petPat&&Date.now()-UI.petPat<1500?' stir':''}" aria-hidden="true">z<i>Z</i></span>`:''}
         ${p.poop?`<span class="poops">${Array.from({length:p.poop},(_,i)=>`<button type="button" class="poop-b" data-act="pet-scoop" aria-label="Pick up poop${p.poop>1?` (${i+1} of ${p.poop})`:''}"><img src="${sprite('💩')}" alt=""></button>`).join('')}</span>`:''}</div>
       ${p.hatched?`<div class="pr-xp"><div class="bar"><i style="width:${(L.pct*100).toFixed(1)}%"></i></div><small>${L.into} / ${L.need} focus min to level ${L.level+1}${stage<4?` · ${PET_STAGES[stage+1]} at level ${PET_LV[stage+1]}`:''}</small></div>`
         :`<p class="muted fs-85 t-center">Do a focus round of 5 minutes or more to hatch ${esc(p.name)}. The egg cracks as the minutes pass.</p>`}
@@ -1311,14 +1151,14 @@ function petStatusHTML(p){const L=petLevel(p.xp),age=Math.max(0,Math.floor((Date
 function petAlbumHTML(){const tab=UI.albumTab||'stars',rg=UI.petRange||'week';
   const pets=[...(S.petAlbum||[])].reverse(),cur=S.pet&&!S.pet.dead?S.pet:null;
   let body='';
-  if(tab==='col'){const got=petCollected(),ct=UI.colTab||'cake',list=HSR_KEYS.filter(k=>HSR[k].t===ct);
-    body=`<div class="seg col-tabs"><button type="button" data-act="pet-ctab" data-v="cake" class="${ct==='cake'?'on':''}">Cat cakes</button><button type="button" data-act="pet-ctab" data-v="chim" class="${ct==='chim'?'on':''}">Chimeras</button></div>
+  if(tab==='col'){const got=petCollected(),kinds=[['cake','Cat cakes'],['chim','Chimeras']].filter(([t])=>HSR_KEYS.some(k=>HSR[k].t===t)),ct=kinds.some(([t])=>t===UI.colTab)?UI.colTab:'cake',list=HSR_KEYS.filter(k=>HSR[k].t===ct);
+    body=`${kinds.length>1?`<div class="seg col-tabs">${kinds.map(([t,l])=>`<button type="button" data-act="pet-ctab" data-v="${t}" class="${ct===t?'on':''}">${l}</button>`).join('')}</div>`:''}
       <p class="faint fs-82 m-0">${got.size}/${HSR_KEYS.length} collected · mystery eggs hatch into ones you don't have yet</p>
-      <div class="col-grid">${list.map(k=>{const h=HSR[k],have=got.has(k),art=petArt(k,4,null,have?'normal':'shadow');return`<button type="button" class="col-c${have?'':' no'}" data-act="pet-peek" data-v="${k}" aria-label="${have?esc(h.name):'Not collected yet'}: show it"><span class="pet-fig" style="width:64px;height:64px"><span class="pet-spr" role="img" aria-label="${have?esc(h.name):'Not collected yet'}" style="--f:${art.n};--w:64px;background-image:url(${art.u})"></span></span>
+      <div class="col-grid">${list.map(k=>{const h=HSR[k],have=got.has(k);return`<button type="button" class="col-c${have?'':' no'}" data-act="pet-peek" data-v="${k}" aria-label="${have?esc(h.name):'Not collected yet'}: show it"><span class="pet-fig" style="width:84px;height:84px;--w:84px">${cakeSpr(k,84,1,have?esc(h.name):'Not collected yet',have?'':' shade')}</span>
         <b>${have?esc(h.name):'???'}</b><small>${have?esc(h.who):'&nbsp;'}</small></button>`}).join('')}</div>`}
   else if(tab==='pets'){body=(cur?[{...cur,live:1}]:[]).concat(pets).map(e=>{const pr={species:e.species,hatched:e.hatched,xp:e.live?e.xp:0,form:e.form,dead:e.live?null:1,hat:null};
       const lv=e.live?petLevel(e.xp).level:e.level;
-      return`<div class="al-pet">${e.live?petFig(e,{size:48}):`<span class="pet-fig" style="width:48px;height:48px"><span class="pet-spr" role="img" aria-label="Gravestone" style="--f:1;--w:48px;background-image:url(${petArt(e.species,0,null,'dead').u})"></span></span>`}
+      return`<div class="al-pet">${e.live?petFig(e,{size:48}):`<span class="pet-fig" style="width:48px;height:48px">${stillSpr(petStill('dead',0,(PET_SP[e.species]||{}).c),'Gravestone')}</span>`}
         <div><b>${esc(e.name)}</b> <span class="faint fs-78">${PET_SP[e.species]?PET_SP[e.species].kind:''} · Lv ${lv}</span><br><span class="faint fs-78">${e.live?'With you now':`${new Date(e.hatched||e.born).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})} – ${new Date(e.died).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})} · ${e.cause==='missed'?'missed days':'sickness'}`} · ${fmtH(e.focusMin||0)} focus</span></div></div>`}).join('')||'<p class="muted">No pets yet.</p>'}
   else{const t=dkey(),from=rg==='day'?t:rg==='week'?weekStart(t):rg==='month'?t.slice(0,8)+'01':t.slice(0,5)+'01-01';
     const days=[];for(let d=from;d<=t;d=addDays(d,1))days.push(d);
@@ -1336,7 +1176,7 @@ function petAlbumHTML(){const tab=UI.albumTab||'stars',rg=UI.petRange||'week';
 
 // a look at any critter from the Collection, raised or not (looking doesn't collect it)
 function petPeek(k){const h=HSR[k];if(!h)return;const have=petCollected().has(k);
-  sheet(`<div class="peek">${petFig({species:k,hatched:1,xp:1e6,name:h.name},{size:128,mood:'happy'})}<h3>${esc(h.name)}</h3><p class="muted m-0">${esc(PET_SP[k].kind)}</p>
+  sheet(`<div class="peek">${petFig({species:k,hatched:1,xp:1e6,name:h.name},{size:168,mood:'happy'})}<h3>${esc(h.name)}</h3><p class="muted m-0">${esc(PET_SP[k].kind)}</p>
     <p class="faint fs-82">${have?'In your collection.':"Not raised yet: a mystery egg may hatch into it. Looking doesn't count as collecting it."}</p></div>
     <div class="acts"><button class="btn" value="ok">Close</button></div>`,()=>{})}
 /* focus rounds: finished ones feed the pet's XP; giving up (or leaving in Strict mode) makes it sad */
@@ -1345,7 +1185,7 @@ function petFocus(min,ok,skillId){min=Math.round(min*10)/10;if(min<1)return;
   const p=S.pet;if(!petAlive(p))return;petSim();const now=Date.now();
   if(!ok){p.joy=Math.max(0,p.joy-1);p.mood={k:'sad',t:now};petSound('sad');setTimeout(()=>toast(`${p.name} is sad you stopped early 😢`,true),400);return}
   if(!p.hatched){if(min<5)return;p.hatched=now;p.at=now;p.checkedThrough=addDays(dkey(),-1);p.mood={k:'happy',t:now};petSound('hatch');
-    const sp=PET_SP[p.species]||{};if(p.autoName){p.name=sp.name||p.name;delete p.autoName}
+    p.species=petPic(p);const sp=PET_SP[p.species];if(p.autoName){p.name=sp.name||p.name;delete p.autoName}
     setTimeout(()=>celebrate('IT HATCHED!',sp.hsr?`It's ${sp.name}! (${sp.who})`:`Say hi to ${p.name}!`),600)}
   const s0=petStage(p),l0=petLevel(p.xp).level;p.xp+=Math.round(min);p.focusMin=(p.focusMin||0)+Math.round(min);p.joy=Math.min(4,p.joy+(min>=5?Math.max(1,Math.round(min/25)):0));p.mood={k:'happy',t:now};
   const l1=petLevel(p.xp).level,s1=petStage(p);if(s1===4&&!p.form)p.form=p.mistakes<=6?'bright':'scruffy';

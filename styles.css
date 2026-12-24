@@ -1476,16 +1476,42 @@ nav.tabs .set-b{flex:1;display:flex;flex-direction:column;align-items:center;gap
 /* ---------- focus pet ---------- */
 .pet-fig{position:relative;display:inline-block;flex:none}
 .pet-mv,.pet-flip{display:block;width:100%;height:100%;position:relative}
-.pet-spr{display:block;width:100%;height:100%;background-repeat:no-repeat;background-size:calc(100% * var(--f)) 100%;background-position:0 0;image-rendering:pixelated;image-rendering:crisp-edges;
-  animation:petFrames var(--dur,2.4s) steps(var(--f)) infinite}
-@keyframes petFrames{to{background-position-x:calc(var(--w) * var(--f) * -1)}}
+.pet-spr{display:block;width:100%;height:100%;background-repeat:no-repeat;background-size:100% 100%;image-rendering:pixelated;image-rendering:crisp-edges}
+/* a cat cake: three frames side by side (eyes open, half shut, closed). --k is how big its stage is; it stands on the bottom edge */
+.pet-spr.cake{position:absolute;left:calc(50% - 50% * var(--k));bottom:0;width:calc(100% * var(--k));height:calc(100% * var(--k));background-image:var(--pic);background-size:300% 100%;background-position:0% 0;image-rendering:auto;animation:petBlink 7.6s step-end infinite}
+.pet-spr.cake.px{image-rendering:pixelated;image-rendering:crisp-edges}
+/* a blink: half, closed, half, open (about 60, 90 and 60 ms); once, then twice in a row */
+@keyframes petBlink{0%{background-position-x:0%}38%{background-position-x:50%}38.8%{background-position-x:100%}40%{background-position-x:50%}40.8%{background-position-x:0%}
+  88%{background-position-x:50%}88.8%{background-position-x:100%}90%{background-position-x:50%}90.8%{background-position-x:0%}93%{background-position-x:50%}93.8%{background-position-x:100%}95%{background-position-x:50%}95.8%,100%{background-position-x:0%}}
+/* half shut for focusing, sad, grumpy and sick, with a slow blink; closed for sleep */
+.m-focus .cake,.m-sad .cake,.m-angry .cake,.m-sick .cake{background-position-x:50%;animation:petBlinkLow 5.2s step-end infinite}
+@keyframes petBlinkLow{0%{background-position-x:50%}70%{background-position-x:100%}73%,100%{background-position-x:50%}}
+.m-sleep .cake{background-position-x:100%;animation:none}
+/* breathing: slower and deeper asleep */
+.live .pet-flip{transform-origin:50% 100%;animation:petBreathe 1.7s cubic-bezier(.45,.05,.55,.95) infinite alternate}
+.m-sleep.live .pet-flip{animation-duration:2.6s}
+@keyframes petBreathe{from{transform:none}to{transform:scale(1.012,.982)}}
+/* tints: greenish when sick, dusty for a Scruffy adult; a flat shape for one not collected yet */
+.m-sick .cake{filter:sepia(.45) hue-rotate(48deg) saturate(1.25)}
+.scruffy .cake{filter:saturate(.6) sepia(.18) brightness(.92)}
+.scruffy.m-sick .cake{filter:sepia(.5) hue-rotate(48deg) brightness(.92)}
+.pet-spr.shade{background-image:none;background-color:rgba(var(--tint),.2);animation:none;-webkit-mask:var(--pic) 0 0/300% 100% no-repeat;mask:var(--pic) 0 0/300% 100% no-repeat}
+/* a Bright adult's sparkles */
+.bright .pet-mv::after{content:"";position:absolute;inset:0;pointer-events:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 56 56' shape-rendering='crispEdges'%3E%3Cpath fill='%23ffd25a' d='M50 3h1v5h-1zM48 5h5v1h-5zM4 9h1v3H4zM3 10h3v1H3zM53 19h1v1h-1z'/%3E%3Cpath fill='%23fff4c2' d='M50 5h1v1h-1zM4 10h1v1H4zM1 26h1v1H1z'/%3E%3C/svg%3E") center/contain no-repeat;animation:petTwinkle 1.8s ease-in-out infinite alternate}
+@keyframes petTwinkle{from{opacity:1}to{opacity:.45}}
+/* the sign beside it: a heart, a tear, an anger mark or a dizzy swirl */
+.pet-sign{position:absolute;left:calc(50% + var(--w) * .34 * var(--k));bottom:calc(100% - var(--w) * var(--top) / 32 - var(--w) * .1);width:calc(var(--w) * .13);min-width:12px;aspect-ratio:1;z-index:2;pointer-events:none;image-rendering:pixelated;background:center/contain no-repeat;animation:bubBob 1.2s ease-in-out infinite}
+.s-happy{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath fill='%23a3204f' d='M1 1h3v1h1V1h3v1h1v3H8v1H7v1H6v1H5v1H4V8H3V7H2V6H1V5H0V2h1z'/%3E%3Cpath fill='%23ff5d8f' d='M1 2h3v1h1V2h3v3H7v1H6v1H5v1H4V7H3V6H2V5H1z'/%3E%3Cpath fill='%23ffc2d6' d='M2 3h1v1H2z'/%3E%3C/svg%3E")}
+.s-sad{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath fill='%231f5f9e' d='M4 0h1v1h1v2h1v1h1v3H7v1H6v1H3V8H2V7H1V4h1V3h1V1h1z'/%3E%3Cpath fill='%237fd4ff' d='M4 1h1v2h1v1h1v3H6v1H3V7H2V4h1V3h1z'/%3E%3Cpath fill='%23e2f7ff' d='M3 5h1v2H3z'/%3E%3C/svg%3E")}
+.s-angry{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff3f55' d='M3 0h1v3H3v1H0V3h2V2h1zM5 0h1v2h1v1h2v1H6V3H5zM0 5h3v1h1v3H3V7H2V6H0zM6 5h3v1H7v1H6v2H5V6h1z'/%3E%3C/svg%3E")}
+.s-sick{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath fill='%238fbf3f' d='M2 0h5v1h1v1h1v5H8v1H7v1H2V8H1V7h1v1h5V7h1V2H7V1H2v1H1v3h1v1h3V5h1V4H5V3H4v1h1v1H3V3h1V2h2v1h1v2H6v1H5v1H2V6H1V5H0V2h1V1h1z'/%3E%3C/svg%3E")}
+.pet-fig.live.walk .pet-mv::before{left:calc(50% - 37% * var(--k));right:calc(50% - 47% * var(--k));bottom:calc(2.5% * var(--k));height:calc(13% * var(--k));background:rgba(0,0,0,.24)}
 .pet-fig.walk .pet-mv{position:relative}.pet-fig.walk .pet-mv::before{content:"";position:absolute;left:24%;right:24%;bottom:-3px;height:7px;border-radius:50%;background:rgba(0,0,0,.28)}
-.m-focus{--dur:3.2s}.m-sad{--dur:4s}.m-sleep{--dur:3.6s}.m-sick{--dur:1.6s}.m-happy{--dur:.36s}.m-eat{--dur:.44s}.m-hungry{--dur:1.8s}.m-angry{--dur:.7s}
 /* moves that answer the mood: hop when happy, shiver when sick, wobble as an egg */
-.m-happy .pet-mv{animation:petHop .5s steps(3) 6}
-.m-eat .pet-mv{animation:petNom .44s steps(2) 8}
+.m-happy .pet-mv{animation:petHop .5s cubic-bezier(.45,.05,.55,.95) 6}
+.m-eat .pet-mv{animation:petNom .44s ease-in-out 8;transform-origin:50% 100%}
 .m-sick .pet-mv{animation:petShiver .5s steps(2) infinite}
-.m-sad .pet-mv{animation:petDroop 4s steps(4) infinite}
+.m-sad .pet-mv{animation:petDroop 4s ease-in-out infinite;transform-origin:50% 100%}
 .m-egg .pet-mv{animation:petWob 2.4s steps(4) infinite;transform-origin:50% 90%}
 .m-angry .pet-mv{animation:petStomp .7s steps(2) infinite}
 .pet-fig.m-egg.tapped .pet-mv{animation:petTapWob .6s steps(6) 1;transform-origin:50% 90%}
@@ -1495,6 +1521,7 @@ button.pet-fig:focus-visible{outline:2px solid var(--accent);outline-offset:4px;
 /* hungry: a pixel speech bubble with a drumstick, riding just above its head */
 .pet-bub{position:absolute;left:56%;bottom:calc(100% - var(--w) * var(--top) / 32 + var(--w) * .02);width:calc(var(--w) * .42);aspect-ratio:1;display:grid;place-items:center;background:#fbf8ff;
   box-shadow:0 0 0 2px #1d1330;clip-path:polygon(0 12%,12% 12%,12% 0,88% 0,88% 12%,100% 12%,100% 88%,88% 88%,88% 100%,12% 100%,12% 88%,0 88%);z-index:2;animation:bubBob 1.8s steps(2) infinite}
+.live .pet-bub{width:calc(var(--w) * .22);min-width:24px;left:calc(50% + var(--w) * .28 * var(--k));bottom:calc(100% - var(--w) * var(--top) / 32 - var(--w) * .1)}
 .pet-bub::before{content:"";position:absolute;inset:0;border:2px solid #1d1330;clip-path:inherit}
 .pet-bub::after{content:"";position:absolute;left:10%;bottom:-14%;width:16%;height:16%;background:#fbf8ff;box-shadow:0 0 0 2px #1d1330}
 .pet-bub img{width:68%;height:68%;image-rendering:pixelated}
@@ -1508,14 +1535,14 @@ button.pet-fig:focus-visible{outline:2px solid var(--accent);outline-offset:4px;
 @keyframes heartUp{0%{opacity:1;transform:translateY(0)}80%{opacity:1}100%{opacity:0;transform:translateY(-120%)}}
 .zzz.stir{animation:zStir .6s steps(3) 1}
 @keyframes zStir{50%{transform:translateY(-8px) scale(1.25)}}
-@keyframes petHop{0%,100%{transform:translateY(0)}33%{transform:translateY(-14%)}66%{transform:translateY(-6%)}}
-@keyframes petNom{50%{transform:translateY(3%) scaleY(.94)}}
+@keyframes petHop{0%,100%{transform:translateY(0)}45%{transform:translateY(-9%)}}
+@keyframes petNom{50%{transform:scale(1.03,.94)}}
 @keyframes petShiver{0%{transform:translateX(-2%)}100%{transform:translateX(2%)}}
-@keyframes petDroop{0%,60%{transform:none}80%{transform:translateY(3%) rotate(-3deg)}}
+@keyframes petDroop{0%,60%{transform:none}80%{transform:scale(1.01,.97) rotate(-1.5deg)}}
 @keyframes petWob{0%,70%{transform:none}78%{transform:rotate(-8deg)}86%{transform:rotate(7deg)}94%{transform:rotate(-3deg)}}
 @keyframes petTapWob{20%{transform:rotate(-10deg)}40%{transform:rotate(9deg)}60%{transform:rotate(-6deg)}80%{transform:rotate(3deg)}}
 @keyframes petStomp{0%{transform:translate(-2%,0)}100%{transform:translate(2%,-3%)}}
-@media (prefers-reduced-motion:reduce){.pet-spr,.pet-mv,.pet-flip,.pet-fig::after,.pet-bub,.zzz{animation:none!important}.pet-hearts i{animation:none!important;opacity:1}}
+@media (prefers-reduced-motion:reduce){.pet-spr,.pet-mv,.live .pet-flip,.pet-mv::after,.pet-sign,.pet-bub,.zzz{animation:none!important}.pet-hearts i{animation:none!important;opacity:1}}
 /* game-style meters for fullness, joy and health */
 .sbar{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;font-size:.8rem;color:var(--muted)}
 .sb-l{display:flex;align-items:center;gap:6px;min-width:92px}.sb-l i{font-style:normal}
@@ -1581,7 +1608,7 @@ button.col-c{font:inherit;color:inherit;cursor:pointer}button.col-c:hover{border
 .al-stars img,.star-b img{width:18px;height:14px;image-rendering:pixelated}
 .star-b{padding:2px;border-radius:4px;background:none;border:0;cursor:pointer}.star-b:focus-visible{outline:2px solid var(--accent)}
 .al-pet{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
-.tt-pet{display:block;margin:0 auto -2px;width:44px;height:44px}
+.tt-pet{display:block;margin:0 auto -2px;width:max-content}
 .shop-tabs{margin:0 0 12px}
 .pet-item .em img{image-rendering:pixelated}
 .lnk{background:none;border:0;padding:0;color:var(--accent);font:inherit;text-decoration:underline;cursor:pointer}

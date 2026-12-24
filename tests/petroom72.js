@@ -6,7 +6,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{const b=await chromium.launch(),srv=await H.serve(),errs=[];
   for(const ph of [true,false]){const tag=ph?'phone':'desktop';
     const p=await H.device(b,H.makeDB(),ph?{errs,signedIn:true,w:390,h:844,touch:true,scale:2}:{errs,signedIn:true,w:1280,h:860});await p.goto(H.URL);await wait(900);
-    await p.evaluate(()=>{S.settings.pet={...PS(),bed:0,wake:0};S.gold=40;S.pet=newPet('trash','Ash');S.pet.hatched=Date.now()-3*864e5;S.pet.xp=200;S.pet.poop=2;S.pet.poopSince=Date.now();save();UI.view='pet';UI.petPanel='';render()});await wait(400);
+    await p.evaluate(()=>{S.settings.pet={...PS(),bed:0,wake:0};S.gold=40;S.pet=newPet('gravi','Ash');S.pet.hatched=Date.now()-3*864e5;S.pet.xp=200;S.pet.poop=2;S.pet.poopSince=Date.now();save();UI.view='pet';UI.petPanel='';render()});await wait(400);
     // stays in place
     const anim=await p.$eval('.pr-stage .pet-mv',e=>getComputedStyle(e).animationName);
     const x0=await p.$eval('.pr-stage .pet-mv',e=>e.getBoundingClientRect().left);await wait(2500);
