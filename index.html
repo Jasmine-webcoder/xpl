@@ -788,7 +788,7 @@ function render(){applyTheme();petTick();
     <button type="button" class="brand" data-act="tab" data-v="home" aria-label="XP Life: go to Home"><i>✦</i><span class="bt">XP Life</span></button>
     ${UI.treeId?`<span class="bc" style="font-size:.72rem;color:var(--faint);margin:0 10px">Home · Goals · ${esc((S.trees.find(t=>t.id===UI.treeId)||{}).goal||'')}</span>`:''}
     <span class="pill timer hidden" id="tpill" data-act="tab" data-v="home"></span>
-    <span class="pill">Lv ${li.level}</span><span class="pill gold">🪙 ${S.gold}</span>
+    <span class="pill lv">Lv ${li.level}</span><span class="pill gold">🪙 ${S.gold}</span>
     <button class="icon-btn hdr-gear" data-act="settings" aria-label="Settings" ${SY.uid?`data-sync="${syncState}"`:''}>${IC.gear}</button>`;
   if(UI.view==='stats'||UI.view==='radar'){UI.progTab=UI.view==='radar'?'radar':'overview';UI.view='progress'}
   const navOn=k=>UI.view===k||(k==='tasks'&&UI.view==='decide');

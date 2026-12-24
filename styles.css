@@ -676,7 +676,6 @@ body.pl-drag,body.pl-drag *{cursor:grabbing!important;user-select:none!important
 .icon-btn svg{width:20px;height:20px}
 .icon-btn.on{background:var(--grad);color:var(--on-acc)}
 @media (max-width:999px){nav.tabs button.x{display:none}}
-@media (max-width:340px){.brand .bt{display:none}}
 @media (min-width:1000px){#menuBtn{display:none}}
 .drawer-bd{position:fixed;inset:0;z-index:45;background:rgba(5,2,15,.6);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);animation:fade .2s}
 .drawer{position:fixed;top:0;bottom:0;left:0;z-index:46;width:min(280px,82vw);background:var(--panel);border-right:1px solid var(--line);padding:calc(18px + var(--safe-t)) 14px 20px;display:flex;flex-direction:column;gap:4px;animation:slidein .26s cubic-bezier(.2,.9,.3,1);box-shadow:20px 0 50px rgba(0,0,0,.4)}
@@ -1429,6 +1428,18 @@ nav.tabs .more-b.on{color:var(--accent)}
    ===================================================================== */
 header.top .brand{color:inherit;padding:4px 2px;background:none;border:0;cursor:pointer}
 .hdr-menu svg,.set-b svg{width:22px;height:22px}
+/* a full bar (back, ☰, running timer, level, gold): first the title, then the logo drops to a second line that isn't shown,
+   so they only go when there's no room. The empty ::before is what lets the logo drop too */
+header.top>.icon-btn,header.top>.pill{flex:none}
+header.top>.brand{flex:0 1 auto;min-width:0;height:34px;padding:4px 0;gap:8px 0;flex-wrap:wrap;align-content:flex-start;overflow:hidden}
+header.top>.brand::before{content:'';width:0;height:26px}
+header.top .bt{margin-left:8px;white-space:nowrap}
+@media (max-width:430px){#tpill:not(.hidden),#tpill:not(.hidden)~.pill{padding-inline:7px}}
+@media (max-width:374px){#tpill:not(.hidden)~.lv{display:none}}   /* the smallest phones: Home shows the level anyway */
+@media (max-width:999px){   /* 44px to tap, still 36px to look at */
+  header.top>.icon-btn{position:relative;isolation:isolate;width:44px;height:44px;margin:-4px;background:none;clip-path:none}
+  header.top>.icon-btn::before{content:'';position:absolute;inset:4px;z-index:-1;background:var(--card2);clip-path:var(--cut-s)}
+}
 @media (min-width:1000px){.hdr-menu,nav.tabs .set-b{display:none!important}}
 @media (max-width:999px){.hdr-gear{display:none!important}}
 nav.tabs .set-b{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px;color:var(--faint);font-size:.7rem;font-weight:600;position:relative}
