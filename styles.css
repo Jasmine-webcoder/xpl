@@ -1494,25 +1494,22 @@ nav.tabs .set-b{flex:1;display:flex;flex-direction:column;align-items:center;gap
 /* a blink: half, closed, half, open (about 60, 90 and 60 ms); once, then twice in a row */
 @keyframes petBlink{0%{background-position-x:0%}38%{background-position-x:50%}38.8%{background-position-x:100%}40%{background-position-x:50%}40.8%{background-position-x:0%}
   88%{background-position-x:50%}88.8%{background-position-x:100%}90%{background-position-x:50%}90.8%{background-position-x:0%}93%{background-position-x:50%}93.8%{background-position-x:100%}95%{background-position-x:50%}95.8%,100%{background-position-x:0%}}
-/* half shut for focusing, sad, grumpy and sick, with a slow blink; closed for sleep */
+/* half shut for focusing, sad, grumpy and sick, with a slow blink; closed for sleep and when it's happy */
 .m-focus .cake,.m-sad .cake,.m-angry .cake,.m-sick .cake{background-position-x:50%;animation:petBlinkLow 5.2s step-end infinite}
 @keyframes petBlinkLow{0%{background-position-x:50%}70%{background-position-x:100%}73%,100%{background-position-x:50%}}
-.m-sleep .cake{background-position-x:100%;animation:none}
-/* the bouncy idle: a jelly squash and stretch that settles, then a smaller one, feet planted. It moves the whole picture, so the art never changes.
+.m-sleep .cake,.m-happy .cake{background-position-x:100%;animation:none}
+/* the idle: one slow, even rise and sink, feet planted. It moves the whole picture, so the art never changes.
    --at starts it part-way through by the clock, so redrawing the page doesn't make it jump */
-.live{--bounce:petBounce 2.4s;--ease-jelly:cubic-bezier(.37,0,.63,1)}
-.live .pet-flip{transform-origin:50% 100%;animation:var(--bounce) var(--ease-jelly) var(--at,0s) infinite}
-.m-focus.live{--bounce:petBounceSoft 3.2s}   /* calm beside the timer */
-.m-sleep.live{--bounce:petSleep 3.6s}
-.m-sad.live,.m-sick.live,.m-angry.live{--bounce:petBreathe 3.4s}   /* these already move in their own way */
+.live{--idle:petIdle 3.2s;--ease-sine:cubic-bezier(.37,0,.63,1)}
+.live .pet-flip{transform-origin:50% 100%;animation:var(--idle) var(--ease-sine) var(--at,0s) infinite}
+.m-focus.live,.m-sleep.live{--idle:petCalm 3.6s}   /* smaller beside the timer and asleep */
+.m-sad.live,.m-sick.live,.m-angry.live{--idle:petBreathe 3.4s}   /* these already move in their own way */
 /* a happy hop lands with a squash; eating munches. Both then go back to the idle */
-.m-happy.live .pet-flip{animation:petLand .5s var(--ease-jelly) 6,petBounce 2.4s var(--ease-jelly) 3s infinite}
-.m-eat.live .pet-flip{animation:petBounce 2.4s var(--ease-jelly) 3.52s infinite}
-@keyframes petBounce{0%,46%,54%,92%,100%{transform:none}9%{transform:scale(1.05,.93)}19%{transform:scale(.97,1.04)}28%{transform:scale(1.02,.975)}37%{transform:scale(.993,1.01)}
-  63%{transform:scale(1.032,.955)}73%{transform:scale(.98,1.026)}82%{transform:scale(1.01,.988)}}
-@keyframes petBounceSoft{0%,60%,100%{transform:none}14%{transform:scale(1.028,.962)}30%{transform:scale(.984,1.02)}45%{transform:scale(1.008,.99)}}
+.m-happy.live .pet-flip{animation:petLand .5s var(--ease-sine) 6,petIdle 3.2s var(--ease-sine) 3s infinite}
+.m-eat.live .pet-flip{animation:petIdle 3.2s var(--ease-sine) 3.52s infinite}
+@keyframes petIdle{0%,100%{transform:scale(1.018,.965)}50%{transform:scale(.99,1.02)}}
 @keyframes petLand{0%,100%{transform:scale(1.05,.93)}25%,65%{transform:scale(.975,1.03)}45%{transform:none}}
-@keyframes petSleep{0%,100%{transform:none}50%{transform:scale(1.022,.962)}}
+@keyframes petCalm{0%,100%{transform:none}50%{transform:scale(1.022,.962)}}
 @keyframes petBreathe{0%,100%{transform:none}50%{transform:scale(1.012,.982)}}
 /* tints: greenish when sick, dusty for a Scruffy adult; a flat shape for one not collected yet */
 .m-sick .cake{filter:sepia(.45) hue-rotate(48deg) saturate(1.25)}

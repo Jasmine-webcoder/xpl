@@ -1176,7 +1176,7 @@ function petAlbumHTML(){const tab=UI.albumTab||'stars',rg=UI.petRange||'week';
 
 // a look at any critter from the Collection, raised or not (looking doesn't collect it)
 function petPeek(k){const h=HSR[k];if(!h)return;const have=petCollected().has(k);
-  sheet(`<div class="peek">${petFig({species:k,hatched:1,xp:1e6,name:h.name},{size:168,mood:'happy'})}<h3>${esc(h.name)}</h3><p class="muted m-0">${esc(PET_SP[k].kind)}</p>
+  sheet(`<div class="peek">${petFig({species:k,hatched:1,xp:1e6,name:h.name},{size:168,mood:'normal'})}<h3>${esc(h.name)}</h3><p class="muted m-0">${esc(PET_SP[k].kind)}</p>
     <p class="faint fs-82">${have?'In your collection.':"Not raised yet: a mystery egg may hatch into it. Looking doesn't count as collecting it."}</p></div>
     <div class="acts"><button class="btn" value="ok">Close</button></div>`,()=>{})}
 /* focus rounds: finished ones feed the pet's XP; giving up (or leaving in Strict mode) makes it sad */
