@@ -61,6 +61,7 @@ const PH={signedIn:true,w:390,h:844,touch:true,scale:2},DT={signedIn:true,w:1280
     ok(['normal','hungry','happy'].every(m=>bn[m].dur===2400&&bn[m].min<.94&&bn[m].min>.92&&bn[m].max>1.03&&bn[m].max<1.05),'it bounces: squashes to '+bn.normal.min.toFixed(2)+', stretches to '+bn.normal.max.toFixed(2));
     ok(bn.focus.min>.95&&bn.focus.max<1.03&&bn.sleep.max<=1&&bn.sleep.dur>3000,'softer while focusing, slow breaths asleep');
     ok(Object.values(bn).every(x=>!x.side&&x.foot<1&&x.same)&&bn.normal.rest>=10,'feet stay put, nothing tilts, and it rests at its own shape');
+    ok(await p.evaluate(()=>getComputedStyle(document.querySelector('.pr-stage .pet-mv'),'::before').content==='none'),'no shadow under it');
     // redrawing the page carries on from the same point of the bounce
     const jump=await p.evaluate(async()=>{const ph=()=>document.querySelector('.pr-stage .pet-flip').getAnimations()[0].effect.getComputedTiming().progress,raf=()=>new Promise(r=>requestAnimationFrame(r));
       while(ph()<.4||ph()>.5)await raf();const a=ph();render();await raf();await raf();return[a,ph()]});

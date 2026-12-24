@@ -1069,7 +1069,7 @@ const cakeSpr=(sp,sz,k,alt,cls='')=>`<span class="pet-spr cake${sz*k*Math.max(1,
 const stillSpr=(u,alt)=>`<span class="pet-spr" role="img" aria-label="${alt}" style="background-image:url(${u})"></span>`;
 // signs beside the pet for the moods its face alone can't show
 const PET_SIGNS=new Set(['happy','sad','angry','sick']);
-// the pet as an animated sprite; o.walk: the pet room (a shadow under it; it stays in place)
+// the pet as an animated sprite
 function petFig(p,o={}){const stage=petStage(p),mood=o.mood||petMood(p),sz=o.size||128,still=mood==='egg'||mood==='dead';   // no pet yet: the mystery egg
   const alt=esc(p?`${p.name||(PET_SP[p.species]||PET_SP.blob).name}, ${PET_MOOD_L[mood]}`:'An egg');
   const k=still?1:sz<100?Math.max(.85,PET_SIZE[stage]):PET_SIZE[stage],pic=still?null:petPic(p),form=still?null:p.form;
@@ -1078,7 +1078,7 @@ function petFig(p,o={}){const stage=petStage(p),mood=o.mood||petMood(p),sz=o.siz
   const bub=mood==='hungry'?`<span class="pet-bub" aria-hidden="true"><img src="${sprite('🍗')}" alt=""></span>`:'';
   const hearts=o.hearts?`<span class="pet-hearts" aria-hidden="true"><i></i><i></i><i></i></span>`:'';
   const sign=PET_SIGNS.has(mood)&&!o.hearts?`<span class="pet-sign s-${mood}" aria-hidden="true"></span>`:'';
-  const inner=`<span class="pet-mv"><span class="pet-flip">${spr}</span>${bub}${sign}${hearts}</span>`,cls=`pet-fig m-${mood}${still?'':' live'}${form?` ${form}`:''}${o.walk?' walk':''}`,box=`width:${sz}px;height:${sz}px;--w:${sz}px;--k:${k};--top:${top.toFixed(2)}${still?'':`;--at:-${Date.now()%36e5}ms`}"${p&&p===S.pet&&!o.mood?` data-own="${mood}" data-sz="${sz}`:''}`;
+  const inner=`<span class="pet-mv"><span class="pet-flip">${spr}</span>${bub}${sign}${hearts}</span>`,cls=`pet-fig m-${mood}${still?'':' live'}${form?` ${form}`:''}`,box=`width:${sz}px;height:${sz}px;--w:${sz}px;--k:${k};--top:${top.toFixed(2)}${still?'':`;--at:-${Date.now()%36e5}ms`}"${p&&p===S.pet&&!o.mood?` data-own="${mood}" data-sz="${sz}`:''}`;
   return o.pat?`<button type="button" class="${cls}${o.tapped?' tapped':''}" style="${box}" data-act="pet-pat" aria-label="Pet ${esc(p.name)} (${PET_MOOD_L[mood]})">${inner}</button>`
     :`<span class="${cls}" style="${box}">${inner}</span>`}
 // a mood passes on its own (happy for a few seconds, then back to focusing; bedtime): show the new face without waiting for a tap
@@ -1124,7 +1124,7 @@ function vPet(){petTick();const p=S.pet;
     <div class="card pet-room${asleep&&!p.light?' lights-off':''}${UI.petPulse?' pulse':''}">
       <div class="pr-top"><b>${esc(p.name)}</b>${p.hatched?`<span class="pill">Lv ${L.level}</span><span class="faint fs-80">${PET_STAGES[stage]}${p.form?` · ${p.form==='bright'?'Bright':'Scruffy'}`:''}</span>`:'<span class="faint fs-80">Egg</span>'}${st.paused?'<span class="pill">Paused</span>':''}</div>
       <div class="pr-stage">
-        ${petFig(p,{size:p.hatched?224:128,crack,walk:p.hatched&&!asleep,pat:true,tapped:UI.petPat&&Date.now()-UI.petPat<1500,hearts:UI.petPat&&Date.now()-UI.petPat<1500&&!asleep})}${asleep?`<span class="zzz${UI.petPat&&Date.now()-UI.petPat<1500?' stir':''}" aria-hidden="true">z<i>Z</i></span>`:''}
+        ${petFig(p,{size:p.hatched?224:128,crack,pat:true,tapped:UI.petPat&&Date.now()-UI.petPat<1500,hearts:UI.petPat&&Date.now()-UI.petPat<1500&&!asleep})}${asleep?`<span class="zzz${UI.petPat&&Date.now()-UI.petPat<1500?' stir':''}" aria-hidden="true">z<i>Z</i></span>`:''}
         ${p.poop?`<span class="poops">${Array.from({length:p.poop},(_,i)=>`<button type="button" class="poop-b" data-act="pet-scoop" aria-label="Pick up poop${p.poop>1?` (${i+1} of ${p.poop})`:''}"><img src="${sprite('💩')}" alt=""></button>`).join('')}</span>`:''}</div>
       ${p.hatched?`<div class="pr-xp"><div class="bar"><i style="width:${(L.pct*100).toFixed(1)}%"></i></div><small>${L.into} / ${L.need} focus min to level ${L.level+1}${stage<4?` · ${PET_STAGES[stage+1]} at level ${PET_LV[stage+1]}`:''}</small></div>`
         :`<p class="muted fs-85 t-center">Do a focus round of 5 minutes or more to hatch ${esc(p.name)}. The egg cracks as the minutes pass.</p>`}

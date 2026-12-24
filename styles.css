@@ -1502,11 +1502,9 @@ nav.tabs .set-b{flex:1;display:flex;flex-direction:column;align-items:center;gap
    --at starts it part-way through by the clock, so redrawing the page doesn't make it jump */
 .live{--bounce:petBounce 2.4s;--ease-jelly:cubic-bezier(.37,0,.63,1)}
 .live .pet-flip{transform-origin:50% 100%;animation:var(--bounce) var(--ease-jelly) var(--at,0s) infinite}
-.live.walk .pet-mv::before{animation:petShade 2.4s cubic-bezier(.37,0,.63,1) var(--at,0s) infinite}   /* its shadow spreads as it squashes */
 .m-focus.live{--bounce:petBounceSoft 3.2s}   /* calm beside the timer */
 .m-sleep.live{--bounce:petSleep 3.6s}
 .m-sad.live,.m-sick.live,.m-angry.live{--bounce:petBreathe 3.4s}   /* these already move in their own way */
-.live:is(.m-focus,.m-sleep,.m-sad,.m-sick,.m-angry,.m-happy,.m-eat) .pet-mv::before{animation:none}
 /* a happy hop lands with a squash; eating munches. Both then go back to the idle */
 .m-happy.live .pet-flip{animation:petLand .5s var(--ease-jelly) 6,petBounce 2.4s var(--ease-jelly) 3s infinite}
 .m-eat.live .pet-flip{animation:petBounce 2.4s var(--ease-jelly) 3.52s infinite}
@@ -1516,7 +1514,6 @@ nav.tabs .set-b{flex:1;display:flex;flex-direction:column;align-items:center;gap
 @keyframes petLand{0%,100%{transform:scale(1.05,.93)}25%,65%{transform:scale(.975,1.03)}45%{transform:none}}
 @keyframes petSleep{0%,100%{transform:none}50%{transform:scale(1.022,.962)}}
 @keyframes petBreathe{0%,100%{transform:none}50%{transform:scale(1.012,.982)}}
-@keyframes petShade{0%,46%,54%,92%,100%{transform:none}9%{transform:scaleX(1.05)}19%{transform:scaleX(.96)}28%{transform:scaleX(1.02)}63%{transform:scaleX(1.032)}73%{transform:scaleX(.975)}}
 /* tints: greenish when sick, dusty for a Scruffy adult; a flat shape for one not collected yet */
 .m-sick .cake{filter:sepia(.45) hue-rotate(48deg) saturate(1.25)}
 .scruffy .cake{filter:saturate(.6) sepia(.18) brightness(.92)}
@@ -1531,8 +1528,6 @@ nav.tabs .set-b{flex:1;display:flex;flex-direction:column;align-items:center;gap
 .s-sad{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath fill='%231f5f9e' d='M4 0h1v1h1v2h1v1h1v3H7v1H6v1H3V8H2V7H1V4h1V3h1V1h1z'/%3E%3Cpath fill='%237fd4ff' d='M4 1h1v2h1v1h1v3H6v1H3V7H2V4h1V3h1z'/%3E%3Cpath fill='%23e2f7ff' d='M3 5h1v2H3z'/%3E%3C/svg%3E")}
 .s-angry{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff3f55' d='M3 0h1v3H3v1H0V3h2V2h1zM5 0h1v2h1v1h2v1H6V3H5zM0 5h3v1h1v3H3V7H2V6H0zM6 5h3v1H7v1H6v2H5V6h1z'/%3E%3C/svg%3E")}
 .s-sick{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath fill='%238fbf3f' d='M2 0h5v1h1v1h1v5H8v1H7v1H2V8H1V7h1v1h5V7h1V2H7V1H2v1H1v3h1v1h3V5h1V4H5V3H4v1h1v1H3V3h1V2h2v1h1v2H6v1H5v1H2V6H1V5H0V2h1V1h1z'/%3E%3C/svg%3E")}
-.pet-fig.live.walk .pet-mv::before{left:calc(50% - 37% * var(--k));right:calc(50% - 47% * var(--k));bottom:calc(2.5% * var(--k));height:calc(13% * var(--k));background:rgba(0,0,0,.24)}
-.pet-fig.walk .pet-mv{position:relative}.pet-fig.walk .pet-mv::before{content:"";position:absolute;left:24%;right:24%;bottom:-3px;height:7px;border-radius:50%;background:rgba(0,0,0,.28)}
 /* moves that answer the mood: hop when happy, shiver when sick, wobble as an egg */
 .m-happy .pet-mv{animation:petHop .5s cubic-bezier(.45,.05,.55,.95) 6}
 .m-eat .pet-mv{animation:petNom .44s ease-in-out 8;transform-origin:50% 100%}
@@ -1568,7 +1563,7 @@ button.pet-fig:focus-visible{outline:2px solid var(--accent);outline-offset:4px;
 @keyframes petWob{0%,70%{transform:none}78%{transform:rotate(-8deg)}86%{transform:rotate(7deg)}94%{transform:rotate(-3deg)}}
 @keyframes petTapWob{20%{transform:rotate(-10deg)}40%{transform:rotate(9deg)}60%{transform:rotate(-6deg)}80%{transform:rotate(3deg)}}
 @keyframes petStomp{0%{transform:translate(-2%,0)}100%{transform:translate(2%,-3%)}}
-@media (prefers-reduced-motion:reduce){.pet-spr,.pet-mv,.live .pet-flip,.pet-mv::before,.pet-mv::after,.pet-sign,.pet-bub,.zzz{animation:none!important}.pet-hearts i{animation:none!important;opacity:1}}
+@media (prefers-reduced-motion:reduce){.pet-spr,.pet-mv,.live .pet-flip,.pet-mv::after,.pet-sign,.pet-bub,.zzz{animation:none!important}.pet-hearts i{animation:none!important;opacity:1}}
 /* game-style meters for fullness, joy and health */
 .sbar{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;font-size:.8rem;color:var(--muted)}
 .sb-l{display:flex;align-items:center;gap:6px;min-width:92px}.sb-l i{font-style:normal}
