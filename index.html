@@ -1078,7 +1078,7 @@ function petFig(p,o={}){const stage=petStage(p),mood=o.mood||petMood(p),sz=o.siz
   const bub=mood==='hungry'?`<span class="pet-bub" aria-hidden="true"><img src="${sprite('🍗')}" alt=""></span>`:'';
   const hearts=o.hearts?`<span class="pet-hearts" aria-hidden="true"><i></i><i></i><i></i></span>`:'';
   const sign=PET_SIGNS.has(mood)&&!o.hearts?`<span class="pet-sign s-${mood}" aria-hidden="true"></span>`:'';
-  const inner=`<span class="pet-mv"><span class="pet-flip">${spr}</span>${bub}${sign}${hearts}</span>`,cls=`pet-fig m-${mood}${still?'':' live'}${form?` ${form}`:''}${o.walk?' walk':''}`,box=`width:${sz}px;height:${sz}px;--w:${sz}px;--k:${k};--top:${top.toFixed(2)}"${p&&p===S.pet&&!o.mood?` data-own="${mood}" data-sz="${sz}`:''}`;
+  const inner=`<span class="pet-mv"><span class="pet-flip">${spr}</span>${bub}${sign}${hearts}</span>`,cls=`pet-fig m-${mood}${still?'':' live'}${form?` ${form}`:''}${o.walk?' walk':''}`,box=`width:${sz}px;height:${sz}px;--w:${sz}px;--k:${k};--top:${top.toFixed(2)}${still?'':`;--at:-${Date.now()%36e5}ms`}"${p&&p===S.pet&&!o.mood?` data-own="${mood}" data-sz="${sz}`:''}`;
   return o.pat?`<button type="button" class="${cls}${o.tapped?' tapped':''}" style="${box}" data-act="pet-pat" aria-label="Pet ${esc(p.name)} (${PET_MOOD_L[mood]})">${inner}</button>`
     :`<span class="${cls}" style="${box}">${inner}</span>`}
 // a mood passes on its own (happy for a few seconds, then back to focusing; bedtime): show the new face without waiting for a tap

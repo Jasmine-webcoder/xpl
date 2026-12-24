@@ -53,6 +53,18 @@ const PH={signedIn:true,w:390,h:844,touch:true,scale:2},DT={signedIn:true,w:1280
     for(const m in eyes)ok(N[at[m].x]===eyes[m],m+': eyes '+N[at[m].x]);
     ok(at.happy.sign==='happy'&&at.sad.sign==='sad'&&at.angry.sign==='angry'&&at.sick.sign==='sick'&&!at.normal.sign&&!at.focus.sign&&!at.sleep.sign,'heart, tear, anger mark and swirl beside the right moods');
     ok(at.hungry.bub&&!at.normal.bub&&at.sick.tint&&!at.normal.tint&&!at.sleep.blinks,'a food bubble when hungry, a tint when sick, no blinking asleep');
+    // the bouncy idle: squash and stretch from the feet, back to exactly the picture's own shape in between
+    const bn=await p.evaluate(()=>{const f=mood=>{const d=document.createElement('div');d.innerHTML=petFig(S.pet,{mood,size:168});document.body.appendChild(d);const e=d.querySelector('.pet-flip'),c=d.querySelector('.cake'),A=e.getAnimations().pop(),t=A.effect.getTiming();A.pause();
+        const o=[],pic=getComputedStyle(c).backgroundImage;let foot=0;const b0=d.querySelector('.pet-fig').getBoundingClientRect().bottom;for(let i=0;i<120;i++){A.currentTime=t.delay+Math.max(0,Math.ceil(-t.delay/t.duration))*t.duration+t.duration*i/120;const m=new DOMMatrix(getComputedStyle(e).transform);o.push([m.a,m.d,m.b||m.c||m.e]);foot=Math.max(foot,Math.abs(c.getBoundingClientRect().bottom-b0))}
+        const r={dur:t.duration,min:Math.min(...o.map(x=>x[1])),max:Math.max(...o.map(x=>x[1])),rest:o.filter(x=>x[0]===1&&x[1]===1).length,side:o.some(x=>x[2]),foot,same:pic===getComputedStyle(c).backgroundImage};d.remove();return r};
+      return Object.fromEntries(['normal','hungry','happy','focus','sleep'].map(m=>[m,f(m)]))});
+    ok(['normal','hungry','happy'].every(m=>bn[m].dur===2400&&bn[m].min<.94&&bn[m].min>.92&&bn[m].max>1.03&&bn[m].max<1.05),'it bounces: squashes to '+bn.normal.min.toFixed(2)+', stretches to '+bn.normal.max.toFixed(2));
+    ok(bn.focus.min>.95&&bn.focus.max<1.03&&bn.sleep.max<=1&&bn.sleep.dur>3000,'softer while focusing, slow breaths asleep');
+    ok(Object.values(bn).every(x=>!x.side&&x.foot<1&&x.same)&&bn.normal.rest>=10,'feet stay put, nothing tilts, and it rests at its own shape');
+    // redrawing the page carries on from the same point of the bounce
+    const jump=await p.evaluate(async()=>{const ph=()=>document.querySelector('.pr-stage .pet-flip').getAnimations()[0].effect.getComputedTiming().progress,raf=()=>new Promise(r=>requestAnimationFrame(r));
+      while(ph()<.4||ph()>.5)await raf();const a=ph();render();await raf();await raf();return[a,ph()]});
+    ok(jump[1]>=.38&&jump[1]<.8,'a redraw carries on mid-bounce ('+jump.map(x=>x.toFixed(2)).join(' → ')+')');
     // growth, forms, and everything inside the room
     const sz=await p.evaluate(()=>[20,300,900,3000].map(xp=>{S.pet.xp=xp;S.pet.form=null;render();const e=document.querySelector('.pr-stage .cake').getBoundingClientRect(),f=document.querySelector('.pr-stage .pet-fig').getBoundingClientRect(),r=document.querySelector('.pet-room').getBoundingClientRect();return{st:petStage(S.pet),w:Math.round(e.width),low:Math.abs(e.bottom-f.bottom)<4,fits:f.left>=r.left&&f.right<=r.right}}));
     ok(sz.map(s=>s.st).join()==='1,2,3,4'&&sz.every((s,i)=>!i||s.w>sz[i-1].w)&&sz.every(s=>s.low&&s.fits),'it grows from Baby to Adult, standing on the ground: '+sz.map(s=>s.w).join(' → ')+' px');
