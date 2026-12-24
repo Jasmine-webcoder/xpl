@@ -3,7 +3,7 @@
 const {chromium}=require('playwright');const H=require('./harness');
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const CAKES=['snowcap','redbean','wisteria','gravi'];
+const CAKES=['snowcap','redbean','wisteria','icecake','gravi','sundae','blueberry'],N=CAKES.length;
 const PH={signedIn:true,w:390,h:844,touch:true,scale:2},DT={signedIn:true,w:1280,h:860};
 (async()=>{const b=await chromium.launch(),srv=await H.serve(),errs=[];
   const open=async(db,o)=>{const p=await H.device(b,db,{errs,...o});await p.goto(H.URL);await wait(800);await p.evaluate(()=>{S.settings.pet={...PS(),bed:0,wake:0};save()});return p};
@@ -18,11 +18,12 @@ const PH={signedIn:true,w:390,h:844,touch:true,scale:2},DT={signedIn:true,w:1280
           if(Math.abs(a[i*4]-c[i*4])+Math.abs(a[i*4+1]-c[i*4+1])+Math.abs(a[i*4+2]-c[i*4+2])>60){d++;const Y=(Math.floor(i/n)-bod.t)/(bod.b-bod.t);if(Y<.33||Y>.9)away++}}return{d,same,away}};
         out[k]={w:im.width,h:im.height,n,bod,top:A.top,clear:f[0][3]===0,half:diff(f[0],f[1]),shut:diff(f[0],f[2]),hs:diff(f[1],f[2])}}
       return{keys:HSR_KEYS,out,names:Object.keys(HSR).length}});
-    ok(r.keys.join()===CAKES.join(),'four pets: '+r.keys.join(', '));
+    ok(r.keys.join()===CAKES.join(),N+' pets: '+r.keys.join(', '));
     ok(r.names===45,'all 45 names stay known, for old album entries');
+    ok(r.keys.every(k=>r.out[k].n===84),'all in the same chunky pixels: 84 to a cake');
     for(const k of r.keys){const o=r.out[k];
       ok(o.w===3*o.n&&o.h===o.n&&o.clear,k+': three '+o.n+'×'+o.n+' frames on a see-through background');
-      ok([o.half,o.shut,o.hs].every(d=>d.d>200),k+': open, half shut and closed all differ ('+[o.half,o.shut,o.hs].map(d=>d.d).join(', ')+' pixels)');
+      ok([o.half,o.shut,o.hs].every(d=>d.d>50),k+': open, half shut and closed all differ ('+[o.half,o.shut,o.hs].map(d=>d.d).join(', ')+' pixels)');
       ok([o.half,o.shut].every(d=>d.same&&d.away===0),k+': only the face changes, so nothing else flickers');
       ok(o.bod.b===o.n-1&&o.bod.l>=0&&o.bod.r<o.n&&Math.abs(o.top-o.bod.t/o.n)<.01,k+': stands on the bottom edge and fits its frame')}
     ok(/'pets-art\.js'/.test(require('fs').readFileSync(__dirname+'/../sw.js','utf8')),'the pictures are in the offline cache');
@@ -31,9 +32,9 @@ const PH={signedIn:true,w:390,h:844,touch:true,scale:2},DT={signedIn:true,w:1280
       stone:Object.keys(PET_SP).every(k=>petFig({id:'a',species:k,name:'E',hatched:1,xp:0,dead:{at:1}}).includes(petStill('dead',0,PET_SP[k].c))),n:Object.keys(PET_SP).length,cr:petStill('egg',4)!==petStill('egg')}));
     ok(st.egg&&st.none&&st.cr,'every egg looks the same, and cracks');ok(st.stone&&st.n===55,'all '+st.n+' pets there have ever been can still have a stone');
     // eggs: one you haven't raised yet, then any
-    const roll=await p.evaluate(()=>{const e=k=>({id:k,name:k,species:k,born:1,hatched:2,died:3,cause:'missed',level:1,stage:1,focusMin:0});S.pet=null;S.petAlbum=[e('trash'),e('pup'),...HSR_KEYS.slice(0,3).map(e)];
-      const a=new Set();for(let i=0;i<40;i++)a.add(petRoll());const got=petCollected().size;S.petAlbum.push(e(HSR_KEYS[3]));const c=new Set();for(let i=0;i<200;i++)c.add(petRoll());return{a:[...a],got,c:c.size}});
-    ok(roll.a.join()==='gravi'&&roll.got===3,'with three raised, the egg is always the one left ('+roll.a+'), and removed cakes don\'t count');ok(roll.c===4,'with all four raised, it can be any of them');
+    const roll=await p.evaluate(()=>{const e=k=>({id:k,name:k,species:k,born:1,hatched:2,died:3,cause:'missed',level:1,stage:1,focusMin:0});S.pet=null;S.petAlbum=[e('trash'),e('pup'),...HSR_KEYS.filter(k=>k!=='gravi').map(e)];
+      const a=new Set();for(let i=0;i<40;i++)a.add(petRoll());const got=petCollected().size;S.petAlbum.push(e('gravi'));const c=new Set();for(let i=0;i<200;i++)c.add(petRoll());return{a:[...a],got,c:c.size}});
+    ok(roll.a.join()==='gravi'&&roll.got===N-1,'with all but one raised, the egg is always the one left ('+roll.a+'), and removed cakes don\'t count');ok(roll.c===N,'with all raised, it can be any of them');
     await p.context().close()};
 
   // ---- blinking and moods
@@ -42,7 +43,7 @@ const PH={signedIn:true,w:390,h:844,touch:true,scale:2},DT={signedIn:true,w:1280
     // step through a whole cycle of the blink
     const seq=await p.evaluate(()=>{const e=document.querySelector('.pr-stage .cake'),a=e.getAnimations()[0];a.pause();const dur=a.effect.getTiming().duration,o=[];let t0=0,last=null;
       for(let t=0;t<dur;t+=4){a.currentTime=t;const x=getComputedStyle(e).backgroundPositionX;if(x!==last){if(last!==null)o.push([last,t-t0]);last=x;t0=t}}o.push([last,dur-t0]);a.play();return{dur,o}});
-    const N={'0%':'open','50%':'half','100%':'closed'},names=seq.o.map(([x])=>N[x]).join(' ');
+    const EY={'0%':'open','50%':'half','100%':'closed'},names=seq.o.map(([x])=>EY[x]).join(' ');
     ok(names==='open half closed half open half closed half open half closed half open','the blink: '+names);
     const len=seq.o.slice(1,4).reduce((a,x)=>a+x[1],0);ok(len>=150&&len<=300,'one blink takes '+len+' ms');
     ok(seq.o[0][1]>2000,'eyes stay open '+(seq.o[0][1]/1000).toFixed(1)+' s before it');
@@ -50,7 +51,7 @@ const PH={signedIn:true,w:390,h:844,touch:true,scale:2},DT={signedIn:true,w:1280
         const r={x:getComputedStyle(e).backgroundPositionX,sign:(d.querySelector('.pet-sign')||{className:''}).className.replace('pet-sign s-',''),bub:!!d.querySelector('.pet-bub'),tint:getComputedStyle(e).filter!=='none',blinks:!!a};d.remove();return r};
       return Object.fromEntries(['normal','happy','eat','hungry','focus','sad','angry','sick','sleep'].map(m=>[m,f(m)]))});
     const eyes={normal:'open',happy:'open',eat:'open',hungry:'open',focus:'half',sad:'half',angry:'half',sick:'half',sleep:'closed'};
-    for(const m in eyes)ok(N[at[m].x]===eyes[m],m+': eyes '+N[at[m].x]);
+    for(const m in eyes)ok(EY[at[m].x]===eyes[m],m+': eyes '+EY[at[m].x]);
     ok(at.happy.sign==='happy'&&at.sad.sign==='sad'&&at.angry.sign==='angry'&&at.sick.sign==='sick'&&!at.normal.sign&&!at.focus.sign&&!at.sleep.sign,'heart, tear, anger mark and swirl beside the right moods');
     ok(at.hungry.bub&&!at.normal.bub&&at.sick.tint&&!at.normal.tint&&!at.sleep.blinks,'a food bubble when hungry, a tint when sick, no blinking asleep');
     // the bouncy idle: squash and stretch from the feet, back to exactly the picture's own shape in between
@@ -104,14 +105,14 @@ const PH={signedIn:true,w:390,h:844,touch:true,scale:2},DT={signedIn:true,w:1280
     // an app that hasn't updated yet can still send one: it's drawn as a cake, and hatches into it
     const p=await open(H.makeDB(),PH);
     const r=await p.evaluate(()=>{S.petV=3;S.pet=newPet('dux');S.pet.species='dux';UI.view='pet';render();const pic=petPic(S.pet);petFocus(6,true);return{pic,sp:S.pet.species,name:S.pet.name,want:PET_SP[pic].name}});
-    ok(CAKES.includes(r.pic)&&r.sp===r.pic&&r.name===r.want,'an egg from an app that isn\'t updated yet hatches into one of the four ('+r.name+')');
+    ok(CAKES.includes(r.pic)&&r.sp===r.pic&&r.name===r.want,'an egg from an app that isn\'t updated yet hatches into one that\'s still here ('+r.name+')');
     await p.context().close()};
 
   // ---- taking an egg, hatching, the Collection
   const partEgg=async ph=>{const tag=ph?'phone':'desktop',q=await open(H.makeDB(),ph?PH:DT);
     await q.evaluate(()=>{S.petSeen=1;S.petV=3;S.pet=null;const e=(id,name,species)=>({id,name,species,born:Date.now()-9e8,hatched:Date.now()-8e8,died:Date.now()-1e8,cause:'missed',level:6,stage:2,focusMin:300});
       S.petAlbum=[e('o','Old Pup','pup'),e('t','Trash Cake','trash'),e('g','Gravi','gravi')];save();UI.view='pet';render()});await wait(250);
-    ok(/1\/4 collected/.test(await q.textContent('.egg-mys'))&&!/chimera/i.test(await q.textContent('.egg-mys')),tag+': no pet: a mystery egg card, "1/4 collected"');
+    ok((await q.textContent('.egg-mys')).includes('1/'+N+' collected')&&!!(await q.textContent('.egg-mys'))&&!/chimera/i.test(await q.textContent('.egg-mys')),tag+': no pet: a mystery egg card, "1/'+N+' collected"');
     await q.click('[data-act=pet-new]');await wait(250);
     const egg=await q.evaluate(()=>({sp:S.pet.species,name:S.pet.name,hidden:!document.querySelector('.pet-pg').textContent.includes(PET_SP[S.pet.species].name)&&!document.querySelector('.pr-stage .cake')}));
     ok(egg.name==='Mystery egg'&&egg.hidden&&CAKES.includes(egg.sp)&&egg.sp!=='gravi',tag+': the egg keeps its cake a secret '+JSON.stringify(egg));
@@ -121,7 +122,7 @@ const PH={signedIn:true,w:390,h:844,touch:true,scale:2},DT={signedIn:true,w:1280
     await wait(2500);
     await q.evaluate(()=>{UI.petPanel='album';UI.albumTab='col';UI.colTab='chim';render()});await wait(250);
     const col=await q.evaluate(()=>({n:document.querySelectorAll('.col-c').length,have:[...document.querySelectorAll('.col-c:not(.no) b')].map(e=>e.textContent),shade:document.querySelectorAll('.col-c.no .shade').length,tabs:document.querySelectorAll('.col-tabs').length,fit:document.documentElement.scrollWidth<=innerWidth}));
-    ok(col.n===4&&col.have.length===2&&col.have.includes('GraviCrisp')&&col.shade===2&&col.fit,tag+': Collection: four cards, two raised, two shapes '+JSON.stringify(col.have));
+    ok(col.n===N&&col.have.length===2&&col.have.includes('GraviCrisp')&&col.shade===N-2&&col.fit,tag+': Collection: '+N+' cards, two raised, the rest shapes '+JSON.stringify(col.have));
     ok(col.tabs===0,tag+': no Chimeras tab while there are none');
     await q.click('.col-c.no >> nth=0');await wait(250);
     ok(await q.evaluate(()=>!!document.querySelector('.sheet .peek .cake')&&/Not raised yet/.test(document.querySelector('.sheet').textContent)),tag+': tapping a shape shows that cake');

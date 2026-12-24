@@ -906,7 +906,7 @@ function timerCard(){
   return `<div class="card timer-card">
     <div class="seg">${[['pomo','Pomodoro'],['stopwatch','Stopwatch'],['countdown','Countdown']].map(([k,l])=>`<button class="${t.mode===k?'on':''}" data-act="t-mode" data-v="${k}">${l}</button>`).join('')}</div>
     <div class="ring"><svg viewBox="0 0 260 260" shape-rendering="crispEdges" aria-hidden="true"><g id="tm-ring">${TICKS}</g></svg>
-      <div class="tt">${petAlive(S.pet)&&active&&(t.mode!=='pomo'||t.phase==='work')?`<span class="tt-pet" id="tt-pet">${petFig(S.pet,{size:S.pet.hatched?60:48,crack:S.pet.hatched?0:Math.min(4,Math.floor(elapsed()/75000))})}</span>`:''}<span>${phaseLbl}</span><b id="tm-time">00:00</b>${t.mode==='pomo'?`<span class="fs-75">${'●'.repeat(t.cycles%4)}${'○'.repeat(4-t.cycles%4)}</span>`:''}</div></div>
+      <div class="tt">${petAlive(S.pet)&&active&&(t.mode!=='pomo'||t.phase==='work')?`<span class="tt-pet" id="tt-pet">${petFig(S.pet,{size:S.pet.hatched?56:48,crack:S.pet.hatched?0:Math.min(4,Math.floor(elapsed()/75000))})}</span>`:''}<span>${phaseLbl}</span><b id="tm-time">00:00</b>${t.mode==='pomo'?`<span class="fs-75">${'●'.repeat(t.cycles%4)}${'○'.repeat(4-t.cycles%4)}</span>`:''}</div></div>
     ${active?'':`<div class="t-chips">${len?`<button type="button" class="chip t-chip" data-act="t-len" aria-haspopup="dialog"><i class="ce">⏱</i>${len} ▾</button>`:''}<button type="button" class="chip t-chip" data-act="t-sk" aria-haspopup="menu">${q?`<i class="ce">${esc(tg.emoji)}</i>Quest: ${esc(q.title)}${targetSk?' · '+esc(targetSk.name):''}`:targetSk?`<i class="ce">${esc(targetSk.emoji)}</i>${esc(targetSk.name)}`:`<i class="ce">✦</i>No skill or quest picked`} ▾</button></div>`}
     <div class="t-ctrl">
       ${t.running?`<button class="btn" data-act="t-pause">Pause</button>`:`<button class="btn" data-act="t-start">${t.acc>0?'Resume':'Start'}</button>`}
@@ -1062,17 +1062,17 @@ function starArt(ok){if(STAR_ART[ok])return STAR_ART[ok];const m=['....#....','.
   if(!ok){x.clearRect(4,2,1,1);x.clearRect(3,3,1,1);x.clearRect(5,4,1,1)}
   return STAR_ART[ok]=c.toDataURL()}
 // how big each stage is drawn, from the egg to the adult
-const PET_SIZE=[1,.6,.73,.87,1];   // in small spots a young one is drawn bigger, so you can still see its face
+const PET_SIZE=[1,.625,.75,.875,1];   // eighths, so on a 3x phone each art pixel in the room is a whole number of screen pixels; small spots draw every age full size
 // a cake's three frames as one element: the stylesheet shows the right one for its mood and plays the blink.
 // k: how much of the box it fills; crisp pixels when each has room on this screen, smooth when it's shrunk
-const cakeSpr=(sp,sz,k,alt,cls='')=>`<span class="pet-spr cake${sz*k*Math.max(1,devicePixelRatio/2)>=HSR_ART[sp].n?' px':''}${cls}" role="img" aria-label="${alt}" style="--k:${k};--pic:url(${HSR_ART[sp].u})"></span>`;
+const cakeSpr=(sp,sz,k,alt,cls='')=>`<span class="pet-spr cake${sz*k*devicePixelRatio>=HSR_ART[sp].n*1.5?' px':''}${cls}" role="img" aria-label="${alt}" style="--k:${k};--pic:url(${HSR_ART[sp].u})"></span>`;
 const stillSpr=(u,alt)=>`<span class="pet-spr" role="img" aria-label="${alt}" style="background-image:url(${u})"></span>`;
 // signs beside the pet for the moods its face alone can't show
 const PET_SIGNS=new Set(['happy','sad','angry','sick']);
 // the pet as an animated sprite
 function petFig(p,o={}){const stage=petStage(p),mood=o.mood||petMood(p),sz=o.size||128,still=mood==='egg'||mood==='dead';   // no pet yet: the mystery egg
   const alt=esc(p?`${p.name||(PET_SP[p.species]||PET_SP.blob).name}, ${PET_MOOD_L[mood]}`:'An egg');
-  const k=still?1:sz<100?Math.max(.85,PET_SIZE[stage]):PET_SIZE[stage],pic=still?null:petPic(p),form=still?null:p.form;
+  const k=still?1:sz<100?1:PET_SIZE[stage],pic=still?null:petPic(p),form=still?null:p.form;
   const top=still?0:32*(1-k*(1-HSR_ART[pic].top));   // the empty part above it, out of 32, for the bubble and the signs
   const spr=still?stillSpr(petStill(mood,o.crack||0,p&&(PET_SP[p.species]||{}).c),alt):cakeSpr(pic,sz,k,alt);
   const bub=mood==='hungry'?`<span class="pet-bub" aria-hidden="true"><img src="${sprite('🍗')}" alt=""></span>`:'';
@@ -1097,7 +1097,7 @@ function petCard(){const p=S.pet;if(!petUnlocked())return'';
   if(!p)return`<button type="button" class="card pet-card pet-new" data-act="tab" data-v="pet">${petFig(null,{size:64,mood:'egg'})}<span class="pc-main"><b>A mystery egg is waiting</b><small>Take it, then focus to hatch it.</small></span><span class="pc-go">›</span></button>`;
   if(p.dead)return`<button type="button" class="card pet-card" data-act="tab" data-v="pet">${petFig(p,{size:56})}<span class="pc-main"><b>${esc(p.name)} passed away</b><small>Tap to remember them, or hatch a new egg.</small></span><span class="pc-go">›</span></button>`;
   const L=petLevel(p.xp),left=petDaysLeft(p),nd=petNeeds(p);
-  return`<button type="button" class="card pet-card" data-act="tab" data-v="pet" aria-label="${esc(p.name)}${nd.length?`, ${nd.join(', ')}`:''}: open the pet room"><span class="pc-fig">${petFig(p,{size:64})}${p.poop?`<img class="pc-poop" src="${sprite('💩')}" alt="">`:''}</span>
+  return`<button type="button" class="card pet-card" data-act="tab" data-v="pet" aria-label="${esc(p.name)}${nd.length?`, ${nd.join(', ')}`:''}: open the pet room"><span class="pc-fig">${petFig(p,{size:p.hatched?56:64})}${p.poop?`<img class="pc-poop" src="${sprite('💩')}" alt="">`:''}</span>
     <span class="pc-main"><b>${esc(p.name)} <span class="faint fs-78">${p.hatched?`Lv ${L.level} · ${PET_STAGES[petStage(p)]}`:'Egg · hatches after a 5-min focus round'}</span></b>
       ${p.hatched?`<span class="pc-h">${statBar(p,'full',1)}${statBar(p,'joy',1)}${statBar(p,'hp',1)}</span>`:''}
       ${left!=null&&left<=2?`<small class="pc-warn">⚠️ ${left<=1?'Last day':`${left} days left`}: a 5-min focus round keeps ${esc(p.name)} safe</small>`:''}</span><span class="pc-go">›</span></button>`}
