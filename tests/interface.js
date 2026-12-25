@@ -36,7 +36,7 @@ const parts={
     ok(await p.evaluate(()=>S.settings.penalty===7),'Settings: Enter saves');ok(await p.evaluate(()=>!asked.length),'Enter never asks to delete or erase '+await p.evaluate(()=>asked.join(' | ')))},
   async keys(ok){const p=await open({w:1280,h:800});
     for(const [pg,sel,test,m] of [['quests','.trow .tt','!!document.querySelector(".cmp")','a quest'],['home','.hrow b','!!document.querySelector(".cmp")','a habit'],['skills','.card.skill b','!!document.querySelector(".sheet .slog")','a skill']]){await go(p,PAGES.find(x=>x[0]===pg));
-      await p.evaluate(s=>document.querySelector(s).focus(),sel);await p.keyboard.press('Enter');ok(await p.waitForFunction(test,null,{timeout:3000}).then(()=>true,()=>false),`Enter opens ${m}`);await p.keyboard.press('Escape');await wait(80)}
+      await p.evaluate(s=>{document.querySelector(s).focus();render()},sel);await p.keyboard.press('Enter');ok(await p.waitForFunction(test,null,{timeout:3000}).then(()=>true,()=>false),`Enter opens ${m}, also when the page redraws just before`);await p.keyboard.press('Escape');await wait(80)}
     ok(await p.evaluate(()=>!document.querySelector('.backdrop')),'Esc closes the skill');ok(await p.evaluate(()=>document.activeElement.matches('.card.skill b')),'and focus is back on its name');
     await go(p,PAGES.find(x=>x[0]==='progress'));await p.evaluate(()=>{const g=document.querySelector('[data-act=stat-bar][tabindex="0"]');g&&g.focus()});await p.keyboard.press('ArrowLeft');await p.keyboard.press('Enter');await wait(60);
     ok(await p.evaluate(()=>[...document.querySelectorAll('.toast')].some(t=>/quest/.test(t.textContent))),'Progress bars: arrows move, Enter says the number');

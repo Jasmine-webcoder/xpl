@@ -783,6 +783,11 @@ const PAGES={home:'Home',tasks:'Quests',cal:'Calendar',tree:'Goals',skills:'Skil
 const BAR=['home','tasks','cal','tree'],MENU=['skills','pet','progress','shop'];   // phone: BAR in the bottom bar, MENU under More
 
 /* ---------- render ---------- */
+// A redraw (a sync finishing, a tick) swaps the page's elements: put a keyboard user back on the same control
+function focusKeep(v){const e=document.activeElement;if(!e||!v.contains(e)||!e.matches(':focus-visible'))return()=>{};
+  const a=e.closest('[data-act]');if(!a||!v.contains(a))return()=>{};
+  const sel='[data-act]'+['act','id','v','slot'].filter(k=>a.dataset[k]!=null).map(k=>`[data-${k}="${CSS.escape(a.dataset[k])}"]`).join('');
+  return()=>{const n=v.querySelector(sel),t=n&&(a===e?n:n.querySelector('[tabindex],button'));if(t&&document.activeElement===document.body)t.focus({preventScroll:true})}}
 function render(){applyTheme();petTick();
   if(UI.treeDragging){UI.renderPending=true;return}
   if(!SY.uid){renderGate();return}
@@ -804,9 +809,10 @@ function render(){applyTheme();petTick();
   const viewChanged=UI.prevView!==UI.view;
   if(viewChanged){if(UI.prevView!=null)UI.scrollPos[UI.prevView]=wy;UI.prevView=UI.view}
   if(UI.view!=='cal')UI.cvTop=null;
+  const refocus=focusKeep(v);
   if(UI.view==='timer')UI.view='home';
   if(UI.view!=='tree'||!UI.treeId){UI.treeSel=null;UI.selMode=false}
-  v.innerHTML=(({home:vHome,tasks:vTasks,cal:vCal,shop:vShop,progress:vProgress,decide:vDecide,tree:vTree,pet:vPet,skills:vSkills})[UI.view]||vHome)();
+  v.innerHTML=(({home:vHome,tasks:vTasks,cal:vCal,shop:vShop,progress:vProgress,decide:vDecide,tree:vTree,pet:vPet,skills:vSkills})[UI.view]||vHome)();refocus();
   if(viewChanged&&UI.view!=='tree')window.scrollTo(0,UI.scrollPos[UI.view]||0);
   if(UI.lenPopEl&&UI.lenPopEl.isConnected)UI.lenPopEl.innerHTML=timerLenHTML();
   document.body.classList.toggle('fit',(UI.view==='tree'&&!!UI.treeId&&S.trees.some(t=>t.id===UI.treeId))||UI.view==='cal');
