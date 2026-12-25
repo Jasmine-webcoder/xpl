@@ -29,7 +29,9 @@ let otherWrote=false;   // another window of this browser saved since we last di
 window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue)otherWrote=true});
 let syncState=navigator.onLine?'pending':'offline',monthCache={},unwatch=null,cloudOK=false,lastPull=0,pushT=0;
 const localDirty=()=>S._u!==SY.cleanU;
-function setSync(st){syncState=st;if(SY.uid)document.querySelectorAll('[data-act=settings]').forEach(g=>g.dataset.sync=st);const l=$('#sync-line');if(l)l.textContent=syncLabel()}
+function setSync(st){syncState=st;if(SY.uid)document.querySelectorAll('[data-act=settings][data-sync]').forEach(g=>{g.dataset.sync=st;g.setAttribute('aria-label',gearName())});const l=$('#sync-line');if(l)l.textContent=syncLabel()}
+// the Settings button says when syncing isn't fine, so its dot isn't the only sign
+function gearName(){return'Settings'+(SY.uid?{pending:', syncing',offline:', offline',error:', sync problem'}[syncState]||'':'')}
 function syncLabel(){if(syncState==='synced')return'✓ Synced'+(SY.at?' · '+new Date(SY.at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'');
   return{pending:'Syncing…',offline:'Offline. Changes will sync when you reconnect',error:'Sync problem. Will retry'}[syncState]||''}
 const readCopy=key=>{try{const b=JSON.parse(localStorage.getItem(key));return b&&b.S&&Array.isArray(b.S.skills)?b:null}catch(e){return null}};

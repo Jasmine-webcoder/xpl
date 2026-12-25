@@ -30,7 +30,7 @@
 <main id="view"></main>
 <nav class="tabs" id="tabs"></nav>
 <button type="button" class="fab hidden" id="fab" data-act="fab" aria-label="Add"><svg class="pxg" viewBox="0 0 5 5" width="20" height="20" shape-rendering="crispEdges" aria-hidden="true"><rect x="0" y="2" width="5" height="1" fill="currentColor"/><rect x="2" y="0" width="1" height="5" fill="currentColor"/></svg></button>
-<div class="toasts" id="toasts"></div>
+<div class="toasts" id="toasts" role="status"></div>
 
 <script>
 'use strict';
@@ -107,19 +107,21 @@ function readable(c,bgs,min,light){for(let i=0;i<20&&Math.min(...bgs.map(b=>cont
 // every CSS variable a theme sets (removed again for XP Life)
 function themeVars(id){const t=THEMES[id];if(!t||id==='xp')return null;
   const light=lumHex(t.bg)>.4,{bg,panel,border}=t,rgb=h=>hexRgb(h).join(',');
-  const fg=readable(t.fg,[bg,panel],7,light),muted=readable(mixHex(fg,bg,.3),[bg,panel],4.5,light),faint=readable(mixHex(fg,bg,.5),[bg,panel],3,light);
+  const fg=readable(t.fg,[bg,panel],7,light);
   let accent=readable(t.accent,[bg,panel],3,light);
   const ink=contrastHex(accent,'#ffffff')>=contrastHex(accent,'#111111')?'#ffffff':light?'#111111':mixHex(bg,'#000000',.5);
   accent=readable(accent,[ink],4.5,ink==='#ffffff');   // button text must read on the accent
   const accent2=readable(mixHex(accent,fg,.35),[bg,panel],3,light);
   const panel2=mixHex(mixHex(panel,fg,light?.04:.08),accent,light?.1:.16);
+  // quiet text is still text: 4.5 to 1 on every surface it sits on, with muted a step clearer
+  const on=[bg,panel,panel2],faint=readable(mixHex(fg,bg,.5),on,4.6,light),muted=readable(mixHex(fg,bg,.3),on,5.6,light),dark=c=>readable(c,on,5,true),acT=c=>readable(c,on,4.6,light);
   return{'--bg1':bg,'--bg2':mixHex(bg,fg,.04),'--bg3':mixHex(bg,fg,.1),'--card':`rgba(${rgb(panel)},.92)`,'--card2':`rgba(${light?'0,0,0':'255,255,255'},${light?.05:.07})`,
-    '--line':border,'--text':fg,'--muted':muted,'--faint':faint,'--accent':accent,'--accent2':accent2,'--lav':accent,'--lav-d':mixHex(accent,bg,.35),
+    '--line':border,'--text':fg,'--muted':muted,'--faint':faint,'--accent':accent,'--accent2':accent2,'--acc-t':acT(accent),'--acc2-t':acT(accent2),'--lav':accent,'--lav-d':mixHex(accent,bg,.35),
     '--ink':ink,'--on-acc':ink,'--hi':light?fg:mixHex(fg,'#ffffff',.6),'--grad':`linear-gradient(${accent},${accent})`,'--tint':light?'0,0,0':'255,255,255','--acc':rgb(accent),'--acc2':rgb(accent2),
     '--panel':panel,'--panel2':panel2,'--panel-rgb':rgb(panel),
     '--sky-a':light?bg:mixHex(bg,'#000000',.3),'--sky-b':bg,'--sky-c':mixHex(bg,panel2,light?.3:.5),'--sky-d':mixHex(bg,accent,light?.08:.2),
     '--glow':rgb(mixHex(bg,accent,light?.35:.7)),'--star':light?'':rgb(mixHex(fg,'#ffffff',.5)),
-    ...(light?{'--sunk':'.3','--gold':'#a87400','--ok':'#1d8a5d','--danger':'#c4364f','--amber':'#b8650a'}:{})}}
+    ...(light?{'--sunk':'.3','--gold':dark('#a87400'),'--ok':dark('#1d8a5d'),'--danger':dark('#c4364f'),'--amber':dark('#b8650a'),'--med':dark('#7d7a00'),'--hard':dark('#b8650a')}:{})}}
 let THEME_ON=null,SKY_STAR='200,190,230';
 function applyTheme(force){const id=THEMES[S&&S.settings&&S.settings.theme]?S.settings.theme:'xp';if(id===THEME_ON&&!force)return;
   const st=document.documentElement.style,prev=THEME_ON&&themeVars(THEME_ON),vars=themeVars(id);THEME_ON=id;
@@ -791,12 +793,12 @@ function render(){applyTheme();petTick();
     ${UI.treeId?`<span class="bc" style="font-size:.72rem;color:var(--faint);margin:0 10px">Home · Goals · ${esc((S.trees.find(t=>t.id===UI.treeId)||{}).goal||'')}</span>`:''}
     <span class="pill timer hidden" id="tpill" data-act="tab" data-v="home"></span>
     <span class="pill lv">Lv ${li.level}</span><span class="pill gold">🪙 ${S.gold}</span>
-    <button class="icon-btn hdr-gear" data-act="settings" aria-label="Settings" ${SY.uid?`data-sync="${syncState}"`:''}>${IC.gear}</button>`;
+    <button class="icon-btn hdr-gear" data-act="settings" aria-label="${gearName()}" ${SY.uid?`data-sync="${syncState}"`:''}>${IC.gear}</button>`;
   if(UI.view==='stats'||UI.view==='radar'){UI.progTab=UI.view==='radar'?'radar':'overview';UI.view='progress'}
   const navOn=k=>UI.view===k||(k==='tasks'&&UI.view==='decide');
   if(!petUnlocked()&&UI.view==='pet')UI.view='home';
   $('#tabs').innerHTML=Object.entries(PAGES).filter(([k])=>k!=='pet'||petUnlocked()).map(([k,l])=>`<button class="${navOn(k)?'on':''} ${BAR.includes(k)?'':'x'}" data-act="tab" data-v="${k}">${IC[k]}<span>${l}</span></button>`).join('')
-    +`<button class="set-b" data-act="settings" aria-label="Settings" ${SY.uid?`data-sync="${syncState}"`:''}>${IC.gear}<span>Settings</span></button>`;
+    +`<button class="set-b" data-act="settings" aria-label="${gearName()}" ${SY.uid?`data-sync="${syncState}"`:''}>${IC.gear}<span>Settings</span></button>`;
   const v=$('#view'),wy=window.scrollY;
   const viewChanged=UI.prevView!==UI.view;
   if(viewChanged){if(UI.prevView!=null)UI.scrollPos[UI.prevView]=wy;UI.prevView=UI.view}
@@ -821,12 +823,12 @@ if(window.ResizeObserver){const ro=new ResizeObserver(measureBars);ro.observe($(
 window.addEventListener('resize',measureBars);
 // The ☰ menu (phones and tablets): Progress, Shop and Settings as big rows, and your level and gold at the bottom.
 const MENU_SUB={skills:'Hours and ranks for what you’re learning',pet:'Feed, play and see your focus stars',progress:'Stats, chains and radar',shop:'Spend your gold on personal rewards',settings:'Sound, alarms, reminders, account'};
-function openMenu(){const w=document.createElement('div');w.className='drawer-wrap';const li=levelInfo(S.xp),row=(k,act,label,on)=>`<button class="dr-item${on?' on':''}" data-act="${act}"${act==='tab'?` data-v="${k}"`:''}>${IC[k==='settings'?'gear':k]}<span class="dr-t"><b>${label}</b><small>${MENU_SUB[k]}</small></span></button>`;
-  w.innerHTML=`<div class="drawer-bd"></div><nav class="drawer" aria-label="Menu"><button type="button" class="brand drawer-brand" data-act="tab" data-v="home" aria-label="XP Life: go to Home"><i>✦</i>XP Life</button>
+function openMenu(){const w=document.createElement('div');w.className='drawer-wrap';opened(w);const li=levelInfo(S.xp),row=(k,act,label,on)=>`<button class="dr-item${on?' on':''}" data-act="${act}"${act==='tab'?` data-v="${k}"`:''}>${IC[k==='settings'?'gear':k]}<span class="dr-t"><b>${label}</b><small>${MENU_SUB[k]}</small></span></button>`;
+  w.innerHTML=`<div class="drawer-bd"></div><nav class="drawer" aria-label="Menu" tabindex="-1"><button type="button" class="brand drawer-brand" data-act="tab" data-v="home" aria-label="XP Life: go to Home"><i>✦</i>XP Life</button>
     <div class="dr-items">${MENU.filter(k=>k!=='pet'||petUnlocked()).map(k=>row(k,'tab',PAGES[k],UI.view===k)).join('')}${row('settings','settings','Settings',false)}</div>
     <div class="dr-foot"><div class="dr-lv"><b>Level ${li.level}</b><span>🪙 ${S.gold}</span></div><div class="bar"><i style="width:${(li.pct*100).toFixed(1)}%"></i></div><small>${li.into} / ${li.need} XP to level ${li.level+1}</small></div></nav>`;
   w.addEventListener('click',e=>{if(e.target.closest('[data-act=settings]'))w.remove()});
-  document.body.appendChild(w);w.querySelector('.drawer-bd').onclick=()=>w.remove()}
+  document.body.appendChild(w);w.querySelector('.drawer-bd').onclick=()=>w.remove();w.querySelector('.drawer').focus({preventScroll:true})}
 
 // Explanations open on demand (ⓘ buttons) instead of sitting on the page.
 const INFO={
@@ -839,7 +841,7 @@ const GOALS_TXT=()=>`Each goal is a tree of skills linked to the skills on your 
 function infoSheet(k){const f=INFO[k];if(!f)return;const[t,h]=f();sheet(`<h3>${t}</h3>${h}<div class="acts"><button type="button" class="btn" data-close>Got it</button></div>`)}
 const PX_PLAY='<svg class="pxg" viewBox="0 0 6 7" width="12" height="14" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="1" height="7" fill="currentColor"/><rect x="2" y="1" width="1" height="5" fill="currentColor"/><rect x="3" y="2" width="1" height="3" fill="currentColor"/><rect x="4" y="3" width="1" height="1" fill="currentColor"/></svg>';
 function habitRow(h,today,due){if(isSlot('d:ed:'+h.id))return slotHTML('d:ed:'+h.id);const d=due&&habitDone(h,today),st=habitStreak(h);
-  return`<div class="hrow${d?' done':''}${due?'':' later'}${glow(h.id)}" data-act="daily-edit" data-id="${h.id}" title="Edit ${esc(h.name)}"><span class="hr-ic">${esc(h.emoji)}</span><span class="hr-main"><b>${esc(h.name)}</b>${habitStrip(h,today)}</span>
+  return`<div class="hrow${d?' done':''}${due?'':' later'}${glow(h.id)}" data-act="daily-edit" data-id="${h.id}" title="Edit ${esc(h.name)}"><span class="hr-ic">${esc(h.emoji)}</span><span class="hr-main"><b role="button" tabindex="0" aria-label="Edit ${esc(h.name)}">${esc(h.name)}</b>${habitStrip(h,today)}</span>
     ${due?`${h.remind!=null&&!d?`<span class="hr-days">⏰ ${fmtT(h.remind)}</span>`:''}${st>1?`<span class="hr-st" title="${st}-day streak">🔥 ${st}</span>`:''}<button type="button" class="hcheck${d?' on':''}" data-act="daily" data-id="${h.id}" aria-pressed="${d}" aria-label="${d?'Undo':'Tick off'} ${esc(h.name)}">✓</button>`:`<span class="hr-days">${daysLabel(h.days)}</span>`}</div>`}
 function vHome(){
   const li=levelInfo(S.xp),today=dkey(),hs=S.habits||[];
@@ -865,7 +867,7 @@ function vSkills(){
   const cards=S.skills.map(s=>{if(isSlot('h:ed:'+s.id))return slotHTML('h:ed:'+s.id);const r=rankInfo(s);
     return `<div class="card skill${r.gated?' ascend':''}${glow(s.id)}" data-act="skill" data-id="${s.id}">
       <div class="sk-emoji" style="background:${s.color}2e">${esc(s.emoji)}</div>
-      <div class="sk-main"><div class="sk-top"><b>${esc(s.name)}</b><button type="button" class="sk-ed" data-act="skill-edit" data-id="${s.id}" aria-label="Rename or edit ${esc(s.name)}" title="Edit">✎</button><span class="rank" style="--rc:${r.c}">${r.gated?'⚑ ':''}${r.name}</span></div>
+      <div class="sk-main"><div class="sk-top"><b role="button" tabindex="0" aria-label="Open ${esc(s.name)}">${esc(s.name)}</b><button type="button" class="sk-ed" data-act="skill-edit" data-id="${s.id}" aria-label="Rename or edit ${esc(s.name)}" title="Edit">✎</button><span class="rank" style="--rc:${r.c}">${r.gated?'⚑ ':''}${r.name}</span></div>
         <div class="bar${r.gated?' full':''}"><i style="width:${(r.pct*100).toFixed(1)}%;background:linear-gradient(90deg,${r.c},${r.next?r.next.c:r.c})"></i></div>
         <div class="sk-meta"${r.gated?'':` title="×${r.mult} XP per minute at this rank"`}>${rankMeta(s,r)}</div></div>
       <button class="check play" data-act="skill-play" data-id="${s.id}" aria-label="Start the timer on ${esc(s.name)}" title="Start the timer">${PX_PLAY}</button></div>`}).join('');
@@ -878,11 +880,11 @@ function taskHTML(n){
   const timing=T().questId===n.id&&T().running;
   const qt=n.minutes?` <span class="qt">${Math.round(n.minutes*10)/10} min</span>`:'';
   const row=isSlot('q:ed:'+n.id)?slotHTML('q:ed:'+n.id):`<div class="trow ${n.done?'done':''}${glow(n.id)}">
-    <button class="tog" data-act="t-open" data-id="${n.id}" aria-label="Expand">${kids.length?(n.open===false?'▸':'▾'):'·'}</button>
-    <button class="tcheck" data-act="t-done" data-id="${n.id}" aria-label="Complete">✓</button>
-    ${timing?'<button class="tstop" data-act="t-qt" data-id="'+n.id+'" aria-label="Stop timing">■</button>':'<button class="tstart" data-act="t-qt" data-id="'+n.id+'" aria-label="Start timing">▶</button>'}
-    <div class="ttitle" data-act="t-edit" data-id="${n.id}"><span class="tt">${esc(n.title)}</span>${qt}<span class="dtag d-${n.diff}">${DIFF[n.diff].label}</span>${kids.length?`<span class="tcount">${dn}/${kids.length}</span>`:''}${d1?`<span class="tdesc">${esc(d1)}</span>`:''}${due?`<span class="tdue due-${due.c}"${n.rep?` title="${esc(repLabel(n.rep))}"`:''}>📅 ${esc(due.l)}${n.start!=null?' · '+fmtT(n.start):''}${n.rep?' 🔁':''}</span>`:''}</div>
-    <button class="tadd" data-act="t-sub" data-id="${n.id}" aria-label="Add subtask">＋</button></div>`;
+    ${kids.length?`<button class="tog" data-act="t-open" data-id="${n.id}" aria-expanded="${n.open!==false}" aria-label="Subtasks of ${esc(n.title)}">${n.open===false?'▸':'▾'}</button>`:'<span class="tog"></span>'}
+    <button class="tcheck" data-act="t-done" data-id="${n.id}" aria-pressed="${!!n.done}" aria-label="Complete ${esc(n.title)}">✓</button>
+    ${timing?'<button class="tstop" data-act="t-qt" data-id="'+n.id+'" aria-label="Stop timing '+esc(n.title)+'">■</button>':'<button class="tstart" data-act="t-qt" data-id="'+n.id+'" aria-label="Start timing '+esc(n.title)+'">▶</button>'}
+    <div class="ttitle" data-act="t-edit" data-id="${n.id}"><span class="tt" role="button" tabindex="0" aria-label="Edit ${esc(n.title)}">${esc(n.title)}</span>${qt}<span class="dtag d-${n.diff}">${DIFF[n.diff].label}</span>${kids.length?`<span class="tcount">${dn}/${kids.length}</span>`:''}${d1?`<span class="tdesc">${esc(d1)}</span>`:''}${due?`<span class="tdue due-${due.c}"${n.rep?` title="${esc(repLabel(n.rep))}"`:''}>📅 ${esc(due.l)}${n.start!=null?' · '+fmtT(n.start):''}${n.rep?' 🔁':''}</span>`:''}</div>
+    <button class="tadd" data-act="t-sub" data-id="${n.id}" aria-label="Add subtask to ${esc(n.title)}">＋</button></div>`;
   return `<li>${row}${(kids.length&&n.open!==false)||sub?`<ul>${kids.map(taskHTML).join('')}${sub?`<li class="cmp-li">${slotHTML('q:sub:'+n.id)}</li>`:''}</ul>`:''}</li>`}
 const hasDone=l=>l.some(n=>n.done||hasDone(n.children||[]));
 function vTasks(){sortQuests();   // also covers lists synced from another device
@@ -1331,10 +1333,10 @@ function vStats(){
   const days=[];for(let i=29;i>=0;i--)days.push(addDays(t,-i));
   const cnt=days.map(k=>DayLog.count('task',k)),mx=Math.max(1,...cnt),W=600,H=170,bw=W/30;
   const bars=days.map((k,i)=>{const h=cnt[i]?Math.max(6,(H-46)*cnt[i]/mx):3,x=i*bw;
-    return`<g data-act="stat-bar" data-v="${k}" class="pointer"><rect x="${x}" y="0" width="${bw}" height="${H}" fill="transparent"/>
-      <rect x="${x+3}" y="${H-22-h}" width="${bw-6}" height="${h}" rx="4" fill="${cnt[i]?'url(#sbg)':'rgba(255,255,255,.08)'}"/>
-      ${cnt[i]?`<text x="${x+bw/2}" y="${H-27-h}" text-anchor="middle" font-size="11" font-weight="700" fill="#e9d8ff">${cnt[i]}</text>`:''}
-      ${i%7===1||i===29?`<text x="${x+bw/2}" y="${H-5}" text-anchor="${i===29?'end':'middle'}" font-size="11" fill="#7d6aa6">${i===29?'Today':parseKey(k).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</text>`:''}</g>`}).join('');
+    return`<g data-act="stat-bar" data-v="${k}" class="pointer" role="button" tabindex="${i===29?0:-1}" aria-label="${parseKey(k).toLocaleDateString(undefined,{month:'short',day:'numeric'})}: ${cnt[i]} quest${cnt[i]===1?'':'s'} done"><rect x="${x}" y="0" width="${bw}" height="${H}" fill="transparent"/>
+      <rect x="${x+3}" y="${H-22-h}" width="${bw-6}" height="${h}" rx="4" fill="${cnt[i]?'url(#sbg)':'rgba(var(--tint),.1)'}"/>
+      ${cnt[i]?`<text x="${x+bw/2}" y="${H-27-h}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">${cnt[i]}</text>`:''}
+      ${i%7===1||i===29?`<text x="${x+bw/2}" y="${H-5}" text-anchor="${i===29?'end':'middle'}" font-size="11" fill="var(--muted)">${i===29?'Today':parseKey(k).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</text>`:''}</g>`}).join('');
   const chains=S.skills.map(sk=>{const c=skillChain(sk),r=chainCalc(c),w=chainWindow(c);
     return`<div class="srow"><span class="sk-emoji sm" style="background:${sk.color}2e">${esc(sk.emoji)}</span><div class="grow minw-0"><b>${esc(sk.name)}</b>${chainLinks(sk)}</div>
       <div class="v"><b>🔗 ${r.current}</b><br><span class="faint">best ${r.best} · ${w.rate}%</span></div></div>`}).join('');
@@ -1361,15 +1363,15 @@ function radarSVG(items,o={}){
   const pt=(i,r)=>{const a=-Math.PI/2+i*2*Math.PI/n;return[c+Math.cos(a)*r,c+Math.sin(a)*r]};
   const poly=r=>items.map((_,i)=>pt(i,r).map(f).join(',')).join(' ');
   let g='';
-  for(let k=1;k<=5;k++)g+=`<polygon points="${poly(R*k/5)}" fill="${k%2?'rgba(255,255,255,.025)':'none'}" stroke="rgba(255,255,255,${k===5?.24:.1})"/>`;
-  items.forEach((_,i)=>{const[x,y]=pt(i,R);g+=`<line x1="${c}" y1="${c}" x2="${f(x)}" y2="${f(y)}" stroke="rgba(255,255,255,.1)"/>`});
-  if(!small)for(let k=2;k<=4;k++){const h=max*(k/5)**2;g+=`<text x="${c+4}" y="${f(c-R*k/5+11)}" font-size="9" fill="#8f7cb8">${fmtH(h*60)}</text>`}
+  for(let k=1;k<=5;k++)g+=`<polygon points="${poly(R*k/5)}" fill="${k%2?'rgba(var(--tint),.025)':'none'}" stroke="rgba(var(--tint),${k===5?.24:.1})"/>`;
+  items.forEach((_,i)=>{const[x,y]=pt(i,R);g+=`<line x1="${c}" y1="${c}" x2="${f(x)}" y2="${f(y)}" stroke="rgba(var(--tint),.1)"/>`});
+  if(!small)for(let k=2;k<=4;k++){const h=max*(k/5)**2;g+=`<text x="${c+4}" y="${f(c-R*k/5+11)}" font-size="9" fill="var(--faint)">${fmtH(h*60)}</text>`}
   const dp=items.map((it,i)=>pt(i,R*Math.max(.05,Math.sqrt(it.v/max))));
   g+=`<polygon class="${small?'':'rpoly'}" points="${dp.map(p=>p.map(f).join(',')).join(' ')}" fill="url(#${id}f)" stroke="url(#${id}s)" stroke-width="${small?2:2.5}" stroke-linejoin="round" filter="url(#${id}g)"/>`;
   dp.forEach((p,i)=>g+=`<circle cx="${f(p[0])}" cy="${f(p[1])}" r="${small?3:4.5}" fill="${items[i].color}" stroke="#fff" stroke-width="1.5"/>`);
   items.forEach((it,i)=>{const[x,y]=pt(i,R+(small?15:22));const an=Math.abs(x-c)<6?'middle':x>c?'start':'end';
     g+=small?`<text x="${f(x)}" y="${f(y+5)}" text-anchor="middle" font-size="14">${esc(it.emoji)}</text>`
-      :`<text x="${f(x)}" y="${f(y<c-6?y-6:y>c+6?y+8:y)}" text-anchor="${an}" font-size="12.5" font-weight="650" fill="#f5f0ff">${esc(it.emoji)} ${esc(it.label)}<tspan x="${f(x)}" dy="15" fill="#b4a3d8" font-size="10.5" font-weight="500">${fmtH(it.v*60)}</tspan></text>`});
+      :`<text x="${f(x)}" y="${f(y<c-6?y-6:y>c+6?y+8:y)}" text-anchor="${an}" font-size="12.5" font-weight="650" fill="var(--text)">${esc(it.emoji)} ${esc(it.label)}<tspan x="${f(x)}" dy="15" fill="var(--muted)" font-size="10.5" font-weight="500">${fmtH(it.v*60)}</tspan></text>`});
   return`<svg viewBox="0 0 ${size} ${size}" class="radar" role="img" aria-label="Radar chart"><defs>
     <radialGradient id="${id}f"><stop offset="0" stop-color="#ff6bd6" stop-opacity=".6"/><stop offset="1" stop-color="#8b4dff" stop-opacity=".38"/></radialGradient>
     <linearGradient id="${id}s" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c59cff"/><stop offset="1" stop-color="#ff8be0"/></linearGradient>
@@ -1382,13 +1384,13 @@ function vRadar(){const m=UI.radarMode,items=radarItems(m),what=m==='attrs'?'att
   <div class="sec-h"><h2>Attributes</h2><button class="btn sm" data-act="attr-new">+ Attribute</button></div>
   <div class="card card-list">${S.attributes.map(a=>{const fed=S.skills.filter(s=>(s.attrs||[]).includes(a.id)),h=fed.reduce((x,s)=>x+s.minutes,0);
     return`<div class="srow pointer" data-act="attr-edit" data-id="${a.id}"><span class="sk-emoji sm" style="background:${a.color}2e">${esc(a.emoji)}</span>
-      <div class="grow minw-0"><b>${esc(a.name)}</b><div class="sk-meta mt-2">${fed.length?fed.map(s=>esc(s.emoji)+' '+esc(s.name)).join(', '):'No skills linked yet. Tap to link some.'}</div></div><b>${fmtH(h)}</b></div>`}).join('')||'<div class="empty">No attributes yet.</div>'}</div>`}
+      <div class="grow minw-0"><b role="button" tabindex="0" aria-label="Edit ${esc(a.name)}">${esc(a.name)}</b><div class="sk-meta mt-2">${fed.length?fed.map(s=>esc(s.emoji)+' '+esc(s.name)).join(', '):'No skills linked yet. Tap to link some.'}</div></div><b>${fmtH(h)}</b></div>`}).join('')||'<div class="empty">No attributes yet.</div>'}</div>`}
 function attrForm(a){const isNew=!a;a=a||{name:'',emoji:'⭐',color:COLORS[S.attributes.length%COLORS.length]};
   const linked=S.skills.filter(s=>!isNew&&(s.attrs||[]).includes(a.id)).map(s=>s.id);
   sheet(`<h3>${isNew?'New attribute':'Edit attribute'}</h3>
     <label class="f">Name</label><input type="text" name="name" value="${esc(a.name)}" placeholder="e.g. Wisdom, Fitness, Focus" required maxlength="30">
     ${iconField(a.emoji,a.color)}
-    <label class="f">Colour</label><div class="swatches">${COLORS.map(c=>`<button type="button" class="${c===a.color?'on':''}" style="background:${c}" data-c="${c}"></button>`).join('')}</div>
+    <label class="f">Colour</label><div class="swatches">${COLORS.map((c,i)=>`<button type="button" class="${c===a.color?'on':''}" style="background:${c}" data-c="${c}" aria-label="Colour ${i+1}"></button>`).join('')}</div>
     <input type="hidden" name="color" value="${a.color}">
     <label class="f">Skills that train it</label><div class="chips" id="atchips">${S.skills.map(s=>`<button type="button" class="chip ${linked.includes(s.id)?'on':''}" data-a="${s.id}">${esc(s.emoji)} ${esc(s.name)}</button>`).join('')||'<span class="faint fs-85">Add a skill first.</span>'}</div>
     <input type="hidden" name="sk" value="${linked.join(',')}">
@@ -1580,7 +1582,7 @@ function vTree(){const tr=S.trees.find(x=>x.id===UI.treeId);if(tr)return treeVie
     const open=!!(UI.openHeat&&UI.openHeat[t.id]),cn=chainCalc(c).current;
     return`<div class="card skill goal${glow(t.id)}" data-act="tg-open" data-id="${t.id}">
       <div class="sk-emoji" style="background:${t.color}2e">${esc(t.emoji)}</div>
-      <div class="sk-main"><div class="sk-top"><b>${esc(t.goal)}</b></div>
+      <div class="sk-main"><div class="sk-top"><b role="button" tabindex="0" aria-label="Open ${esc(t.goal)}">${esc(t.goal)}</b></div>
         <div class="bar"><i style="width:${(st.pct*100).toFixed(1)}%;background:linear-gradient(90deg,${t.color},${t.color}bb)"></i></div>
         <div class="sk-meta">${t.doneAt?`🏆 Achieved ${fmtDay(t.doneAt)} · ${fmtH(st.H*60)}`:`${st.done}/${st.n} skills · ${fmtH(st.got*60)} of ${fmtH(st.H*60)}${nx?` · next: ${esc(nx.name)}`:''}`}${cn?` · 🔗 ${cn}`:''}</div></div>
       <button class="check ${checked?'on':part?'part':''}" data-act="goal-check" data-id="${t.id}" aria-label="Check in today for ${esc(t.goal)}">✓</button>
@@ -1938,9 +1940,9 @@ function renderGate(){$('#hdr').innerHTML='';$('#tabs').innerHTML='';const fl=$(
     <p class="muted m-0 mb-6">Sign in to sync your progress on all your devices.</p>
     <form data-form="signin" autocomplete="on"><label class="f">Email</label><input type="email" name="email" autocomplete="username" required inputmode="email" value="${esc(SY.email||'')}">
       <label class="f">Password</label><input type="password" name="password" autocomplete="current-password" required>
-      <div class="gate-err" id="gate-err"></div><button class="btn w-full mt-6">Sign in</button></form>
+      <div class="gate-err" id="gate-err" role="alert"></div><button class="btn w-full mt-6">Sign in</button></form>
     <button class="link" data-act="pw-reset">Forgot password?</button>
-    <p class="faint fs-76 m-0 mt-14" id="gate-note"></p></div></section>`;updateGate()}
+    <p class="faint fs-76 m-0 mt-14" id="gate-note"></p></div></section>`;nameFields($('#gate'));updateGate()}
 function updateGate(){const n=$('#gate-note');if(n)n.textContent=cloudOK?'Your progress is private to your account.':navigator.onLine?'Connecting…':'You need an internet connection to sign in the first time.'}
 function authMsg(e){const c=(e&&e.code)||'';
   if(/invalid-credential|wrong-password|user-not-found|invalid-email|invalid-login/.test(c))return'Wrong email or password.';
@@ -2024,7 +2026,7 @@ const shortDay=k=>{const d=parseKey(k);return d.toLocaleDateString(undefined,d.g
 function dueInfo(k){const d=Math.round((parseKey(k)-parseKey(dkey()))/864e5);
   if(d<0)return{l:d===-1?'Yesterday':shortDay(k),c:'late'};if(d===0)return{l:'Today',c:'today'};if(d===1)return{l:'Tomorrow',c:'tmr'};
   return d<7?{l:parseKey(k).toLocaleDateString(undefined,{weekday:'long'}),c:'week'}:{l:shortDay(k),c:'later'}}
-const DUEC={today:'#6fe3b4',tmr:'#ffae6b',week:'#c9a6ff',late:'#ff6b8b',later:''},DIFFC={easy:'#6fe3b4',medium:'#d9e46b',hard:'#ffae6b',epic:'#ff6b8b'};
+const DUEC={today:'var(--ok)',tmr:'var(--hard)',week:'var(--acc-t)',late:'var(--danger)',later:''},DIFFT={easy:'var(--ok)',medium:'var(--med)',hard:'var(--hard)',epic:'var(--danger)'},DIFFC={easy:'#6fe3b4',medium:'#d9e46b',hard:'#ffae6b',epic:'#ff6b8b'};
 function mdDate(mo,day,yr,t){const m=MO3.indexOf(mo.slice(0,3).toLowerCase()),d=Number(day);let y=yr?Number(yr):parseKey(t).getFullYear();
   if(m<0||d<1||d>daysIn(y,m))return null;let k=dkey(new Date(y,m,d));if(!yr&&k<t){y++;if(d>daysIn(y,m))return null;k=dkey(new Date(y,m,d))}return{due:k}}
 const repTok=(r,t)=>({rep:r,due:repFirst(r,t)});
@@ -2235,7 +2237,7 @@ function chipView(c,k,v){const ce=x=>`<i class="ce">${esc(x)}</i>`,cx=(w,l)=>`<s
   switch(k){
     case'date':{if(!v.due)return{h:ce('📅')+'Date'};const d=dueInfo(v.due);return{h:ce('📅')+esc(d.l)+(v.rep?' '+ce('🔁'):'')+cx('date','Remove date'),set:1,cc:DUEC[d.c],tip:v.rep?repLabel(v.rep):''}}
     case'time':return v.allDay?{h:ce('🕒')+'Time'}:{h:ce('🕒')+esc(fmtRange(v.start,v.end))+cx('time','Remove time'),set:1,tip:durTxt(v.end-v.start)};
-    case'diff':{const D=DIFF[v.diff],off=!!(c.item&&c.item.done);return{h:`<i class="ce flag dc-${v.diff}">⚑</i>${D.label}`,set:1,cc:DIFFC[v.diff],off,tip:off?'Difficulty is locked once a quest is done':`+${D.xp} XP · +${D.gold} gold`}}
+    case'diff':{const D=DIFF[v.diff],off=!!(c.item&&c.item.done);return{h:`<i class="ce flag dc-${v.diff}">⚑</i>${D.label}`,set:1,cc:DIFFT[v.diff],off,tip:off?'Difficulty is locked once a quest is done':`+${D.xp} XP · +${D.gold} gold`}}
     case'icon':return{h:ce(c.emoji||CMP[c.kind].autoIcon(c))+'Icon'+(c.kind==='node'&&c.emoji?cx('icon',"Use the linked skill's icon"):''),set:!!c.emoji};
     case'color':return{h:`<i class="sw" style="background:${c.color}"></i>Colour`};
     case'shape':{const sh=SHAPES[c.base.shape]||SHAPES.box;return{h:`<i class="ce" style="color:${c.color}">${sh[0]}</i>${sh[1]}`}}
@@ -2552,13 +2554,35 @@ function completeAscension(s,t){const before=rankInfo(s);if(!before.gated||!befo
 
 /* ---------- sheets ---------- */
 function sheet(html,onSubmit,onMount){
-  const b=document.createElement('div');b.className='backdrop';b.innerHTML=`<form class="sheet">${html}</form>`;document.body.appendChild(b);
-  const close=()=>b.remove();
+  const b=document.createElement('div');b.className='backdrop';b.innerHTML=`<form class="sheet" role="dialog" aria-modal="true" tabindex="-1">${html}</form>`;opened(b);document.body.appendChild(b);
+  const close=()=>{b.remove();lockPage()};
   b.addEventListener('click',e=>{if(e.target===b)close();const a=e.target.closest('[data-close]');if(a){e.preventDefault();close()}});
   const f=b.querySelector('form');f.addEventListener('submit',e=>{e.preventDefault();const r=onSubmit&&onSubmit(new FormData(f),e.submitter);if(r!==false)close()});
-  onMount&&onMount(f,close);const first=f.querySelector('input[type=text],input[type=number]');if(first&&matchMedia('(pointer:fine)').matches)first.focus();
+  // Enter in a box means Save. The browser would press the first button instead, and that can be Delete or Reset all.
+  f.addEventListener('keydown',e=>{const ok=e.key==='Enter'&&!e.isComposing&&!e.defaultPrevented&&e.target.matches('input')&&f.querySelector('button[value=ok]');if(ok){e.preventDefault();ok.click()}});
+  const h=f.querySelector('h3');if(h){h.id=h.id||'h-'+uid();f.setAttribute('aria-labelledby',h.id)}
+  nameFields(f);onMount&&onMount(f,close);const first=f.querySelector('input[type=text],input[type=number]');if(first&&matchMedia('(pointer:fine)').matches)first.focus();
+  if(!f.contains(document.activeElement))f.focus({preventScroll:true});
   return close;
 }
+// Ties each label to the box it describes, so screen readers say the box's name and a tap on the label goes to the box.
+function nameFields(root){const box='input:not([type=hidden]):not([type=file]),select,textarea';
+  root.querySelectorAll('label.f:not([for])').forEach(l=>{let n=l.nextElementSibling;if(n&&n.matches('.row-g')){const a=n.querySelectorAll(box);n=a.length===1&&!n.querySelector('label')?a[0]:null}
+    if(n&&n.matches(box)){n.id=n.id||'f-'+uid();l.htmlFor=n.id}});
+  root.querySelectorAll('.rem-row').forEach(r=>{const t=r.querySelector('span'),n=r.querySelector(box);if(t&&n&&!n.hasAttribute('aria-label')){t.id=t.id||'f-'+uid();n.setAttribute('aria-labelledby',t.id)}})}
+// Pop-ups and the menu: the page behind can't be reached with Tab, Esc closes the top one, and focus goes back to where it was.
+const OVER='.backdrop,.drawer-wrap',overs=()=>[...document.body.children].filter(x=>x.matches(OVER));let backTo=null;
+function opened(el){if(overs().length)return;const a=document.activeElement;backTo=a&&a.matches('button,[role=button]')?{a,q:a.dataset.act?`[data-act="${a.dataset.act}"]`+['id','v'].filter(k=>a.dataset[k]).map(k=>`[data-${k}="${CSS.escape(a.dataset[k])}"]`).join(''):''}:null}
+// (close() calls this at once: an edit box opened next has to be able to take the focus)
+function lockPage(){const l=overs();for(const x of document.body.children)if(x.matches('#hdr,#view,#tabs,#fab,#rfloat')||l.includes(x))x.inert=l.length>0&&x!==l[l.length-1];return l}
+new MutationObserver(()=>{const l=lockPage();
+  if(!l.length&&backTo){const{a,q}=backTo;backTo=null;if(document.activeElement===document.body){const t=a.isConnected?a:q&&$(q);if(t)t.focus({preventScroll:true})}}}).observe(document.body,{childList:true});
+document.addEventListener('keydown',e=>{if(e.defaultPrevented||e.isComposing)return;
+  if(e.key==='Escape'){const t=overs().pop();if(!t||document.querySelector('.pop'))return;e.preventDefault();e.stopImmediatePropagation();(t.matches('.drawer-wrap')?t.querySelector('.drawer-bd'):t).click()}
+  // names of quests, habits and skills, and the bars on Progress, work like buttons
+  else if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[role=button][tabindex]')){e.preventDefault();e.stopImmediatePropagation();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}))}
+  else if((e.key==='ArrowLeft'||e.key==='ArrowRight')&&e.target.matches&&e.target.matches('[data-act=stat-bar]')){const n=e.key==='ArrowLeft'?e.target.previousElementSibling:e.target.nextElementSibling;
+    if(n&&n.matches('[data-act=stat-bar]')){e.preventDefault();e.target.setAttribute('tabindex','-1');n.setAttribute('tabindex','0');n.focus()}}});
 /* ---------- emoji icon picker ---------- */
 let emojiData=null,emojiLoading=null;
 const RECENT_EMOJI='questly.recentEmoji',noVS=x=>String(x||'').replace(/️/g,'');
@@ -2652,7 +2676,8 @@ function rewardForm(r){
     ${iconField(r.emoji)}
     <label class="f">Cost (gold)</label><input type="number" name="cost" value="${r.cost}" min="1" max="100000" required inputmode="numeric">
     <div class="acts">${isNew?'':'<button type="submit" class="btn danger" value="del">Delete</button>'}<button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" value="ok">Save</button></div>`,
-  (fd,sub)=>{if(sub&&sub.value==='del'){S.rewards=S.rewards.filter(x=>x.id!==r.id);save();render();return}
+  (fd,sub)=>{if(sub&&sub.value==='del'){const i=S.rewards.findIndex(x=>x.id===r.id);if(i<0)return;S.rewards.splice(i,1);save();render();
+      toastAction(`Deleted ${r.name}`,'Undo',()=>{if(S.rewards.some(x=>x.id===r.id))return;S.rewards.splice(i,0,r);save();render()});return}
     const name=fd.get('name').trim(),cost=Math.max(1,Math.round(Number(fd.get('cost'))||0));if(!name)return false;
     if(isNew)S.rewards.push({id:uid(),name,emoji:fd.get('emoji').trim()||'🎁',cost});else Object.assign(r,{name,emoji:fd.get('emoji').trim()||'🎁',cost});
     save();render()},
@@ -2670,7 +2695,7 @@ function copiesHTML(){const l=[[REPLACED_KEY,'Before the last reset or restore']
 function settingsSheet(){
   const st=S.settings;
   sheet(`<h3>Settings</h3>
-    <label class="f">Account</label><div class="acct"><div><b>${esc(SY.email||'Signed in')}</b><span class="faint fs-80" id="sync-line">${syncLabel()}</span></div>
+    <label class="f">Account</label><div class="acct me"><div><b>${esc(SY.email||'Signed in')}</b><span class="faint fs-80" id="sync-line">${syncLabel()}</span></div>
       <button type="button" class="btn sm ghost" data-x="syncnow">Sync now</button><button type="button" class="btn sm ghost" data-x="signout">Sign out</button></div>
     <button type="button" class="btn sm ghost mt-8" data-x="claim">Use this progress on all devices</button>
     <label class="f">Theme</label><div class="th-grid" role="group" aria-label="Colour theme">${themeTiles(THEME_ON||'xp')}</div>
@@ -3017,6 +3042,7 @@ if(NATIVE){
   NATIVE.notify.onTap(url=>{try{const v=new URL(url,location.href).searchParams.get('v');if(v&&PAGES[v]){UI.view=v;render();window.scrollTo(0,0)}}catch(e){}});
   // Android back button: close what's open, then go Home, then leave the app
   NATIVE.onBack(()=>{if(popClose){popClose();return true}const bs=document.querySelectorAll('.backdrop');if(bs.length){bs[bs.length-1].click();return true}
+    const pb=[...document.querySelectorAll('.drawer-bd,.pl-wrap.in .pl-bd')].pop();if(pb){pb.click();return true}
     if(document.querySelector('.cmp')&&typeof closeComposer==='function'){closeComposer(true);return true}
     if(UI.view!=='home'){UI.view='home';render();window.scrollTo(0,0);return true}return false});
   // links to other sites open in the browser, not inside the app

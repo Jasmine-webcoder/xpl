@@ -9,6 +9,7 @@ XP Life is a game-style habit tracker: a focus timer, daily habits, skills with 
   - `sw.js` is the offline service worker.
   - `cloud.js` talks to the account (Firebase sign-in and storage); `sync.js` keeps this device and the account in step. Read its header before touching saving. Never replace `S` as a whole except through `replaceAll()` (reset, restore, import) or `replaceState()` (from the account): otherwise another device can bring the old progress back.
   - `version.js` holds the version number.
+  - Pop-ups go through `sheet()`: Enter presses the button with `value="ok"`, Esc closes the top one, and `<label class="f">` gets tied to its box. Small text in an accent colour uses `--acc-t`; `tests/interface.js` checks contrast in every theme, keyboard use and button names.
 - `native/` holds the apps: Capacitor for Android and iPhone, Tauri for Windows and Linux. `node build.mjs` there copies the website into `native/www`.
 - `reminders/` is the push reminder sender (a Cloudflare Worker).
 - `tools/` holds one-off generators (the emoji list, sounds, the pet pictures).
