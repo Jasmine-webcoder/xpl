@@ -7,7 +7,7 @@ XP Life is a game-style habit tracker: a focus timer, daily habits, skills with 
   - `planner.js` is the Calendar page: the day timeline, week, month and year, the slide-up editor, dragging, the inbox, Replan, energy. Its file header describes the data. Planned tasks are `S.events`; ticks go through the `plan` kind in `DayLog`. It loads before the main script, so its top level can't use `S`, `UI` or other globals.
   - `clock.js` guards the time zone: it remembers the device's usual one, asks when the device reports another, and swaps `Date` for a zoned one while a zone is kept or picked. Use plain `Date` everywhere else.
   - `sw.js` is the offline service worker.
-  - `cloud.js` handles sign-in and sync (Firebase).
+  - `cloud.js` talks to the account (Firebase sign-in and storage); `sync.js` keeps this device and the account in step. Read its header before touching saving. Never replace `S` as a whole except through `replaceAll()` (reset, restore, import) or `replaceState()` (from the account): otherwise another device can bring the old progress back.
   - `version.js` holds the version number.
 - `native/` holds the apps: Capacitor for Android and iPhone, Tauri for Windows and Linux. `node build.mjs` there copies the website into `native/www`.
 - `reminders/` is the push reminder sender (a Cloudflare Worker).

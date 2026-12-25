@@ -3,7 +3,7 @@
 // Data is protected by the Firestore security rules (each user can only read/write users/<their uid>/...).
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendPasswordResetEmail } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
-import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, doc, getDoc, getDocs, collection, runTransaction, onSnapshot, getDocFromServer, setDoc, updateDoc, deleteField, FieldPath } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, memoryLocalCache, doc, getDoc, getDocsFromServer, collection, runTransaction, onSnapshot, getDocFromServer, setDoc, updateDoc, deleteField, FieldPath } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyD32wV-KVo3-ZD8xIaRwKL9EG6U8oE4BoM',
@@ -31,13 +31,18 @@ window.Cloud = {
   signIn: (email, password) => signInWithEmailAndPassword(auth, email, password),
   signOut: () => signOut(auth),
   reset: email => sendPasswordResetEmail(auth, email),
+  // Always asks the server: the copy saved on the device can be old, and would look like the account going back in time.
   // Returns null when the account has no data yet, else { core, months: { 'YYYY-MM': json }, ver }
   async pull(uid) {
-    const c = await getDoc(coreRef(uid));
-    if (!c.exists()) return null;
-    const months = {};
-    (await getDocs(collection(db, 'users', uid, 'log'))).forEach(d => { months[d.id] = d.data().json; });
-    return { core: c.data(), months, ver: versionOf(c.data()) };
+    for (let tries = 0; tries < 4; tries++) {
+      const c = await getDocFromServer(coreRef(uid));
+      if (!c.exists()) return null;
+      const ver = versionOf(c.data()), months = {};
+      (await getDocsFromServer(collection(db, 'users', uid, 'log'))).forEach(d => { months[d.id] = d.data().json; });
+      const now = await getDocFromServer(coreRef(uid));   // another device may have uploaded in between: then its months don't fit
+      if (now.exists() && versionOf(now.data()) === ver) return { core: c.data(), months, ver };
+    }
+    throw new Error('the account kept changing');
   },
   // p = { core: { u, device, json, months: [...] }, months: { 'YYYY-MM': json (only changed ones) } }
   // Uploads only if the account is still at version baseVer (what this device last synced); otherwise throws code 'conflict'

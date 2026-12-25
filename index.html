@@ -250,12 +250,14 @@ function defaultState(){const t=dkey(),attributes=defAttrs();return{
 function migrateTimer(){const t=T();if(t.questId&&!t.skillId){const q=findNode(t.questId);if(q&&q.node.skillId)t.skillId=q.node.skillId}}
 let S=null;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!S||typeof S!=='object'||!Array.isArray(S.skills))S=defaultState();
+if(!S||typeof S!=='object'||!Array.isArray(S.skills))S=null;
+takeNote(S);   // which account version it matches (sync.js)
+if(!S)S=defaultState();
 else{const d=defaultState();S={...d,...S,settings:{...d.settings,...(S.settings||{})}}}
 function migrate(){if(!Array.isArray(S.attributes))S.attributes=defAttrs();if(!S.radarFloat||typeof S.radarFloat!=='object')S.radarFloat={on:false,min:false,x:null,y:null,mode:'attrs'};S.radarFloat.mode='attrs';if(!S.log||typeof S.log!=='object')S.log={};for(const s of S.skills){if(!Array.isArray(s.attrs))s.attrs=[];if(!s.asc||typeof s.asc!=='object')s.asc={}}if(!Array.isArray(S.trees))S.trees=[];for(const tr of S.trees)for(const n of tr.nodes||[])delete n.wrap;/* v56–v60 stored a drawing flag here */if(!Array.isArray(S.events))S.events=[];if(!Array.isArray(S.habits))S.habits=[];for(const h of S.habits){delete h.every;delete h.cycle}   /* v52–v53 schedules were removed: those habits run every day */if(!S.settings.remind||typeof S.settings.remind!=='object')S.settings.remind={on:false,blocks:'0',quests:'480',timer:true};if(!S.settings.planSince)S.settings.planSince=dkey();/* earlier planned blocks had no ticks, so they never count as unfinished */for(const q of S.tasks||[]){if(q.skillId==null)q.skillId=null;if(q.minutes==null)q.minutes=0}}
 migrate();
 let saveT=0;
-function persistLocal(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}},120)}
+function persistLocal(){clearTimeout(saveT);saveT=setTimeout(persistNow,120)}
 // S._u (the save stamp) always moves forward, even for two saves in the same millisecond: sync tells changes apart by it
 function save(){S._u=Math.max(Date.now(),(S._u||0)+1);persistLocal();schedulePush();schedulePushSync()}
 const UI={view:'home',calDate:null,calView:null,cvTop:null,timerMode:'pomo',today:dkey(),radarMode:'skills',decide:'dice',dice:null,coin:{a:'',b:'',result:null},rolling:false,treeId:null,drafts:{},fresh:null,hist:[],scrollPos:{},prevView:null};
@@ -1956,8 +1958,8 @@ async function doSignOut(){
   else if(!confirm('Sign out? Your progress stays safe in your account. This device\'s copy will be removed until you sign in again.'))return;
   clearTimeout(pushT);pushT=0;if(unwatch){unwatch();unwatch=null}
   try{await window.Cloud.signOut()}catch(e){}
-  S=defaultState();monthCache={};try{localStorage.removeItem(KEY);localStorage.removeItem(BACKUP_KEY);localStorage.removeItem(BASE_KEY)}catch(e){}
-  Object.assign(SY,{uid:null,ver:undefined,cleanU:undefined,at:0});saveSY();UI.view='home';render()}
+  S=defaultState();monthCache={};try{localStorage.removeItem(KEY);localStorage.removeItem(BACKUP_KEY);localStorage.removeItem(REPLACED_KEY);localStorage.removeItem(BASE_KEY)}catch(e){}
+  Object.assign(SY,{uid:null,ver:undefined,cleanU:undefined,stale:false,at:0});saveSY();UI.view='home';render()}
 
 /* ---------- small popovers (no dimming, no blur) + action toasts ---------- */
 let popClose=null;
@@ -2661,12 +2663,16 @@ function zoneField(){const c=Clock.state(),by={},opt=(v,l)=>`<option value="${es
   for(const z of Clock.zones()){const i=z.indexOf('/');(by[i<0?'Other':z.slice(0,i)]||(by[i<0?'Other':z.slice(0,i)]=[])).push([z,i<0?z:z.slice(i+1).replace(/_/g,' ').replace(/\//g,', ')])}
   return`<div id="tz-field"><label class="f">Time zone</label><div class="rem"><select name="tz" aria-label="Time zone">${opt('',`Automatic (${Clock.city(c.auto)}, ${fmtT(c.autoMin)})`)}${Object.keys(by).sort().map(g=>`<optgroup label="${esc(g)}">${by[g].map(x=>opt(...x)).join('')}</optgroup>`).join('')}</select>
     ${c.off&&!c.pick?`<div class="rem-row"><span class="fs-80">Your device says ${esc(Clock.city(c.device))}, ${fmtT(c.deviceMin)}.</span><button type="button" class="btn sm ghost" data-x="tzdev">Use that</button></div>`:'<div class="faint fs-78">Only change this if the time in XP Life is wrong.</div>'}</div></div>`}
+const copyDate=t=>new Date(t).toLocaleString(undefined,{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+// the copies this device kept of progress that was swapped out
+function copiesHTML(){const l=[[REPLACED_KEY,'Before the last reset or restore'],[BACKUP_KEY,'Before the last sync']].map(([k,n])=>[k,n,readCopy(k)]).filter(x=>x[2]);
+  return l.length?`<label class="f">Copies kept on this device</label>${l.map(([k,n,b])=>`<div class="acct copy"><div><b>${n}</b><span class="faint fs-80">${esc(copyDate(b.t))}</span></div><button type="button" class="btn sm ghost" data-x="restore" data-k="${k}">Restore</button></div>`).join('')}`:''}
 function settingsSheet(){
   const st=S.settings;
   sheet(`<h3>Settings</h3>
     <label class="f">Account</label><div class="acct"><div><b>${esc(SY.email||'Signed in')}</b><span class="faint fs-80" id="sync-line">${syncLabel()}</span></div>
       <button type="button" class="btn sm ghost" data-x="syncnow">Sync now</button><button type="button" class="btn sm ghost" data-x="signout">Sign out</button></div>
-    ${hasBackup()?`<button type="button" class="btn sm ghost mt-8" data-x="restore">Restore data from before the last cloud download</button>`:''}
+    <button type="button" class="btn sm ghost mt-8" data-x="claim">Use this progress on all devices</button>
     <label class="f">Theme</label><div class="th-grid" role="group" aria-label="Colour theme">${themeTiles(THEME_ON||'xp')}</div>
     <div class="faint fs-80 mt-6">Focus and break lengths are set on the timer on Home.</div>
     <label class="f">Gold lost per skill day with no time logged</label><input type="number" name="penalty" value="${st.penalty}" min="0" max="1000">
@@ -2698,11 +2704,12 @@ function settingsSheet(){
     ${NATIVE&&NATIVE.autostart?`<label class="f">Start-up</label><div class="rem"><div class="rem-row"><span>Open XP Life when I sign in to this computer</span><button type="button" class="btn sm ghost" data-x="auto">…</button></div><div class="faint fs-78">It starts in the tray, so your reminders keep coming.</div></div>`:''}
     ${zoneField()}
     <label class="f">Backup</label><div class="row-g"><button type="button" class="btn ghost grow" data-x="export">Export data</button><button type="button" class="btn ghost grow" data-x="import">Import data</button></div>
+    ${copiesHTML()}
     <input type="file" accept="application/json" class="hidden" id="impf">
     <div class="acts"><button type="submit" class="btn danger" value="reset">Reset all</button><button class="btn" value="ok">Save</button></div>
     <div class="faint fs-75 mt-14 t-center">Saved on this device and synced to your account. Export makes a backup file.</div>
     ${NATIVE?`<div class="faint fs-75 mt-6 t-center">XP Life app ${esc(String(NATIVE.build||''))} · ${esc(NATIVE.platform)}</div>`:`<div class="faint fs-75 mt-6 t-center">Want XP Life as an app on Android, iPhone, Windows or Linux? <a href="download.html" target="_blank" rel="noopener">Get the app</a></div>`}`,
-  (fd,sub)=>{if(sub&&sub.value==='reset'){if(!confirm('Erase ALL progress, skills, quests and rewards?'))return false;S=defaultState();save();render();return}
+  (fd,sub)=>{if(sub&&sub.value==='reset'){if(!confirm('Erase ALL progress, skills, quests and rewards, on all your devices? This device keeps a copy you can restore in Settings.'))return false;replaceAll(defaultState());render();return}
     const n=(k,lo,hi,d)=>Math.min(hi,Math.max(lo,Math.round(Number(fd.get(k)))||d));
     st.penalty=Math.min(1000,Math.max(0,Math.round(Number(fd.get('penalty'))||0)));st.sound=fd.get('sound')==='1';stopAlarm();
     st.alarmWork=fd.get('aw')||'arcade';st.alarmBreak=fd.get('ab')||'chime';st.volume=Math.max(0,Math.min(100,Math.round(Number(fd.get('vol')))));
@@ -2741,10 +2748,12 @@ function settingsSheet(){
       NATIVE.autostart.get().then(show);ab.onclick=async()=>{ab.disabled=true;const on=!ab.dataset.on;try{await NATIVE.autostart.set(on);show(on)}catch(e){toast('Couldn’t change this setting',true)}ab.disabled=false}}
     if(pushOn())pushDeviceStatus(say);
     f.querySelector('[data-x=signout]').onclick=()=>{close();doSignOut()};
-    const rb=f.querySelector('[data-x=restore]');if(rb)rb.onclick=()=>{if(!confirm('Replace your current progress with the copy saved before the last cloud download? It will then sync to your other devices.'))return;try{const b=JSON.parse(localStorage.getItem(BACKUP_KEY));S={...defaultState(),...b.S};migrate();save();close();render();toast('Restored')}catch(e){toast('No backup found',true)}};
+    f.querySelectorAll('[data-x=restore]').forEach(rb=>rb.onclick=()=>{const b=readCopy(rb.dataset.k);if(!b){toast('No copy found',true);return}
+      if(!confirm(`Replace your progress on all your devices with the copy from ${copyDate(b.t)}? What you have now is kept as a copy.`))return;replaceAll(b.S);close();render();toast('Restored')});
+    f.querySelector('[data-x=claim]').onclick=()=>{if(!confirm('Make the progress on this device the one on all your devices? Anything different on the others is replaced.'))return;claimAll();close();render();toast('This progress is now used on all devices')};
     f.querySelector('[data-x=export]').onclick=()=>{if(NATIVE){NATIVE.saveFile(`questly-backup-${dkey()}.json`,JSON.stringify(S,null,1)).then(ok=>{if(ok)toast('Backup saved')}).catch(e=>{console.warn('export',e);toast('Couldn’t save the backup',true)});return}const blob=new Blob([JSON.stringify(S,null,1)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`questly-backup-${dkey()}.json`;document.body.appendChild(a);a.click();a.remove()};
     const inp=f.querySelector('#impf');f.querySelector('[data-x=import]').onclick=()=>inp.click();
-    inp.onchange=()=>{const file=inp.files[0];if(!file)return;file.text().then(txt=>{try{const d=JSON.parse(txt);if(!Array.isArray(d.skills))throw 0;if(!confirm('Replace current progress with this backup?'))return;S={...defaultState(),...d};migrate();save();close();render();toast('Backup restored')}catch(e){toast('That file is not a Questly backup',true)}})};
+    inp.onchange=()=>{const file=inp.files[0];if(!file)return;file.text().then(txt=>{try{const d=JSON.parse(txt);if(!Array.isArray(d.skills))throw 0;if(!confirm('Replace your progress on all your devices with this backup? What you have now is kept as a copy.'))return;replaceAll(d);close();render();toast('Backup restored')}catch(e){toast('That file is not a Questly backup',true)}})};
   });
 }
 
@@ -2873,7 +2882,7 @@ document.addEventListener('change',e=>{const ch=e.target.dataset.change;if(ch===
     if(c.a===c.b)c.b=(pool.find(n=>n.id!==c.a)||{}).id||'';c.result=null;render()}});
 window.addEventListener('resize',()=>{const el=$('#rfloat');if(el)placeFloat(el);const tb=$('#tboard'),tr=S.trees.find(x=>x.id===UI.treeId);if(tb&&tr)applyView(tb,tr)});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden){updateTimerUI();newDay()}});
-window.addEventListener('pagehide',()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}flushPush()});
+window.addEventListener('pagehide',()=>{if(saveT||!otherWrote)persistNow();flushPush()});   // an idle old window leaves alone what a newer one saved
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushPush()});
 window.addEventListener('offline',()=>{if(SY.uid)setSync('offline')});
 

@@ -885,6 +885,7 @@ body.pl-drag,body.pl-drag *{cursor:grabbing!important;user-select:none!important
 .acct{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,calc(.2*var(--sunk)));border-radius:14px;padding:12px}
 .acct>div{flex:1;min-width:0}
 .acct b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct.copy+.acct.copy{margin-top:8px}.acct.copy b{white-space:normal}
 
 /* =====================================================================
    18. Icon field (in forms) and the emoji icon picker

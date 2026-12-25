@@ -4,21 +4,42 @@
    - Every upload gets a version id from cloud.js. This device remembers the one it last synced (SY.ver).
    - An upload only goes through if the account is still at SY.ver; otherwise the account is pulled and the two copies merged.
    - "Changed here since then" is S._u !== SY.cleanU, both stamps from this device's own clock.
+   - Those two are stored inside the progress itself (_sync), in one write: progress and the note of what it matches can't
+     drift apart, whatever window closes last or whenever the app is stopped.
+   - Replacing everything on purpose (Reset all, Restore, Import) raises S.gen. A higher gen wins outright, no merging, so
+     a device that was away can't bring the old progress back.
    All triggers (a save, the live watcher, coming back to the app, going online, "Sync now") call requestSync, and one
    sync runs at a time. */
-const SYNC_KEY='questly.sync',BACKUP_KEY='questly.backup',BASE_KEY='questly.syncbase';
+const SYNC_KEY='questly.sync',BASE_KEY='questly.syncbase';
+// copies of progress that was swapped out: by an ordinary sync, and by a reset, restore or import (kept apart, so syncing never overwrites it)
+const BACKUP_KEY='questly.backup',REPLACED_KEY='questly.backup2';
 let SY={uid:null,email:null,lastUid:null,device:null,ver:undefined,cleanU:undefined,at:0};
 try{Object.assign(SY,JSON.parse(localStorage.getItem(SYNC_KEY))||{})}catch(e){}
 if(!SY.device)SY.device=Math.random().toString(36).slice(2,9)+Date.now().toString(36).slice(-4);
 const saveSY=()=>{try{localStorage.setItem(SYNC_KEY,JSON.stringify(SY))}catch(e){}};saveSY();
+// the note inside the stored progress (null: nothing stored). Progress from before v84 has none: it goes by SY's own, unless
+// it's older than the copy SY says was synced. Then it's a leftover, and the account's copy replaces it.
+function takeNote(st){const n=st&&st._sync;if(st)delete st._sync;
+  if(!st)Object.assign(SY,{ver:undefined,cleanU:undefined,stale:false,gen:0});
+  else if(n)Object.assign(SY,{ver:n.ver,cleanU:n.cleanU,stale:!!n.stale,gen:n.gen||0});
+  else SY.stale=SY.cleanU!==undefined&&!(st._u>=SY.cleanU)}
+function persistNow(){clearTimeout(saveT);saveT=0;const j=JSON.stringify({...S,_sync:{ver:SY.ver,cleanU:SY.cleanU,stale:SY.stale,gen:SY.gen}});
+  for(const spare of [BASE_KEY,BACKUP_KEY,null])try{localStorage.setItem(KEY,j);otherWrote=false;return}catch(e){if(spare)try{localStorage.removeItem(spare)}catch(_){}}}   // full: the progress matters more than the spare copies
+let otherWrote=false;   // another window of this browser saved since we last did
+window.addEventListener('storage',e=>{if(e.key===KEY&&e.newValue)otherWrote=true});
 let syncState=navigator.onLine?'pending':'offline',monthCache={},unwatch=null,cloudOK=false,lastPull=0,pushT=0;
 const localDirty=()=>S._u!==SY.cleanU;
 function setSync(st){syncState=st;if(SY.uid)document.querySelectorAll('[data-act=settings]').forEach(g=>g.dataset.sync=st);const l=$('#sync-line');if(l)l.textContent=syncLabel()}
 function syncLabel(){if(syncState==='synced')return'✓ Synced'+(SY.at?' · '+new Date(SY.at).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}):'');
   return{pending:'Syncing…',offline:'Offline. Changes will sync when you reconnect',error:'Sync problem. Will retry'}[syncState]||''}
-const hasBackup=()=>{try{return!!localStorage.getItem(BACKUP_KEY)}catch(e){return false}};
+const readCopy=key=>{try{const b=JSON.parse(localStorage.getItem(key));return b&&b.S&&Array.isArray(b.S.skills)?b:null}catch(e){return null}};
 function isPristine(){return!S.xp&&!S.tasks.length&&!(S.habits||[]).length&&!(S.trees||[]).length&&!(S.events||[]).length&&!Object.values(S.log||{}).some(d=>d.length)}
-function backupLocal(){if(isPristine())return;try{localStorage.setItem(BACKUP_KEY,JSON.stringify({t:Date.now(),S}))}catch(e){}}
+function backupLocal(key=BACKUP_KEY){if(isPristine())return;try{localStorage.setItem(key,JSON.stringify({t:Date.now(),S}))}catch(e){}}
+// everything swapped on purpose: st becomes the progress on every device. The old progress is kept as a copy here
+function replaceAll(st){backupLocal(REPLACED_KEY);const u=S._u,n=Math.max(genOf(S),genOf(st));S={...defaultState(),...st,gen:{n,id:''},_u:u};delete S._sync;migrate();UI.treeId=null;claimAll()}
+// this device's progress wins over the account's and every other device's
+function claimAll(){S.gen={n:genOf(S)+1,id:uid()};SY.stale=false;save();persistNow()}
+const genOf=st=>st.gen&&st.gen.n||0;
 
 /* ---- the packed form {core, months}: what the cloud stores, and what this device keeps as "the last synced copy" ---- */
 function packState(){const{log,radarFloat,_u,...core}=S,all={},changed={};
@@ -28,13 +49,13 @@ function packState(){const{log,radarFloat,_u,...core}=S,all={},changed={};
 function unpack(P){const log={};for(const m of P.core.months||[]){const j=P.months[m];if(j)Object.assign(log,JSON.parse(j))}return{...defaultState(),...JSON.parse(P.core.json),log}}
 const syncPart=st=>{const{radarFloat,_u,...rest}=st;return rest};   // what syncs: not the window position or the save stamp
 function primeCache(R){monthCache={};for(const m of R.core.months||[])if(R.months[m])monthCache[m]=R.months[m]}
-const baseSet=(core,months)=>{try{localStorage.setItem(BASE_KEY,JSON.stringify({core,months}))}catch(e){try{localStorage.removeItem(BASE_KEY)}catch(_){}}};
-const baseGet=()=>{try{return JSON.parse(localStorage.getItem(BASE_KEY))}catch(e){return null}};
+const baseSet=(core,months)=>{try{localStorage.setItem(BASE_KEY,JSON.stringify({core,months,ver:SY.ver}))}catch(e){try{localStorage.removeItem(BASE_KEY)}catch(_){}}};
+const baseGet=()=>{try{const b=JSON.parse(localStorage.getItem(BASE_KEY));return b&&(b.ver===undefined||b.ver===SY.ver)?b:null}catch(e){return null}};   // only if it's the version we last synced
 // swap in a new state (from the account, or merged) at account version ver, keeping this window's own position.
 // clean: it matches the account as is (a merged copy doesn't: it still has to be uploaded). Marked before the day's
 // penalties run, so a change they make counts as a change here.
 function replaceState(st,u,ver,clean){const float=S.radarFloat;S={...st,radarFloat:float||defaultState().radarFloat,_u:u};migrate();
-  Object.assign(SY,{ver,cleanU:clean?u:undefined});saveSY();persistLocal();UI.dice=null;applyPenalties();checkTrees();render()}
+  Object.assign(SY,{ver,cleanU:clean?u:undefined,stale:false,gen:genOf(S)});saveSY();persistNow();UI.dice=null;applyPenalties();checkTrees();render()}
 
 /* ---- 3-way merge against the last synced copy (base) ----
    Lists of items with an id are matched by id: additions on either side stay, an item deleted on one side and untouched on the
@@ -77,40 +98,50 @@ async function syncPass({pull,manual,announce}){setSync(navigator.onLine?'pendin
         if(got==='new'&&manual)toast('☁️ Uploaded to your account');
         else if(got==='same'&&manual&&!localDirty())toast('✓ Up to date');
         else if(got==='took'&&(manual||announce))toast(announce?'☁️ Updated from your other device':'☁️ Loaded progress from your account');
+        else if(got==='replaced')toastAction('Your progress was reset or restored on another device','Old copy',settingsSheet,20000);
         else if(got==='merged'&&(manual||announce))toast(announce?'☁️ Updated from your other device':'☁️ Merged with your other device')}
-      if(localDirty()){const p=packState();
+      if(localDirty()){const p=packState(),gen=genOf(S);
         try{const ver=await window.Cloud.pushIf(SY.uid,p,SY.ver);Object.assign(monthCache,p.months);
-          Object.assign(SY,{ver,cleanU:p.core.u});baseSet(p.core,{...monthCache})}
+          Object.assign(SY,{ver,cleanU:p.core.u,gen});persistNow();baseSet(p.core,{...monthCache})}
         catch(e){if(e&&e.code==='conflict'){pull=true;continue}throw e}}   // the account moved on: pull, merge, upload again
       SY.at=Date.now();saveSY();setSync(localDirty()?'pending':'synced');
       if(welcome&&!document.querySelector('.backdrop'))themeWelcome();
       return}
     throw new Error('the account kept changing during upload');
   }catch(e){console.warn('sync failed',e);setSync(navigator.onLine?'error':'offline');if(manual)toast('Could not reach the cloud. Will retry',true);
-    setTimeout(()=>{if(localDirty())requestSync()},15000)}}
-// brings the account's copy in. Returns 'new' (no data yet), 'same' (nothing new), 'took' (replaced ours) or 'merged'.
+    setTimeout(()=>{if(pull||localDirty())requestSync({pull})},15000)}}
+// brings the account's copy in. Returns 'new' (no data yet), 'same' (nothing new), 'took' (replaced ours), 'merged',
+// 'replaced' (a reset or restore elsewhere wins) or 'kept' (the one here wins).
 function absorb(R){
-  if(!R){Object.assign(SY,{ver:null,cleanU:undefined});if(!S._u)S._u=Date.now();return'new'}   // nothing in the account: upload this copy
-  const known=SY.ver!==undefined&&SY.cleanU!==undefined;
+  if(!R){Object.assign(SY,{ver:null,cleanU:undefined,stale:false,gen:0});if(!S._u)S._u=Date.now();persistNow();return'new'}   // nothing in the account: upload this copy
+  const known=SY.ver!==undefined&&SY.cleanU!==undefined&&!SY.stale;
   if(known&&R.ver===SY.ver){primeCache(R);return'same'}
+  const theirs=unpack(R),n=genOf(theirs)-genOf(S);
+  // the account's was put in on purpose: a higher gen; of two resets apart from each other the one uploaded first; or a lower
+  // gen than the one we already uploaded: v83 or older reset or restored it
+  const won=n>0||(!n&&genOf(S)>0&&theirs.gen.id!==S.gen.id)||(n<0&&SY.gen===genOf(S));
+  const take=()=>{primeCache(R);UI.treeId=null;replaceState(theirs,R.core.u,R.ver,true);baseSet(R.core,R.months)};
+  if(n<0&&!won){primeCache(R);Object.assign(SY,{ver:R.ver,cleanU:undefined});persistNow();return'kept'}
+  if((won||SY.stale)&&!isPristine()){backupLocal(REPLACED_KEY);take();return won?'replaced':'took'}
+  if(isPristine()||(known&&!localDirty())){backupLocal();take();return'took'}
   backupLocal();
-  if((known&&!localDirty())||isPristine()){primeCache(R);UI.treeId=null;replaceState(unpack(R),R.core.u,R.ver,true);baseSet(R.core,R.months);return'took'}
   // both changed (or this device never synced with version ids): merge, nothing is dropped
   const B=known&&baseGet();
-  primeCache(R);replaceState(merge3(B?syncPart(unpack(B)):undefined,syncPart(S),syncPart(unpack(R))),Date.now(),R.ver,false);return'merged'}
+  primeCache(R);replaceState(merge3(B?syncPart(unpack(B)):undefined,syncPart(S),syncPart(theirs)),Date.now(),R.ver,false);return'merged'}
 
 /* ---- triggers ---- */
 function schedulePush(){if(!SY.uid)return;setSync(navigator.onLine?'pending':'offline');clearTimeout(pushT);pushT=setTimeout(()=>{pushT=0;requestSync()},1200)}
 // upload now if a save is waiting (leaving the app, updating, signing out); resolves when done
 function flushPush(){clearTimeout(pushT);pushT=0;return SY.uid&&localDirty()?requestSync():(syncRun||Promise.resolve())}
-function startWatch(){if(unwatch)unwatch();unwatch=window.Cloud.watch(SY.uid,(core,ver)=>{
-  if(core.device!==SY.device&&ver!==SY.ver)requestSync({pull:true,announce:true})})}   // skip our own uploads and versions we have
+function startWatch(){if(unwatch)unwatch();unwatch=window.Cloud.watch(SY.uid,async(core,ver)=>{
+  await syncRun;   // it may be the upload we're in the middle of
+  if(ver!==SY.ver)requestSync({pull:true,announce:core.device!==SY.device})})}   // skip versions we have
 // coming back to the app (phones pause the live connection in the background): check the account again
 function resumeSync(){if(!document.hidden&&Date.now()-lastPull>15000)requestSync({pull:true})}
 document.addEventListener('visibilitychange',resumeSync);window.addEventListener('focus',resumeSync);
 window.addEventListener('online',()=>requestSync({pull:true}));
 function onCloudReady(){cloudOK=true;window.Cloud.onAuth(user=>{
-  if(user){const fresh=!SY.uid;if(SY.lastUid&&SY.lastUid!==user.uid){SY.ver=undefined;SY.cleanU=undefined;try{localStorage.removeItem(BASE_KEY)}catch(e){}}
+  if(user){const fresh=!SY.uid;if(SY.lastUid&&SY.lastUid!==user.uid){SY.ver=undefined;SY.cleanU=undefined;SY.stale=false;try{localStorage.removeItem(BASE_KEY)}catch(e){}}
     Object.assign(SY,{uid:user.uid,email:user.email,lastUid:user.uid});saveSY();
     if(fresh)render();requestSync({pull:true});startWatch()}
   else{if(unwatch){unwatch();unwatch=null}if(SY.uid){SY.uid=null;saveSY();render()}else renderGate()}})}
