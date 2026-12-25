@@ -1,5 +1,5 @@
 /* XP Life pets: Honkai: Star Rail cat cakes, the owner's favourites, for personal use. The pictures are the owner's own
-   pixel art (pets-art.js, made by tools/pets-art.py): three frames per cake, eyes open, half shut and closed, which the
+   pixel art (pets-art.js, made by tools/pets-art.py): four frames per cake, eyes open, half shut, closed and happy, which the
    stylesheet plays as a blink and picks from for each mood (.cake in styles.css). This file has the names, and draws the
    mystery egg and the resting stone. Loaded before the main script; everything here runs on demand. */
 const HSR_N=32;   // the egg and the stone are 32×32

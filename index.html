@@ -1063,7 +1063,7 @@ function starArt(ok){if(STAR_ART[ok])return STAR_ART[ok];const m=['....#....','.
   return STAR_ART[ok]=c.toDataURL()}
 // how big each stage is drawn, from the egg to the adult
 const PET_SIZE=[1,.625,.75,.875,1];   // eighths, so on a 3x phone each art pixel in the room is a whole number of screen pixels; small spots draw every age full size
-// a cake's three frames as one element: the stylesheet shows the right one for its mood and plays the blink.
+// a cake's four frames as one element: the stylesheet shows the right one for its mood and plays the blink.
 // k: how much of the box it fills; crisp pixels when each has room on this screen, smooth when it's shrunk
 const cakeSpr=(sp,sz,k,alt,cls='')=>`<span class="pet-spr cake${sz*k*devicePixelRatio>=HSR_ART[sp].n*1.5?' px':''}${cls}" role="img" aria-label="${alt}" style="--k:${k};--pic:url(${HSR_ART[sp].u})"></span>`;
 const stillSpr=(u,alt)=>`<span class="pet-spr" role="img" aria-label="${alt}" style="background-image:url(${u})"></span>`;

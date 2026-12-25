@@ -1,4 +1,4 @@
-// v75: the pets are the owner's cat cake pictures: three frames each (eyes open, half shut, closed), blinking in the app;
+// v75: the pets are the owner's cat cake pictures: four frames each (eyes open, half shut, closed, and a happy one made from the closed), blinking in the app;
 // mystery eggs, the Collection, and pets whose cake was taken out turn into one that's still here (the same on every device)
 const {chromium}=require('playwright');const H=require('./harness');
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
@@ -12,20 +12,21 @@ const PH={signedIn:true,w:390,h:844,touch:true,scale:2},DT={signedIn:true,w:1280
   const partArt=async()=>{const p=await open(H.makeDB(),DT);
     const r=await p.evaluate(async()=>{const out={};
       for(const k of HSR_KEYS){const A=HSR_ART[k],im=new Image();im.src=A.u;await im.decode();const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const x=c.getContext('2d');x.drawImage(im,0,0);
-        const n=A.n,f=[0,1,2].map(i=>x.getImageData(i*n,0,n,n).data),bod={l:n,r:0,t:n,b:0};
+        const n=A.n,f=[0,1,2,3].map(i=>x.getImageData(i*n,0,n,n).data),bod={l:n,r:0,t:n,b:0};
         for(let i=0;i<n*n;i++)if(f[0][i*4+3]){const X=i%n,Y=Math.floor(i/n);bod.l=Math.min(bod.l,X);bod.r=Math.max(bod.r,X);bod.t=Math.min(bod.t,Y);bod.b=Math.max(bod.b,Y)}
         const diff=(a,c)=>{let d=0,same=true,away=0;for(let i=0;i<n*n;i++){if((a[i*4+3]>0)!==(c[i*4+3]>0))same=false;
           if(Math.abs(a[i*4]-c[i*4])+Math.abs(a[i*4+1]-c[i*4+1])+Math.abs(a[i*4+2]-c[i*4+2])>60){d++;const Y=(Math.floor(i/n)-bod.t)/(bod.b-bod.t);if(Y<.33||Y>.9)away++}}return{d,same,away}};
-        out[k]={w:im.width,h:im.height,n,bod,top:A.top,clear:f[0][3]===0,half:diff(f[0],f[1]),shut:diff(f[0],f[2]),hs:diff(f[1],f[2])}}
+        out[k]={w:im.width,h:im.height,n,bod,top:A.top,clear:f[0][3]===0,half:diff(f[0],f[1]),shut:diff(f[0],f[2]),hs:diff(f[1],f[2]),joy:diff(f[2],f[3])}}
       return{keys:HSR_KEYS,out,names:Object.keys(HSR).length}});
     ok(r.keys.join()===CAKES.join(),N+' pets: '+r.keys.join(', '));
     ok(r.names===45,'all 45 names stay known, for old album entries');
     ok(r.keys.every(k=>r.out[k].n===84),'all in the same chunky pixels: 84 to a cake');
     for(const k of r.keys){const o=r.out[k];
-      ok(o.w===3*o.n&&o.h===o.n&&o.clear,k+': three '+o.n+'×'+o.n+' frames on a see-through background');
-      if(k==='honey')ok([o.half,o.shut].every(d=>d.d===0),k+': the same face three times, as drawn: its sunglasses hide the eyes');
+      ok(o.w===4*o.n&&o.h===o.n&&o.clear,k+': four '+o.n+'×'+o.n+' frames on a see-through background');
+      if(k==='honey')ok([o.half,o.shut,o.joy].every(d=>d.d===0),k+': the same face every time, as drawn: its sunglasses hide the eyes');
       else ok([o.half,o.shut,o.hs].every(d=>d.d>50),k+': open, half shut and closed all differ ('+[o.half,o.shut,o.hs].map(d=>d.d).join(', ')+' pixels)');
-      ok([o.half,o.shut].every(d=>d.same&&d.away===0),k+': only the face changes, so nothing else flickers');
+      if(k!=='honey')ok(o.joy.d>=20&&o.joy.d<130,k+': happy, its eye lines turn up ('+o.joy.d+' pixels)');
+      ok([o.half,o.shut,o.joy].every(d=>d.same&&d.away===0),k+': only the face changes, so nothing else flickers');
       ok(o.bod.b===o.n-1&&o.bod.l>=0&&o.bod.r<o.n&&Math.abs(o.top-o.bod.t/o.n)<.01,k+': stands on the bottom edge and fits its frame')}
     ok(/'pets-art\.js'/.test(require('fs').readFileSync(__dirname+'/../sw.js','utf8')),'the pictures are in the offline cache');
     // the egg gives nothing away; a stone shows for any pet there has ever been
@@ -44,14 +45,14 @@ const PH={signedIn:true,w:390,h:844,touch:true,scale:2},DT={signedIn:true,w:1280
     // step through a whole cycle of the blink
     const seq=await p.evaluate(()=>{const e=document.querySelector('.pr-stage .cake'),a=e.getAnimations()[0];a.pause();const dur=a.effect.getTiming().duration,o=[];let t0=0,last=null;
       for(let t=0;t<dur;t+=4){a.currentTime=t;const x=getComputedStyle(e).backgroundPositionX;if(x!==last){if(last!==null)o.push([last,t-t0]);last=x;t0=t}}o.push([last,dur-t0]);a.play();return{dur,o}});
-    const EY={'0%':'open','50%':'half','100%':'closed'},names=seq.o.map(([x])=>EY[x]).join(' ');
+    const EY={'0%':'open','33.333%':'half','66.667%':'closed','100%':'smiling'},names=seq.o.map(([x])=>EY[x]).join(' ');
     ok(names==='open half closed half open half closed half open half closed half open','the blink: '+names);
     const len=seq.o.slice(1,4).reduce((a,x)=>a+x[1],0);ok(len>=150&&len<=300,'one blink takes '+len+' ms');
     ok(seq.o[0][1]>2000,'eyes stay open '+(seq.o[0][1]/1000).toFixed(1)+' s before it');
     const at=await p.evaluate(()=>{const f=(mood,o={})=>{const d=document.createElement('div');d.innerHTML=petFig(S.pet,{mood,size:168,...o});document.body.appendChild(d);const e=d.querySelector('.cake'),a=e.getAnimations()[0];if(a){a.pause();a.currentTime=0}
         const r={x:getComputedStyle(e).backgroundPositionX,sign:(d.querySelector('.pet-sign')||{className:''}).className.replace('pet-sign s-',''),bub:!!d.querySelector('.pet-bub'),tint:getComputedStyle(e).filter!=='none',blinks:!!a};d.remove();return r};
       return Object.fromEntries(['normal','happy','eat','hungry','focus','sad','angry','sick','sleep'].map(m=>[m,f(m)]))});
-    const eyes={normal:'open',happy:'closed',eat:'open',hungry:'open',focus:'half',sad:'half',angry:'half',sick:'half',sleep:'closed'};
+    const eyes={normal:'open',happy:'smiling',eat:'open',hungry:'open',focus:'half',sad:'half',angry:'half',sick:'half',sleep:'closed'};
     for(const m in eyes)ok(EY[at[m].x]===eyes[m],m+': eyes '+EY[at[m].x]);
     ok(at.happy.sign==='happy'&&at.sad.sign==='sad'&&at.angry.sign==='angry'&&at.sick.sign==='sick'&&!at.normal.sign&&!at.focus.sign&&!at.sleep.sign,'heart, tear, anger mark and swirl beside the right moods');
     ok(at.hungry.bub&&!at.normal.bub&&at.sick.tint&&!at.normal.tint&&!at.sleep.blinks&&!at.happy.blinks,'a food bubble when hungry, a tint when sick, no blinking asleep or happy');
