@@ -44,8 +44,8 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   await wait(1500);await resume(L);await wait(1500);
   ok(await get(L,()=>S.tasks.some(t=>t.id==='q5')),'...and reaches the other device too');
   // ---- merge rule: only the listed counters add up, not any field that happens to share a name
-  const m=await get(P,()=>merge3({xp:1,pet:{xp:10},skills:[{id:'a',minutes:5}],other:{minutes:3}},{xp:3,pet:{xp:12},skills:[{id:'a',minutes:8}],other:{minutes:4}},{xp:2,pet:{xp:15},skills:[{id:'a',minutes:6}],other:{minutes:9}}));
-  ok(m.xp===4&&m.pet.xp===17&&m.skills[0].minutes===9,'counters from both devices add up (XP, pet XP, skill minutes)');
+  const m=await get(P,()=>merge3({xp:1,pets:[{id:'p',xp:10}],skills:[{id:'a',minutes:5}],other:{minutes:3}},{xp:3,pets:[{id:'p',xp:12}],skills:[{id:'a',minutes:8}],other:{minutes:4}},{xp:2,pets:[{id:'p',xp:15}],skills:[{id:'a',minutes:6}],other:{minutes:9}}));
+  ok(m.xp===4&&m.pets[0].xp===17&&m.skills[0].minutes===9,'counters from both devices add up (XP, pet XP, skill minutes)');
   ok(m.other.minutes===4,'an unrelated field called "minutes" is not added up (this device\'s edit wins)');
   // ---- a burst of saves and a watcher event during an upload: one sync at a time, ends synced
   await wait(2500);const n0=db.pushes;

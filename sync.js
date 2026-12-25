@@ -63,7 +63,7 @@ function replaceState(st,u,ver,clean){const float=S.radarFloat;S={...st,radarFlo
    Lists of items with an id are matched by id: additions on either side stay, an item deleted on one side and untouched on the
    other goes, an item edited on both is merged field by field. The counters below add up when both sides changed them;
    any other value changed on both sides keeps this device's edit. */
-const MERGE_COUNTERS=new Set(['xp','gold','pet.xp','skills.minutes']);   // paths: object keys joined by '.', list items skipped
+const MERGE_COUNTERS=new Set(['xp','gold','pets.xp','eggsGot','skills.minutes']);   // paths: object keys joined by '.', list items skipped
 const isObj=v=>v!==null&&typeof v==='object'&&!Array.isArray(v),sameV=(a,b)=>a===b||JSON.stringify(a)===JSON.stringify(b);
 const isIdList=a=>Array.isArray(a)&&a.every(x=>isObj(x)&&x.id!=null);
 function merge3(b,l,r,path=''){
@@ -83,6 +83,12 @@ function merge3(b,l,r,path=''){
       else{const side=key in l?l:r;if(!(key in bo&&sameV(bo[key],side[key])))o[key]=side[key]}}
     return o}
   return l}
+
+// The pet with you (S.pet) and the resting ones (S.pets) are merged as one list by id, with petOn saying which is with you, so a
+// switch on one device and a feeding on the other never mix two pets into one or lose either.
+const petsJoin=st=>{if(!st)return st;const{pet,pets,...o}=st;return{...o,pets:[...(pets||[]),...(pet?[pet]:[])],petOn:pet?pet.id:null}};
+const petsSplit=st=>{const{petOn,pets,...o}=st;return{...o,pet:pets.find(p=>p.id===petOn)||null,pets:pets.filter(p=>p.id!==petOn&&!p.dead)}};
+const mergeStates=(b,l,r)=>petsSplit(merge3(petsJoin(b),petsJoin(l),petsJoin(r)));
 
 /* ---- the sync loop ---- */
 let syncRun=null,syncWant=null;   // the sync that's running, and what the next pass should do
@@ -129,7 +135,7 @@ function absorb(R){
   backupLocal();
   // both changed (or this device never synced with version ids): merge, nothing is dropped
   const B=known&&baseGet();
-  primeCache(R);replaceState(merge3(B?syncPart(unpack(B)):undefined,syncPart(S),syncPart(theirs)),Date.now(),R.ver,false);return'merged'}
+  primeCache(R);replaceState(mergeStates(B?syncPart(unpack(B)):undefined,syncPart(S),syncPart(theirs)),Date.now(),R.ver,false);return'merged'}
 
 /* ---- triggers ---- */
 function schedulePush(){if(!SY.uid)return;setSync(navigator.onLine?'pending':'offline');clearTimeout(pushT);pushT=setTimeout(()=>{pushT=0;requestSync()},1200)}

@@ -24,7 +24,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     // Pet shop button
     const sb=p.locator('.pet-shop-b');ok(await sb.count()===1&&(await sb.boundingBox()).y<200,tag+': a Shop button at the top of the room');
     await sb.click();await wait(300);
-    ok(await p.evaluate(()=>UI.view==='shop')&&await p.locator('[data-act=pet-buy]').count()===3,tag+': it opens the Shop (meal, snack, medicine)');
+    ok(await p.evaluate(()=>UI.view==='shop')&&await p.locator('[data-act=pet-buy]').count()===4,tag+': it opens the Shop (meal, snack, medicine, egg)');
     await p.context().close()}
   ok(errs.length===0,'no page errors '+errs.join(' | '));
   await b.close();srv.close()})().catch(e=>{console.error(e);process.exit(1)});

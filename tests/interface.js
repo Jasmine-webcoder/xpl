@@ -2,7 +2,7 @@
 // pop-ups close with Esc, boxes have names, and text can be read in every theme.
 // One part: node interface.js contrast
 const {chromium}=require('playwright');const H=require('./harness');const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const seed=()=>{const t=dkey();S.settings.dayFrame=1;S.settings.planSince=addDays(t,-20);S.xp=2300;S.gold=120;
+const seed=()=>{const t=dkey();S.settings.tourDone=true;S.settings.dayFrame=1;S.settings.planSince=addDays(t,-20);S.xp=2300;S.gold=120;
   S.skills=[{...defaultState().skills[0],id:'sk1',name:'Guitar',emoji:'🎸',color:'#7fe0b0',minutes:700,habit:{}},...defaultState().skills.slice(1,2)];
   S.events=[{id:'b',title:'Deep work on the essay',date:t,start:540,end:660,energy:2,diff:'medium',color:'#8fb7ff',desc:'chapter 2',subs:[{id:'s1',t:'Outline'},{id:'s2',t:'Draft'}],sd:{[t]:{s1:1}}},
     {id:'c',title:'Lunch with Sam',date:t,start:750,end:795},{id:'e',title:'Team call',date:addDays(t,-1),start:930,end:960,color:'#ffb35c'},{id:'f',title:'Weekend trip',date:addDays(t,2),start:0,end:1440,allDay:1,span:3,color:'#c79bff'},
@@ -14,6 +14,7 @@ const seed=()=>{const t=dkey();S.settings.dayFrame=1;S.settings.planSince=addDay
   (S.log[t]=S.log[t]||[]).push({id:'l1',type:'time',t:Date.now()-36e5,skillId:'sk1',minutes:30,xp:30,gold:3});save();render()};
 const PAGES=[['home',()=>{UI.view='home'}],['quests',()=>{UI.view='tasks'}],['decide',()=>{UI.view='decide'}],['goals',()=>{UI.view='tree';UI.treeId=null}],['tree',()=>{UI.view='tree';UI.treeId='t1'}],['skills',()=>{UI.view='skills'}],
   ['progress',()=>{UI.view='progress';UI.progTab='overview'}],['radar',()=>{UI.view='progress';UI.progTab='radar'}],['shop',()=>{UI.view='shop'}],['pet',()=>{UI.view='pet';S.pet=null}],['hatched pet',()=>{UI.view='pet';S.pet={...newPet(Object.keys(HSR)[0],'Bun'),hatched:1,xp:900}}],
+  ['pet album',()=>{UI.view='pet';UI.petPanel='album';UI.albumTab='';const k=Object.keys(HSR);S.pet={...newPet(k[0],'Bun'),hatched:1,xp:900};S.pets=[{...newPet(k[1],'Dot'),hatched:1},newPet(k[2],'')]}],['hatch',()=>{UI.view='pet';S.pet=null;S.pets=[newPet(Object.keys(HSR)[2],'')];render();petHatchSheet()}],
   ['day',()=>{UI.view='cal';setCalView('day')}],['week',()=>{UI.view='cal';setCalView('week')}],['month',()=>{UI.view='cal';setCalView('month')}],['year',()=>{UI.view='cal';setCalView('year')}],
   ['settings',()=>{UI.view='home';render();settingsSheet()}],['menu',()=>{UI.view='home';render();openMenu()}],['reward',()=>{UI.view='shop';render();rewardForm(S.rewards[0])}],['skill',()=>{UI.view='skills';render();document.querySelector('.card.skill').click()}],
   ['habit log',()=>{UI.view='home';render();document.querySelector('.hr-log').click()}],['session',()=>{UI.view='home';render();logSheet({day:dkey(),e:S.log[dkey()].find(e=>e.type==='time')})}],['attribute',()=>{UI.view='progress';render();attrForm(S.attributes[0])}],

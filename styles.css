@@ -645,10 +645,13 @@ body.pl-drag,body.pl-drag *{cursor:grabbing!important;user-select:none!important
 .shop-h{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 2px 8px}
 .shop-h h2{font-size:1.35rem}
 .shop-sec .sec-h{margin-top:4px}.shop-sec+.shop-sec .sec-h{margin-top:18px}
-.shop.pet-goods{grid-template-columns:repeat(3,minmax(0,1fr))}
-.pet-goods .reward{min-height:0;padding:14px}.pet-goods .em{height:40px}
-@media (min-width:481px){.pet-goods .reward{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px 14px;align-content:space-between}.pet-goods .nm{margin:0}.pet-goods .buy{grid-column:1/-1}}
-@media (max-width:480px){.shop.pet-goods{gap:8px}.pet-goods .reward{padding:10px 8px;align-items:center;text-align:center}.pet-goods .nm{margin:6px 0 8px;font-size:.92rem}.pet-goods .reward .nm small{margin-top:1px}.shop-h{margin:4px 2px 4px}.pet-goods .buy{padding:9px 2px}.pet-goods .gw{display:none}}
+.shop.pet-goods{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.pet-goods .reward{min-height:0;padding:14px;display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px 14px;align-content:space-between}.pet-goods .reward .em{height:40px}.pet-goods .reward .nm{margin:0}.pet-goods .reward .buy{grid-column:1/-1}.pet-goods .reward .em img{image-rendering:pixelated}
+/* phones: a short list, so your own rewards are in view too */
+@media (max-width:480px){.shop.pet-goods{display:block;border-radius:var(--r-card,18px);background:var(--card);border:1px solid var(--line)}
+  .pet-goods .reward{grid-template-columns:32px minmax(0,1fr) 92px;align-items:center;align-content:center;gap:10px;min-height:46px;padding:4px 10px;border:0;border-radius:0;background:none;box-shadow:none}.pet-goods .reward+.reward{border-top:1px solid var(--line)}
+  .pet-goods .reward .em{height:32px}.pet-goods .reward .em img{width:32px;height:32px}.pet-goods .reward .nm{margin:0;font-size:.92rem;line-height:1.15}.pet-goods .reward .nm small{display:inline;margin:0;font-size:.74rem}.pet-goods .reward .nm small+small::before{content:" · "}.pet-goods .reward .nm .nd{display:none}.pet-goods .reward .nm small:first-of-type::before{content:"\A";white-space:pre}
+  .pet-goods .reward .buy{grid-column:auto;padding:6px 2px}.pet-goods .gw{display:none}.shop-h{margin:4px 2px}}
 .gold-pill{flex:none;padding:9px 14px;border-radius:14px;font-weight:750;color:var(--gold);background:rgba(255,207,90,.1);border:1px solid rgba(255,207,90,.4);white-space:nowrap}
 .shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(min(200px,calc(50% - 6px)),calc((100% - 24px) / 3)),1fr));gap:12px}
 @media (min-width:1400px){.shop,.shop.pet-goods{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}}
@@ -657,7 +660,7 @@ body.pl-drag,body.pl-drag *{cursor:grabbing!important;user-select:none!important
 .reward .nm{font-weight:700;font-size:1.02rem;margin:12px 0 14px;word-break:break-word;flex:1}
 .reward .nm small{display:block;margin-top:4px;font-size:.76rem;font-weight:500;color:var(--muted)}
 .reward .buy{width:100%;padding:10px 8px;border-radius:999px;background:var(--gold);color:#3a2600;font-weight:750;font-size:.9rem}
-@media (max-width:480px){.reward{min-height:0;padding:14px}.reward .nm{margin:8px 0 10px}.reward .em{font-size:1.9rem}}
+@media (max-width:480px){.reward{min-height:0;padding:12px 14px}.reward .nm{margin:6px 0 9px}.reward .em{font-size:1.9rem}}
 .reward .buy:hover{filter:brightness(1.06)}
 .reward .buy:active{transform:scale(.98)}
 .reward .buy[disabled]{background:rgba(255,207,90,.22);color:rgba(255,232,170,.75);cursor:default}
@@ -1641,6 +1644,7 @@ div.pc-warn{margin-top:10px;font-size:.85rem;text-align:center}
 .pt-b.need{border-color:var(--danger)}.pt-b:active{transform:scale(.97)}.pt-b:focus-visible{outline:2px solid var(--accent2);outline-offset:-4px}
 @media (hover:hover) and (pointer:fine){.pt-b:hover{background:var(--panel2)}}
 @media (max-width:480px){.pet-tray:has(:nth-child(4)) .pt-b{grid-template:none;justify-items:center;text-align:center;gap:1px;padding:6px 2px}.pet-tray:has(:nth-child(4)) .pt-b img{grid-row:auto;width:24px;height:24px}}
+.tab-n{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:4px;padding:0 4px;background:var(--accent);color:var(--on-acc);font-size:.75rem;clip-path:var(--cut-s)}.al-pet .btn{flex:none}
 .pet-info{display:flex;flex-direction:column;gap:12px;min-width:0}.pet-info>*{margin:0}
 @media (min-width:1100px){.pet-pg:has(.pet-info){display:grid;grid-template-columns:minmax(0,3fr) minmax(320px,2fr);align-items:start;max-width:none;gap:16px}}
 @media (min-width:1400px){.pet-pg .pr-stage{--px:4px}.pet-pg:has(.pet-info){grid-template-columns:minmax(0,1fr) minmax(320px,460px)}.pet-pg>.album{grid-column:1}.pet-pg>.pet-info{grid-area:1/2/span 2}}
