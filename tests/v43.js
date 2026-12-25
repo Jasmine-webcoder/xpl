@@ -4,9 +4,9 @@ const {chromium}=require('playwright');const H=require('./harness');
  const wait=ms=>new Promise(r=>setTimeout(r,ms));
  for(const [w,h,n] of [[390,844,'phone'],[1280,800,'desk']]){const db=H.makeDB(),errs=[];const p=await H.device(b,db,{signedIn:true,errs,w,h});await p.goto(H.URL);await wait(1200);
   await p.evaluate(()=>{S.settings.pet={bed:0,wake:0};S.skills[0].minutes=60;S.petSeen=1;S.pet=newPet('kit','Pip');S.pet.hatched=Date.now()-5*864e5;S.pet.xp=400;save();UI.view='pet';render()});await wait(300);
-  // 1. no scold, a Pet button, tap to pet
-  const acts=await p.$$eval('.pet-acts [data-act]',a=>a.map(x=>x.dataset.act));
-  ok(!acts.includes('pet-scold')&&acts.includes('pet-pat')&&acts.length===8,n+': no Scold, a Pet button ('+acts.join(' ')+')');
+  // 1. no scold, tap to pet
+  const acts=await p.$$eval('.pet-pg [data-act]',a=>a.map(x=>x.dataset.act));
+  ok(!acts.includes('pet-scold')&&acts.filter(a=>a==='pet-pat').length===1,n+': no Scold, petting only by tapping it ('+acts.join(' ')+')');
   ok(!(await p.evaluate(()=>/Discipline/.test(petStatusHTML(S.pet)))),n+': no Discipline on Status');
   await p.evaluate(()=>{S.pet.joy=2;S.pet.patAt=0;render()});
   await p.click('.pr-stage .pet-fig');await wait(200);
@@ -14,7 +14,6 @@ const {chromium}=require('playwright');const H=require('./harness');
   ok(await p.$('.pr-stage .pet-hearts'),n+': hearts float up');
   await p.click('.pr-stage .pet-fig');await wait(200);
   ok(await p.evaluate(()=>S.pet.joy===3)&&await p.$('.pr-stage .pet-hearts'),n+': a second pat within 30 min: hearts but no more joy');
-  await p.click('[data-act=pet-pat]');await wait(150);ok(await p.evaluate(()=>S.pet.joy===3),n+': the Pet button does the same');
   await p.evaluate(()=>{S.settings.pet={bed:0,wake:1439};S.pet.patAt=0;S.pet.mood=null;render()});await wait(100);
   const asleep=await p.evaluate(()=>petAsleep(Date.now()));
   if(asleep){await p.click('.pr-stage .pet-fig');await wait(200);ok(await p.evaluate(()=>S.pet.joy===3&&!(S.pet.mood&&S.pet.mood.k==='loved')),n+': asleep: no wake, no joy');
@@ -34,8 +33,8 @@ const {chromium}=require('playwright');const H=require('./harness');
   ok(!(await p.$('.pc-need'))&&await p.$('.pet-card .pc-poop')&&(await p.$eval('.pet-card',e=>e.getAttribute('aria-label'))).includes('sick'),n+': Home card: no badges, a little poop, feelings in its label');
   await p.evaluate(()=>{S.pet.sick=false;S.pet.full=4;S.pet.joy=4;S.pet.poop=0;save();render()});
   // 2. Personal rewards
-  await p.evaluate(()=>{UI.view='shop';UI.shopTab='rewards';render()});
-  ok((await p.textContent('.shop-tabs')).includes('Personal rewards')&&(await p.textContent('.shop-h h2'))==='Personal rewards',n+': Personal rewards');
+  await p.evaluate(()=>{UI.view='shop';render()});
+  ok((await p.$$eval('.shop-sec h2',a=>a.map(x=>x.textContent).join()))==='For your pet,Personal rewards',n+': Personal rewards');
   // 4. Skills page
   await p.evaluate(()=>{UI.view='home';render()});
   ok(!(await p.$('#view .card.skill'))&&!(await p.$('#view [data-slot="h:add"]')),n+': Home has no skills');

@@ -1,5 +1,5 @@
 // v72 pet room: the pet stays in place (no walking side to side), tapping a poop picks it up,
-// and a Pet shop button under the actions opens the Pet shop
+// and a Shop button at the top of the room opens the Shop
 const {chromium}=require('playwright');const H=require('./harness');
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
@@ -22,9 +22,9 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
     ok(await p.evaluate(()=>S.pet.poop===0&&S.pet.poopSince==null)&&await p.locator('.poop-b').count()===0,tag+': tapping the last one: all clean');
     ok(/All clean/.test(await p.evaluate(()=>[...document.querySelectorAll('.toast')].map(t=>t.textContent).join(' '))),tag+': says "All clean"');
     // Pet shop button
-    const sb=p.locator('.pet-shop-b');ok(await sb.count()===1&&/40 gold/.test(await sb.textContent()),tag+': a Pet shop button under the actions, with your gold');
+    const sb=p.locator('.pet-shop-b');ok(await sb.count()===1&&(await sb.boundingBox()).y<200,tag+': a Shop button at the top of the room');
     await sb.click();await wait(300);
-    ok(await p.evaluate(()=>UI.view==='shop'&&UI.shopTab==='pet')&&await p.locator('[data-act=pet-buy]').count()===3,tag+': it opens the Pet shop (meal, snack, medicine)');
+    ok(await p.evaluate(()=>UI.view==='shop')&&await p.locator('[data-act=pet-buy]').count()===3,tag+': it opens the Shop (meal, snack, medicine)');
     await p.context().close()}
   ok(errs.length===0,'no page errors '+errs.join(' | '));
   await b.close();srv.close()})().catch(e=>{console.error(e);process.exit(1)});

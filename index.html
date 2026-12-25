@@ -19,6 +19,7 @@
 <script src="import.js"></script>
 <script src="pets-art.js"></script>
 <script src="pets.js"></script>
+<script src="room.js"></script>
 <script src="planner.js"></script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
@@ -840,6 +841,7 @@ const INFO={
 const GOALS_TXT=()=>`Each goal is a tree of skills linked to the skills on your Skills page. Hours you log on a skill count toward its tree skills. Completing a skill pays ${TREE_XP} XP and ${TREE_GOLD} 🪙 per hour and unlocks the skills below it, and finishing every skill achieves the goal for a bonus. Tap ✓ on days you work on a goal to keep its chain going (+${HABIT_XP} XP).`;
 function infoSheet(k){const f=INFO[k];if(!f)return;const[t,h]=f();sheet(`<h3>${t}</h3>${h}<div class="acts"><button type="button" class="btn" data-close>Got it</button></div>`)}
 const PX_PLAY='<svg class="pxg" viewBox="0 0 6 7" width="12" height="14" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="1" height="7" fill="currentColor"/><rect x="2" y="1" width="1" height="5" fill="currentColor"/><rect x="3" y="2" width="1" height="3" fill="currentColor"/><rect x="4" y="3" width="1" height="1" fill="currentColor"/></svg>';
+const PX_STOP='<svg class="pxg" viewBox="0 0 5 5" width="10" height="10" shape-rendering="crispEdges" aria-hidden="true"><rect width="5" height="5" fill="currentColor"/></svg>';
 function habitRow(h,today,due){if(isSlot('d:ed:'+h.id))return slotHTML('d:ed:'+h.id);const d=due&&habitDone(h,today),st=habitStreak(h);
   return`<div class="hrow${d?' done':''}${due?'':' later'}${glow(h.id)}" data-act="daily-edit" data-id="${h.id}" title="Edit ${esc(h.name)}"><span class="hr-ic">${esc(h.emoji)}</span><span class="hr-main"><b role="button" tabindex="0" aria-label="Edit ${esc(h.name)}">${esc(h.name)}</b>${habitStrip(h,today)}</span>
     ${due?`${h.remind!=null&&!d?`<span class="hr-days">⏰ ${fmtT(h.remind)}</span>`:''}${st>1?`<span class="hr-st" title="${st}-day streak">🔥 ${st}</span>`:''}<button type="button" class="hcheck${d?' on':''}" data-act="daily" data-id="${h.id}" aria-pressed="${d}" aria-label="${d?'Undo':'Tick off'} ${esc(h.name)}">✓</button>`:`<span class="hr-days">${daysLabel(h.days)}</span>`}</div>`}
@@ -850,18 +852,28 @@ function vHome(){
   const habitsCard=`<div class="card hlist">${hrows||(isSlot('d:add')?'':hs.length?'<div class="empty">Nothing due today. Enjoy the day off.</div>':'<div class="empty">Add small things you want to do every day, like vitamins or a stretch.</div>')}
     ${later.length?`<button type="button" class="hr-more" data-act="daily-more" aria-expanded="${!!UI.moreHabits}">${later.length} more on other days ${UI.moreHabits?'▴':'▾'}</button>${UI.moreHabits?later.map(h=>habitRow(h,today,false)).join(''):''}`:''}
     ${slotOr('d:add',addRow('d:add'))}</div>`;
-  return `<section class="home">
-    <div class="home-side">${timerCard()}${petCard()}
-    <div class="card lvl-card">
+  const lvl=`<div class="card lvl-card">
       <div class="lvl-row"><div class="lvl-big">Level <b>${li.level}</b></div><span class="muted fs-82">${li.into} / ${li.need} XP</span></div>
       <div class="bar mt-8"><i style="width:${(li.pct*100).toFixed(1)}%"></i></div>
-      <div class="stats"><div><b>${fmtH(totalMin)}</b><span>skill time</span></div><div><b>${doneH}/${due.length}</b><span>habits today</span></div><div><b class="c-gold">${S.gold}</b><span>gold</span></div></div>
-    </div></div>
+      <div class="stats"><div><b>${fmtH(totalMin)}</b><span>skill time</span></div><div><b>${doneH}/${due.length}</b><span>habits today</span></div><div><b class="c-gold">${S.gold}</b><span>gold</span></div></div></div>`;
+  return `<section class="home">
+    <div class="home-side">${timerCard()}${petCard()}
+    ${BIG.matches?'':lvl}
+    </div>
     <div>
       <div class="sec-h"><h2>Today's habits</h2>${due.length?`<span class="hr-count${doneH===due.length?' all':''}">${doneH}/${due.length}</span>`:''}</div>
-      ${habitsCard}
-    </div></section>`;
+      ${habitsCard}${BIG.matches?homeQuests():''}
+    </div>${BIG.matches?`<div class="home-plan">${homePlan(today)}${lvl}</div>`:''}</section>`;
 }
+// Big windows only: your open quests and today's plan next to the timer and habits
+function homeQuests(){sortQuests();const l=openQuests(),n=8;
+  return`<div class="sec-h"><h2>Quests</h2><button type="button" class="btn sm ghost" data-act="tab" data-v="tasks">${l.length>n?`All ${l.length}`:'Open Quests'}</button></div>
+    <div class="card tasks-card">${l.length?`<ul class="tree">${l.slice(0,n).map(taskHTML).join('')}</ul>`:isSlot('q:add')?'':'<div class="empty">No open quests.</div>'}${slotOr('q:add',addRow('q:add'))}</div>`}
+function homePlan(d){const it=dayItems(d),l=[...it.top,...it.timed].filter(x=>x.k!=='h'),now=nowMin();
+  return`<div class="sec-h"><h2>Today's plan</h2><button type="button" class="btn sm ghost" data-act="tab" data-v="cal">Open Calendar</button></div>
+    <div class="card hp-card">${l.map(x=>`<div class="hp-row${x.done?' done':''}${!x.top&&x.s<=now&&now<x.t?' now':''}" style="--ec:${x.c}"><span class="hp-t">${x.top?'All day':fmtT(x.s)}</span><span class="hp-i ce">${esc(x.ic)}</span>
+      <button type="button" class="hp-n" data-act="pl-open" ${itemRef(x)}>${esc(x.title)}${!x.top&&x.t>x.s?`<small>${durS(x.t-x.s)}</small>`:''}</button>${tickBtn(x)}</div>`).join('')||'<div class="empty">Nothing planned today.</div>'}
+      <button type="button" class="add-row" data-act="pl-add" data-v="${d}"><i aria-hidden="true">${PXG_PLUS}</i><span>Plan something</span></button></div>`}
 // Skills: what you're learning, with hours and ranks (its own page since v43)
 function vSkills(){
   const cards=S.skills.map(s=>{if(isSlot('h:ed:'+s.id))return slotHTML('h:ed:'+s.id);const r=rankInfo(s);
@@ -872,7 +884,7 @@ function vSkills(){
         <div class="sk-meta"${r.gated?'':` title="×${r.mult} XP per minute at this rank"`}>${rankMeta(s,r)}</div></div>
       <button class="check play" data-act="skill-play" data-id="${s.id}" aria-label="Start the timer on ${esc(s.name)}" title="Start the timer">${PX_PLAY}</button></div>`}).join('');
   return`<section class="skills-pg"><div class="sec-h"><h2>Skills</h2><button type="button" class="icon-btn info-b" data-act="info" data-v="ranks" aria-label="How ranks work" title="How ranks work">ⓘ</button></div>
-    ${cards||(isSlot('h:add')?'':'<div class="card empty">Add a skill you\'re learning to track its hours and rank. Log time on it with the focus timer on Home.</div>')}
+    ${cards?`<div class="cards">${cards}</div>`:(isSlot('h:add')?'':'<div class="card empty">Add a skill you\'re learning to track its hours and rank. Log time on it with the focus timer on Home.</div>')}
     ${slotOr('h:add',addRow('h:add'))}</section>`}
 
 function taskHTML(n){
@@ -882,16 +894,16 @@ function taskHTML(n){
   const row=isSlot('q:ed:'+n.id)?slotHTML('q:ed:'+n.id):`<div class="trow ${n.done?'done':''}${glow(n.id)}">
     ${kids.length?`<button class="tog" data-act="t-open" data-id="${n.id}" aria-expanded="${n.open!==false}" aria-label="Subtasks of ${esc(n.title)}">${n.open===false?'▸':'▾'}</button>`:'<span class="tog"></span>'}
     <button class="tcheck" data-act="t-done" data-id="${n.id}" aria-pressed="${!!n.done}" aria-label="Complete ${esc(n.title)}">✓</button>
-    ${timing?'<button class="tstop" data-act="t-qt" data-id="'+n.id+'" aria-label="Stop timing '+esc(n.title)+'">■</button>':'<button class="tstart" data-act="t-qt" data-id="'+n.id+'" aria-label="Start timing '+esc(n.title)+'">▶</button>'}
+    ${timing?'<button class="tstop" data-act="t-qt" data-id="'+n.id+'" aria-label="Stop timing '+esc(n.title)+'" title="Stop the timer">'+PX_STOP+'</button>':'<button class="tstart" data-act="t-qt" data-id="'+n.id+'" aria-label="Start timing '+esc(n.title)+'" title="Start the timer">'+PX_PLAY+'</button>'}
     <div class="ttitle" data-act="t-edit" data-id="${n.id}"><span class="tt" role="button" tabindex="0" aria-label="Edit ${esc(n.title)}">${esc(n.title)}</span>${qt}<span class="dtag d-${n.diff}">${DIFF[n.diff].label}</span>${kids.length?`<span class="tcount">${dn}/${kids.length}</span>`:''}${d1?`<span class="tdesc">${esc(d1)}</span>`:''}${due?`<span class="tdue due-${due.c}"${n.rep?` title="${esc(repLabel(n.rep))}"`:''}>📅 ${esc(due.l)}${n.start!=null?' · '+fmtT(n.start):''}${n.rep?' 🔁':''}</span>`:''}</div>
     <button class="tadd" data-act="t-sub" data-id="${n.id}" aria-label="Add subtask to ${esc(n.title)}">＋</button></div>`;
   return `<li>${row}${(kids.length&&n.open!==false)||sub?`<ul>${kids.map(taskHTML).join('')}${sub?`<li class="cmp-li">${slotHTML('q:sub:'+n.id)}</li>`:''}</ul>`:''}</li>`}
 const hasDone=l=>l.some(n=>n.done||hasDone(n.children||[]));
 function vTasks(){sortQuests();   // also covers lists synced from another device
   return `<div class="sec-h"><h2>Quests</h2><span class="row-g">${hasDone(S.tasks)?'<button class="btn sm ghost" data-act="t-clear">Clear done</button>':''}</span></div>
-  <div class="card tasks-card">${S.tasks.length?`<ul class="tree">${S.tasks.map(taskHTML).join('')}</ul>`:isSlot('q:add')?'':'<div class="empty">No quests yet. Add one below, then tap ＋ on a quest to give it subtasks, as deep as you like.</div>'}
+  <div class="quests-pg"><div class="card tasks-card">${S.tasks.length?`<ul class="tree">${S.tasks.map(taskHTML).join('')}</ul>`:isSlot('q:add')?'':'<div class="empty">No quests yet. Add one below, then tap ＋ on a quest to give it subtasks, as deep as you like.</div>'}
     ${slotOr('q:add',addRow('q:add'))}</div>
-  ${openQuests().length>=2?`<button type="button" class="card dice-strip" data-act="tab" data-v="decide"><span class="ds-die" aria-hidden="true">${dieSVG(Math.min(20,Math.max(3,openQuests().length)),'?')}</span><span><b>Can't pick one?</b><small>Let a dice choose from your ${openQuests().length} quests.</small></span><span class="ds-go">Roll</span></button>`:''}`;
+  ${openQuests().length>=2?`<button type="button" class="card dice-strip" data-act="tab" data-v="decide"><span class="ds-die" aria-hidden="true">${dieSVG(Math.min(20,Math.max(3,openQuests().length)),'?')}</span><span><b>Can't pick one?</b><small>Let a dice choose from your ${openQuests().length} quests.</small></span><span class="ds-go">Roll</span></button>`:''}</div>`;
 }
 
 // The focus dial: a pixel-art circle of blocks on a 10-unit grid (cells 10.5–11.5 cells from the centre), lit clockwise from 12 o'clock.
@@ -943,16 +955,15 @@ function dayLogSheet(day){sheet(`<h3>Day log</h3><div class="muted fs-82">${pars
     if(e.target.closest('[data-x=addsess]'))logSheet({day})}))}
 function refreshDayLog(){const dl=document.querySelector('.sheet .daylog');if(dl)dl.innerHTML=dayLogHTML(dl.dataset.day)}
 
-function vShop(){
-  const hist=S.purchases.slice(-15).reverse(),tab=UI.shopTab||'rewards';
-  const tabs=!petUnlocked()?'':`<div class="seg shop-tabs" role="tablist"><button type="button" role="tab" aria-selected="${tab==='rewards'}" class="${tab==='rewards'?'on':''}" data-act="shop-tab" data-v="rewards">🎁 Personal rewards</button><button type="button" role="tab" aria-selected="${tab==='pet'}" class="${tab==='pet'?'on':''}" data-act="shop-tab" data-v="pet">🐾 Pet shop</button></div>`;
-  if(tab==='pet'&&petUnlocked()){const b=petBag(),bag=PET_ITEMS.filter(i=>b[i.id]>0);return`<div class="shop-h"><div><h2>Pet shop</h2><p class="muted">Meals, snacks and medicine for your pet</p></div><span class="gold-pill">🪙 ${fmtNum(S.gold)} gold</span></div>${tabs}
-    ${bag.length?`<div class="faint fs-80 mb-8">In your bag: ${bag.map(i=>`${i.e} ${b[i.id]}`).join(' · ')}</div>`:''}${petShopHTML()}`}
-  return `<div class="shop-h"><div><h2>Personal rewards</h2><p class="muted">Spend your gold on real rewards you choose</p></div><span class="gold-pill">🪙 ${fmtNum(S.gold)} gold</span></div>${tabs}
+// Everything on one page: what the pet needs first, then your own rewards.
+function vShop(){const hist=S.purchases.slice(-15).reverse();
+  return `<div class="shop-h"><div><h2>Shop</h2><p class="muted">Spend the gold you earn</p></div><span class="gold-pill">🪙 ${fmtNum(S.gold)} gold</span></div>
+  <section class="shop-sec"><div class="sec-h"><h2>For your pet</h2></div>${petShopHTML()}</section>
+  <section class="shop-sec"><div class="sec-h"><h2>Personal rewards</h2></div>
   <div class="shop">${S.rewards.map(r=>{const short=r.cost-S.gold;return`<div class="card reward"><button class="ed" data-act="rw-edit" data-id="${r.id}" aria-label="Edit ${esc(r.name)}">✎</button>
     <div class="em">${esc(r.emoji||'🎁')}</div><div class="nm">${esc(r.name)}${short>0?`<small>${fmtNum(short)} more gold needed</small>`:''}</div>
     <button class="buy" data-act="rw-buy" data-id="${r.id}" ${short>0?'disabled':''}>🪙 ${fmtNum(r.cost)} gold</button></div>`}).join('')}
-    <button class="card reward add" data-act="rw-new"><span class="plus">+</span>Custom reward</button></div>
+    <button class="card reward add" data-act="rw-new"><span class="plus">+</span>Custom reward</button></div></section>
   ${hist.length?`<div class="sec-h"><h2>Recently redeemed</h2></div><div class="card entries">${hist.map(p=>`<div class="e"><span>${esc(p.emoji||'🎁')}</span><span>${esc(p.name)}<br><span class="faint fs-78">${new Date(p.t).toLocaleString(undefined,{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</span></span><span class="v c-gold">−${p.cost} 🪙</span></div>`).join('')}</div>`:''}`;
 }
 
@@ -1008,22 +1019,20 @@ function petAsleep(ms){const s=PS(),d=new Date(ms),m=d.getHours()*60+d.getMinute
 const hash01=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return((h>>>0)%10000)/10000};
 const focusedOn=k=>DayLog.focusDone(k);
 function newPet(species,name){const now=Date.now(),nm=String(name||'').trim();return{id:uid(),species,name:(nm||(isHsr(species)?'Mystery egg':PET_SP[species].name)).slice(0,20),autoName:!nm&&isHsr(species)?1:0,born:now,hatched:null,at:now,
-  xp:0,full:4,joy:4,hp:4,weight:5,poop:0,poopSince:null,sick:false,sickT:0,hungerT:0,joyT:0,poopT:0,mistakes:0,patAt:0,light:true,asleep:false,
+  xp:0,full:4,joy:4,hp:4,weight:5,poop:0,poopSince:null,sick:false,sickT:0,hungerT:0,joyT:0,poopT:0,mistakes:0,patAt:0,asleep:false,
   zero:{},marks:{},checkedThrough:addDays(dkey(),-1),miss:0,dead:null,games:{d:'',n:0},focusMin:0,form:null,mood:null}}
 function petDie(p,cause,t,msgs){p.dead={at:t,cause};
   (S.petAlbum||(S.petAlbum=[])).push({id:p.id,name:p.name,species:p.species,born:p.born,hatched:p.hatched,died:t,cause,level:petLevel(p.xp).level,stage:petStage(p),form:p.form,focusMin:p.focusMin,mistakes:p.mistakes});
   msgs.push(`🪦 ${p.name} passed away`)}
 // move the pet forward to now; returns {msgs, changed}
-function petSim(now=Date.now()){const p=S.pet,msgs=[];if(!petAlive(p))return{msgs,changed:false};if(p.acting)p.acting=null;   // acting up and scolding were removed in v43
+function petSim(now=Date.now()){const p=S.pet,msgs=[];if(!petAlive(p))return{msgs,changed:false};if(p.acting)p.acting=null;if('light' in p){delete p.light;delete p.lightT}   // gone: acting up (v43), the light switch (v86: it goes off by itself at bedtime)
  const st=PS(),y=addDays(dkey(),-1);
   if(st.paused||!p.hatched){const ch=now-p.at>=PET_STEP||p.checkedThrough!==y;if(ch){p.at=now;p.checkedThrough=y}return{msgs,changed:ch}}
   const Z=p.zero||(p.zero={}),M=p.marks||(p.marks={}),nm=p.name;let steps=Math.floor((now-p.at)/PET_STEP),changed=steps>0;
   const cap=60*144;if(steps>cap){p.at+= (steps-cap)*PET_STEP;steps=cap}
   for(let i=0;i<steps&&!p.dead;i++){const t=p.at+PET_STEP;p.at=t;
-    if(petAsleep(t)){p.asleep=true;
-      if(p.light){const nk='light-'+dkey(new Date(t-12*HR));p.lightT=(M.lightNight===nk?p.lightT||0:0)+PET_STEP;if(M.lightNight!==nk){M.lightNight=nk;M.lightMk=0}
-        if(p.lightT>=HR&&!M.lightMk){M.lightMk=1;p.mistakes++}}}
-    else{if(p.asleep){p.asleep=false;p.light=true}
+    p.asleep=petAsleep(t);
+    if(!p.asleep){
       p.hungerT+=PET_STEP;if(p.hungerT>=4*HR){p.hungerT-=4*HR;p.full=Math.max(0,p.full-1)}
       p.joyT+=PET_STEP;if(p.joyT>=4*HR){p.joyT-=4*HR;p.joy=Math.max(0,p.joy-1)}
       p.poopT+=PET_STEP;if(p.poopT>=6*HR){p.poopT-=6*HR;if(p.poop<3){p.poop++;if(p.poopSince==null)p.poopSince=t}}
@@ -1082,12 +1091,14 @@ function petFig(p,o={}){const stage=petStage(p),mood=o.mood||petMood(p),sz=o.siz
   const bub=mood==='hungry'?`<span class="pet-bub" aria-hidden="true"><img src="${sprite('🍗')}" alt=""></span>`:'';
   const hearts=o.hearts?`<span class="pet-hearts" aria-hidden="true"><i></i><i></i><i></i></span>`:'';
   const sign=PET_SIGNS.has(mood)&&!o.hearts?`<span class="pet-sign s-${mood}" aria-hidden="true"></span>`:'';
-  const inner=`<span class="pet-mv"><span class="pet-flip">${spr}</span>${bub}${sign}${hearts}</span>`,cls=`pet-fig m-${mood}${still?'':' live'}${form?` ${form}`:''}`,box=`width:${sz}px;height:${sz}px;--w:${sz}px;--k:${k};--top:${top.toFixed(2)}${still?'':`;--at:-${Date.now()%36e5}ms`}"${p&&p===S.pet&&!o.mood?` data-own="${mood}" data-sz="${sz}`:''}`;
+  const zzz=mood==='sleep'?`<span class="zzz${o.tapped?' stir':''}" aria-hidden="true"><i></i><i></i><i></i></span>`:'';
+  const inner=`<span class="pet-mv"><span class="pet-flip">${spr}</span>${bub}${sign}${hearts}</span>${zzz}`,cls=`pet-fig m-${mood}${still?'':' live'}${form?` ${form}`:''}`,box=`width:${sz}px;height:${sz}px;--w:${sz}px;--k:${k};--top:${top.toFixed(2)}${still?'':`;--at:-${Date.now()%36e5}ms`}"${p&&p===S.pet&&!o.mood?` data-own="${mood}" data-sz="${sz}`:''}`;
   return o.pat?`<button type="button" class="${cls}${o.tapped?' tapped':''}" style="${box}" data-act="pet-pat" aria-label="Pet ${esc(p.name)} (${PET_MOOD_L[mood]})">${inner}</button>`
     :`<span class="${cls}" style="${box}">${inner}</span>`}
 // a mood passes on its own (happy for a few seconds, then back to focusing; bedtime): show the new face without waiting for a tap
 function petFresh(){const p=S&&S.pet;if(!petAlive(p)||!p.hatched||document.hidden)return;const m=petMood(p);
-  for(const e of document.querySelectorAll('.pet-fig[data-own]'))if(e.dataset.own!==m){if(e.closest('.pr-stage')){render();return}e.outerHTML=petFig(p,{size:+e.dataset.sz})}}
+  for(const e of document.querySelectorAll('.pet-fig[data-own]'))if(e.dataset.own!==m){if(e.closest('.pr-stage')){render();return}e.outerHTML=petFig(p,{size:+e.dataset.sz})}
+  const room=document.querySelector('.pr-stage');if(room&&room.dataset.room!==petRoomNow().key)render()}   // the sun went down, or it's bedtime
 setInterval(petFresh,1000);
 // game-style meters: fullness and joy drain smoothly between steps; 4 notches = 4 points
 function petMeter(p,k){const v=k==='hp'?p.hp:Math.max(0,p[k]-(p[k]>0&&!petAsleep(Date.now())?(k==='full'?p.hungerT:p.joyT)/(4*HR):0));return Math.max(0,Math.min(4,v))}
@@ -1096,17 +1107,32 @@ function statBar(p,k,compact){const L={full:['🍗','Hunger'],joy:['✨','Joy'],
 function petNeeds(p){const st=PS(),now=Date.now(),asleep=!st.paused&&petAsleep(now),o=[];if(!petAlive(p)||!p.hatched)return o;
   if(asleep)o.push('asleep');if(p.sick)o.push('sick');if(petMeter(p,'full')<=1)o.push('hungry');if(petMeter(p,'joy')<=1)o.push('bored');if(p.poop)o.push('needs cleaning');return o}
 
+// the room behind the pet: the time of day in its window, and the lamp, which goes off by itself when the pet is asleep
+function petRoomNow(){const h=new Date().getHours(),sky=h>=7&&h<18?'day':h>=5&&h<20?'dusk':'night',dark=!PS().paused&&petAsleep(Date.now()),lit=sky!=='day'&&!dark,look=dark&&sky==='day'?'dusk':sky;
+  return{sky:look,lit,dark,key:[look,lit,dark].join('-')}}
+function petStageHTML(inner){const r=petRoomNow(),acc=getComputedStyle(document.documentElement).getPropertyValue('--acc').split(',').map(Number);
+  return`<div class="pr-stage${r.dark?' dark':''}" data-room="${r.key}" style="--room:url(${roomArt(r.sky,r.lit,acc)})">${inner}</div>`}
+const poopsHTML=p=>p.poop?`<span class="poops">${Array.from({length:p.poop},(_,i)=>`<button type="button" class="poop-b" data-act="pet-scoop" aria-label="Pick up poop${p.poop>1?` (${i+1} of ${p.poop})`:''}"><img src="${sprite('💩')}" alt=""></button>`).join('')}</span>`:'';
+// big computer windows: Home gets a third column and the pet's room, the Pet page a bigger room
+const BIG=matchMedia('(min-width:1400px)');BIG.addEventListener('change',()=>{if(S)render()});
+
+// the pet you can tap: hearts for a moment after a pat
+const petPatFig=(p,size,crack)=>{const pat=UI.petPat&&Date.now()-UI.petPat<1500;return petFig(p,{size,crack,pat:true,tapped:pat,hearts:pat&&petMood(p)!=='sleep'})};
+
 /* Home: the pet under the timer */
 function petCard(){const p=S.pet;if(!petUnlocked())return'';
   if(!p)return`<button type="button" class="card pet-card pet-new" data-act="tab" data-v="pet">${petFig(null,{size:64,mood:'egg'})}<span class="pc-main"><b>A mystery egg is waiting</b><small>Take it, then focus to hatch it.</small></span><span class="pc-go">›</span></button>`;
   if(p.dead)return`<button type="button" class="card pet-card" data-act="tab" data-v="pet">${petFig(p,{size:56})}<span class="pc-main"><b>${esc(p.name)} passed away</b><small>Tap to remember them, or hatch a new egg.</small></span><span class="pc-go">›</span></button>`;
-  const L=petLevel(p.xp),left=petDaysLeft(p),nd=petNeeds(p);
-  return`<button type="button" class="card pet-card" data-act="tab" data-v="pet" aria-label="${esc(p.name)}${nd.length?`, ${nd.join(', ')}`:''}: open the pet room"><span class="pc-fig">${petFig(p,{size:p.hatched?56:64})}${p.poop?`<img class="pc-poop" src="${sprite('💩')}" alt="">`:''}</span>
+  const L=petLevel(p.xp),left=petDaysLeft(p),nd=petNeeds(p),big=BIG.matches;
+  const room=big?petStageHTML(petPatFig(p,p.hatched?168:112)+poopsHTML(p)):'';
+  const row=`<button type="button" class="${big?'':'card '}pet-card" data-act="tab" data-v="pet" aria-label="${esc(p.name)}${nd.length?`, ${nd.join(', ')}`:''}: open the pet room">${big?'':`<span class="pc-fig">${petFig(p,{size:p.hatched?56:64})}${p.poop?`<img class="pc-poop" src="${sprite('💩')}" alt="">`:''}</span>`}
     <span class="pc-main"><b>${esc(p.name)} <span class="faint fs-78">${p.hatched?`Lv ${L.level} · ${PET_STAGES[petStage(p)]}`:'Egg · hatches after a 5-min focus round'}</span></b>
       ${p.hatched?`<span class="pc-h">${statBar(p,'full',1)}${statBar(p,'joy',1)}${statBar(p,'hp',1)}</span>`:''}
-      ${left!=null&&left<=2?`<small class="pc-warn">⚠️ ${left<=1?'Last day':`${left} days left`}: a 5-min focus round keeps ${esc(p.name)} safe</small>`:''}</span><span class="pc-go">›</span></button>`}
+      ${left!=null&&left<=2?`<small class="pc-warn">⚠️ ${left<=1?'Last day':`${left} days left`}: a 5-min focus round keeps ${esc(p.name)} safe</small>`:''}</span><span class="pc-go">›</span></button>`;
+  return big?`<div class="card pet-home">${room}${row}</div>`:row}
 
-/* the Pet page: room, care buttons, status, style and album */
+/* the Pet page: its room with food and play on the shelf under it (tap the pet to pet it, tap a poop to clean up),
+   then its meters, status and album in one box, so nothing opens further down the page */
 function vPet(){petTick();const p=S.pet;
   if(!p){const got=petCollected().size;
     return`<section class="pet-pg"><div class="sec-h"><h2>Your focus pet</h2></div>
@@ -1121,30 +1147,26 @@ function vPet(){petTick();const p=S.pet;
       <h2>${esc(p.name)}</h2><p class="muted">${p.dead.cause==='missed'?`Passed away after ${PS().die} days in a row without focus.`:'Passed away after being sick too long.'}<br>Level ${st.level} · ${fmtH(p.focusMin||0)} of focus together · ${new Date(p.hatched||p.born).toLocaleDateString(undefined,{month:'short',day:'numeric'})} – ${new Date(p.dead.at).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</p>
       <div class="acts"><button type="button" class="btn" data-act="pet-again">Hatch a new egg</button></div></div>
       ${petAlbumHTML()}</section>`}
-  const L=petLevel(p.xp),stage=petStage(p),st=PS(),asleep=p.hatched&&!st.paused&&petAsleep(Date.now()),left=petDaysLeft(p),nd=petNeeds(p),panel=UI.petPanel||'';
+  const L=petLevel(p.xp),stage=petStage(p),st=PS(),left=petDaysLeft(p),big=BIG.matches,panel=!p.hatched?'album':big?'care':UI.petPanel||'care';
   const crack=!p.hatched&&S.timer&&S.timer.running?Math.min(4,Math.floor(elapsed()/75000)):0;
-  const btn=(act,ic,l,dis)=>`<button type="button" class="pa-b${panel===act?' on':''}" data-act="pet-${act}"${dis?' disabled':''}><i>${ic}</i><span>${l}</span></button>`;
+  const tab=(k,l)=>`<button type="button" class="${panel===k?'on':''}" aria-pressed="${panel===k}" data-act="pet-panel" data-v="${k}">${l}</button>`;
   return`<section class="pet-pg">
-    <div class="card pet-room${asleep&&!p.light?' lights-off':''}${UI.petPulse?' pulse':''}">
-      <div class="pr-top"><b>${esc(p.name)}</b>${p.hatched?`<span class="pill">Lv ${L.level}</span><span class="faint fs-80">${PET_STAGES[stage]}${p.form?` · ${p.form==='bright'?'Bright':'Scruffy'}`:''}</span>`:'<span class="faint fs-80">Egg</span>'}${st.paused?'<span class="pill">Paused</span>':''}</div>
-      <div class="pr-stage">
-        ${petFig(p,{size:p.hatched?224:128,crack,pat:true,tapped:UI.petPat&&Date.now()-UI.petPat<1500,hearts:UI.petPat&&Date.now()-UI.petPat<1500&&!asleep})}${asleep?`<span class="zzz${UI.petPat&&Date.now()-UI.petPat<1500?' stir':''}" aria-hidden="true">z<i>Z</i></span>`:''}
-        ${p.poop?`<span class="poops">${Array.from({length:p.poop},(_,i)=>`<button type="button" class="poop-b" data-act="pet-scoop" aria-label="Pick up poop${p.poop>1?` (${i+1} of ${p.poop})`:''}"><img src="${sprite('💩')}" alt=""></button>`).join('')}</span>`:''}</div>
+    <div class="card pet-room">
+      <div class="pr-top"><b>${esc(p.name)}</b>${p.hatched?`<span class="pill">Lv ${L.level}</span><span class="faint fs-80 pr-st">${PET_STAGES[stage]}${p.form?` · ${p.form==='bright'?'Bright':'Scruffy'}`:''}</span>`:'<span class="faint fs-80">Egg</span>'}${st.paused?'<span class="pill">Paused</span>':''}
+        <button type="button" class="btn sm ghost pet-shop-b" data-act="pet-shop">🛍️ Shop</button></div>
+      ${petStageHTML(petPatFig(p,p.hatched?(big?336:224):big?168:128,crack)+poopsHTML(p))}
+      ${p.hatched?petTrayHTML(p):''}
       ${p.hatched?`<div class="pr-xp"><div class="bar"><i style="width:${(L.pct*100).toFixed(1)}%"></i></div><small>${L.into} / ${L.need} focus min to level ${L.level+1}${stage<4?` · ${PET_STAGES[stage+1]} at level ${PET_LV[stage+1]}`:''}</small></div>`
         :`<p class="muted fs-85 t-center">Do a focus round of 5 minutes or more to hatch ${esc(p.name)}. The egg cracks as the minutes pass.</p>`}
-      ${asleep&&p.light?'<div class="pr-hint">💡 Light’s still on. Turn it off for the night.</div>':''}
       ${left!=null&&left<=2?`<div class="pc-warn">⚠️ ${left<=1?'Last day':`${left} days left`}: do a 5-minute focus round today to keep ${esc(p.name)} safe.</div>`:''}</div>
-    ${p.hatched?`<div class="card pr-stats">${statBar(p,'full')}${statBar(p,'joy')}${statBar(p,'hp')}</div>
-    <div class="pet-acts">${btn('feed','🍙','Feed')}${btn('play','⭐','Play')}${btn('clean','🧹','Clean',!p.poop)}${btn('med','💊','Medicine')}${btn('light','💡',p.light?'Light off':'Light on')}
-      ${btn('pat','🤚','Pet')}${btn('status','📋','Status')}${btn('album','📖','Album')}</div>`
-    :`<div class="pet-acts">${btn('album','📖','Album')}</div>`}
-    <button type="button" class="btn ghost pet-shop-b" data-act="pet-shop">🛍️ Pet shop <span class="g">🪙 ${fmtNum(S.gold)} gold</span></button>
-    ${panel==='feed'?petFeedHTML():panel==='status'?petStatusHTML(p):panel==='album'?petAlbumHTML():''}
-    <div class="faint fs-75 t-center mt-14">Asleep ${fmtT(st.bed)}–${fmtT(st.wake)} · ${st.die?`passes away after ${st.die} days in a row without focus`:'never passes away from missed days'} · <button type="button" class="lnk" data-act="settings">change in Settings</button></div></section>`}
-function petFeedHTML(){const b=petBag(),foods=PET_ITEMS.filter(i=>i.food);
-  const have=foods.filter(i=>b[i.id]>0);
-  return`<div class="card pet-panel"><h3>Feed</h3>${have.length?`<div class="pf-row">${have.map(i=>`<button type="button" class="pf-b" data-act="pet-eat" data-v="${i.id}"><img src="${sprite(i.e)}" alt=""><b>${i.name}</b><small>×${b[i.id]} · ${i.what}</small></button>`).join('')}</div>`:'<p class="muted">Your bag has no snacks.</p>'}
-    <button type="button" class="btn sm ghost" data-act="pet-shop">🛍️ Buy snacks in the Shop</button></div>`}
+    ${big&&p.hatched?petAlbumHTML():''}
+    <div class="pet-info">${p.hatched&&!big?`<div class="seg pet-tabs">${tab('care','Care')}${tab('status','Status')}${tab('album','Album')}</div>`:''}
+      ${panel==='status'?petStatusHTML(p):panel==='album'?petAlbumHTML():`<div class="card pr-stats">${statBar(p,'full')}${statBar(p,'joy')}${statBar(p,'hp')}</div>${big?petStatusHTML(p):''}`}
+      <div class="faint fs-75 t-center mt-14">Asleep ${fmtT(st.bed)}–${fmtT(st.wake)} · ${st.die?`passes away after ${st.die} days in a row without focus`:'never passes away from missed days'} · <button type="button" class="lnk" data-act="settings">change in Settings</button></div></div></section>`}
+// the shelf under the room: one tap feeds it. What you've run out of shows its price and is bought on the way.
+function petTrayHTML(p){const b=petBag(),items=PET_ITEMS.filter(i=>i.food||p.sick);
+  return`<div class="pet-tray">${items.map(i=>{const n=b[i.id]||0;return`<button type="button" class="pt-b${i.food?'':' need'}" data-act="${i.food?'pet-eat':'pet-med'}" data-v="${i.id}" aria-label="${i.name}: ${i.what}, ${n?`you have ${n}`:`costs ${i.cost} gold`}" title="${i.what}"><img src="${sprite(i.e)}" alt=""><b>${i.name}</b><small>${n?`×${n}`:`🪙 ${i.cost}`}</small></button>`}).join('')}
+    <button type="button" class="pt-b" data-act="pet-play" title="Catch the stars: +1 joy"><img src="${sprite('⭐')}" alt=""><b>Play</b><small>+1 joy</small></button></div>`}
 function petStatusHTML(p){const L=petLevel(p.xp),age=Math.max(0,Math.floor((Date.now()-(p.hatched||p.born))/864e5));
   const row=(l,v)=>`<div class="srow"><span>${l}</span><span class="v">${v}</span></div>`;
   return`<div class="card pet-panel"><h3>Status</h3>
@@ -1207,32 +1229,34 @@ function petSound(kind){if(!S.settings.sound)return;
   const seq={eat:[[523,.07],[659,.07],[523,.07]],happy:[[784,.08],[988,.08],[1175,.12]],sad:[[440,.18],[370,.28]],level:[[523,.08],[659,.08],[784,.08],[1046,.2]],
     evolve:[[392,.1],[523,.1],[659,.1],[784,.1],[1046,.1],[1318,.3]],hatch:[[659,.08],[784,.08],[1046,.08],[1318,.25]],clean:[[1046,.05],[1318,.05]],no:[[220,.12],[196,.16]]}[kind]||[];
   playScore((c,o,t)=>{let at=t;for(const [f,d] of seq){tone(c,o,'square',f,at,d,.18,{hold:1});at+=d+.02}return at-t},vol()*.6)}
-// care: feed, clean, medicine, light, and petting
+// care: feed, medicine, picking up and petting
 function petAct(kind,v){const p=S.pet;if(!petAlive(p))return;if(!p.hatched){if(kind==='pat'){UI.petPat=Date.now();render()}return}petSim();const b=petBag(),now=Date.now(),asleep=!PS().paused&&petAsleep(now),nm=p.name,mood=k=>{p.mood={k,t:now}};
   const no=m=>{petSound('no');toast(m,true)};
-  if(kind==='eat'){const it=petItem(v);if(!it||!(b[v]>0))return no('None left in your bag');if(asleep)return no(`Shh, ${nm} is asleep`);
+  // one from the bag, or bought on the spot; false: not enough gold
+  let paid='';const take=it=>{if(b[it.id]>0){b[it.id]--;return true}
+    if(S.gold<it.cost){no(`You need ${fmtNum(it.cost-S.gold)} more gold for ${it.id==='med'?'medicine':'a '+it.name.toLowerCase()}`);return false}
+    DayLog.record('purchase',{title:`Pet shop: ${it.name}`,gold:-it.cost});paid=` · −${it.cost} 🪙`;return true};
+  if(kind==='eat'){const it=petItem(v);if(!it||!it.food)return;if(asleep)return no(`Shh, ${nm} is asleep`);
     if(p.full>=4&&v==='meal')return no(`${nm} is too full!`);
-    b[v]--;if(v==='meal'){p.full=Math.min(4,p.full+2);p.weight+=1;p.hungerT=0}else{p.joy=Math.min(4,p.joy+1);p.weight+=2;p.joyT=0}
-    mood('eat');petSound('eat');toast(`${nm} ate the ${it.name.toLowerCase()} ${it.e}`)}
-  else if(kind==='clean'){if(!p.poop)return;p.poop=0;p.poopSince=null;p.marks.poop=0;mood('happy');petSound('clean');toast('All clean ✨')}
+    if(!take(it))return;if(v==='meal'){p.full=Math.min(4,p.full+2);p.weight+=1;p.hungerT=0}else{p.joy=Math.min(4,p.joy+1);p.weight+=2;p.joyT=0}
+    mood('eat');petSound('eat');toast(`${nm} ate the ${it.name.toLowerCase()} ${it.e}${paid}`)}
   else if(kind==='scoop'){if(!p.poop)return;p.poop--;petSound('clean');   // tap one poop to pick it up
     if(!p.poop){p.poopSince=null;p.marks.poop=0;mood('happy');toast('All clean ✨')}}
-  else if(kind==='med'){if(!p.sick)return no(`${nm} isn't sick`);if(!(b.med>0)){UI.shopTab='pet';return no('No medicine in your bag. Buy some in the Shop')}b.med--;p.sick=false;p.sickT=0;mood('happy');petSound('happy');toast(`${nm} feels better 💊`)}
-  else if(kind==='light'){p.light=!p.light;toast(p.light?'Light on':`Lights off. Sleep well, ${nm}`)}
+  else if(kind==='med'){if(!p.sick)return no(`${nm} isn't sick`);if(!take(petItem('med')))return;p.sick=false;p.sickT=0;mood('happy');petSound('happy');toast(`${nm} feels better 💊${paid}`)}
   else if(kind==='pat'){if(asleep){UI.petPat=now;render();return toast(`Shh, ${nm} is sleeping`)}
     mood('loved');petSound('happy');UI.petPat=now;
     if(now-(p.patAt||0)>=30*60000){p.patAt=now;p.joy=Math.min(4,p.joy+1);p.joyT=0;toast(`${nm} loved that (+1 joy)`)}}
   save();render();
   // a brief reaction wears off by itself
-  if(p.mood&&p.mood.t===now)setTimeout(()=>{if(UI.view==='pet'&&S.pet===p&&!document.querySelector('.backdrop'))render()},(p.mood.k==='loved'?2500:6000)+100)}
+  if(p.mood&&p.mood.t===now)setTimeout(()=>{if(document.querySelector('.pr-stage')&&S.pet===p&&!document.querySelector('.backdrop'))render()},(p.mood.k==='loved'?2500:6000)+100)}
 function petBuy(id){const it=petItem(id);if(!it||S.gold<it.cost)return;const b=petBag();
   const r=DayLog.record('purchase',{title:`Pet shop: ${it.name}`,gold:-it.cost});b[id]=(b[id]||0)+1;
   save();render();petSound('clean');
   toastAction(`Bought ${it.e} ${it.name}`,'Undo',()=>{const u=DayLog.revoke(r.entry,{feedback:false});b[id]=Math.max(0,(b[id]||0)-1);save();render();presentEvents(u.events)})}
 function petShopHTML(){const b=petBag();
-  return`<div class="shop">${PET_ITEMS.map(i=>{const short=i.cost-S.gold,n=b[i.id]||0;
-    return`<div class="card reward pet-item"><div class="em"><img src="${sprite(i.e)}" alt="" width="40" height="40"></div><div class="nm">${i.name}<small>${i.what}${n?` · ${n} in your bag`:''}${short>0?` · ${fmtNum(short)} more gold needed`:''}</small></div>
-      <button class="buy" data-act="pet-buy" data-id="${i.id}" ${short>0?'disabled':''}>🪙 ${fmtNum(i.cost)} gold</button></div>`}).join('')}</div>`}
+  return`<div class="shop pet-goods">${PET_ITEMS.map(i=>{const short=i.cost-S.gold,n=b[i.id]||0;
+    return`<div class="card reward pet-item"><div class="em"><img src="${sprite(i.e)}" alt="" width="40" height="40"></div><div class="nm">${i.name}<small>${i.what}</small>${n?`<small>You have ${n}</small>`:''}${short>0?`<small>${fmtNum(short)} more gold needed</small>`:''}</div>
+      <button class="buy" data-act="pet-buy" data-id="${i.id}" aria-label="Buy ${i.name.toLowerCase()} for ${i.cost} gold" ${short>0?'disabled':''}>🪙 ${fmtNum(i.cost)}<span class="gw"> gold</span></button></div>`}).join('')}</div>`}
 // Play: catch the falling stars for 10 seconds
 function petGame(){const p=S.pet;if(!petAlive(p)||!p.hatched)return;petSim();
   if(!PS().paused&&petAsleep(Date.now()))return toast(`Shh, ${p.name} is asleep`,true);
@@ -1345,12 +1369,12 @@ function vStats(){
   const wk={};for(const k in S.log)if(k>=ws&&k<=t)for(const e of DayLog.entries(k))if(e.type==='time')wk[e.skillId]=(wk[e.skillId]||0)+e.minutes;
   const top=S.skills.map(sk=>({sk,m:wk[sk.id]||0})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m),tm=Math.max(1,...top.map(x=>x.m));
   return`${head}${sum}
-  <div class="sec-h"><h2>Quests · last 30 days</h2></div>
+  <div class="prog-g"><section><div class="sec-h"><h2>Quests · last 30 days</h2></div>
   <div class="card chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Quests completed per day"><defs><linearGradient id="sbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6bd6"/><stop offset="1" stop-color="#8b4dff"/></linearGradient></defs>${bars}</svg></div>
-  <div class="sec-h"><h2>Don't break the chain</h2></div>
+  </section><section><div class="sec-h"><h2>Don't break the chain</h2></div>
   <div class="card card-list">${hchains?`<div class="grp">Habits</div>${hchains}`:''}${chains?`${hchains?'<div class="grp">Skills</div>':''}${chains}`:''}${!hchains&&!chains?'<div class="empty">Add a habit or a skill to start a streak.</div>':''}</div>
-  ${top.length?`<div class="sec-h"><h2>Focus this week</h2></div>
-  <div class="card">${top.map(x=>`<div class="hb"><span>${esc(x.sk.emoji)} ${esc(x.sk.name)}</span><div class="bar"><i style="width:${x.m/tm*100}%;background:${x.sk.color}"></i></div><b>${fmtH(x.m)}</b></div>`).join('')}</div>`:''}`;
+  </section>${top.length?`<section><div class="sec-h"><h2>Focus this week</h2></div>
+  <div class="card">${top.map(x=>`<div class="hb"><span>${esc(x.sk.emoji)} ${esc(x.sk.name)}</span><div class="bar"><i style="width:${x.m/tm*100}%;background:${x.sk.color}"></i></div><b>${fmtH(x.m)}</b></div>`).join('')}</div></section>`:''}</div>`;
 }
 
 /* ---------- radar ---------- */
@@ -1589,7 +1613,7 @@ function vTree(){const tr=S.trees.find(x=>x.id===UI.treeId);if(tr)return treeVie
       <button type="button" class="hm-toggle${open?' open':''}" data-act="heat" data-id="${t.id}" aria-expanded="${open}"><span>Activity</span><i aria-hidden="true">⌄</i></button>
       ${open?goalHeatmap(t):''}</div>`}).join('');
   return`<div class="sec-h"><h2>Goals</h2><span class="row-g"><button type="button" class="btn sm ghost" data-act="tg-import" title="Build a goal from a .md, .docx or .pdf outline">⇪ Import</button><button type="button" class="icon-btn info-b" data-act="info" data-v="goals" aria-label="How goals work" title="How goals work">ⓘ</button></span></div>
-    ${cards||(isSlot('g:add')?'':`<div class="card empty"><b>Set a goal and grow a skill tree under it.</b><div class="faint fs-82 mt-8 lh-145">${GOALS_TXT()}</div></div>`)}
+    ${cards?`<div class="cards">${cards}</div>`:(isSlot('g:add')?'':`<div class="card empty"><b>Set a goal and grow a skill tree under it.</b><div class="faint fs-82 mt-8 lh-145">${GOALS_TXT()}</div></div>`)}
     ${slotOr('g:add',addRow('g:add'))}`}
 // GitHub-style heatmap: last 12 weeks, darker = more time on the goal's habits that day.
 function goalHeatmap(tr){const t=dkey(),ids=goalSkillIds(tr),start=addDays(weekStart(t),-77);let cols='',months='',prev='',total=0,active=0;
@@ -2809,14 +2833,13 @@ document.addEventListener('click',e=>{
 case 'tab':document.querySelector('.drawer-wrap')?.remove();if(UI.view!==v){UI.hist.push(UI.view);}UI.view=v;render();window.scrollTo(0,0);break;
     case 'menu':openMenu();break;
     case 'settings':settingsSheet();break;
-    case 'shop-tab':UI.shopTab=v;render();break;
     case 'pet-buy':petBuy(id);break;
     case 'pet-new':{const n=($('#pet-name')||{}).value;S.pet=newPet(petRoll(),n);UI.petPanel='';save();render();toast(`${S.pet.autoName?'Your mystery egg':S.pet.name+"'s egg"} is ready. Start a focus round to hatch it!`);break}
     case 'pet-again':{if(!confirm('Start over with a new egg?'))break;S.pet=null;UI.petPanel='';save();render();break}
-    case 'pet-shop':UI.shopTab='pet';UI.view='shop';render();window.scrollTo(0,0);break;
-    case 'pet-feed':case 'pet-status':case 'pet-album':{const k=a.slice(4);UI.petPanel=UI.petPanel===k?'':k;render();break}
+    case 'pet-shop':UI.hist.push(UI.view);UI.view='shop';render();window.scrollTo(0,0);break;
+    case 'pet-panel':UI.petPanel=v==='care'?'':v;render();break;
     case 'pet-eat':petAct('eat',v);break;
-    case 'pet-clean':case 'pet-scoop':case 'pet-med':case 'pet-light':case 'pet-pat':petAct(a.slice(4));break;
+    case 'pet-scoop':case 'pet-med':case 'pet-pat':petAct(a.slice(4));break;
     case 'pet-play':petGame();break;
     case 'pet-atab':UI.albumTab=v;render();break;
     case 'pet-ctab':UI.colTab=v;render();break;

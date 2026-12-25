@@ -96,6 +96,11 @@ nav.tabs button.on svg{filter:drop-shadow(0 0 8px rgba(var(--acc),.8))}
   header.top{padding-left:calc(var(--side) + var(--gut));padding-right:var(--gut)}
   main{padding-left:calc(var(--side) + var(--gut));padding-right:var(--gut);max-width:none;padding-bottom:24px}
 }
+/* big computer windows: every page uses the room there is */
+@media (min-width:1400px){:root{--col:1720px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(560px,100%),1fr));gap:12px;align-items:start}.cards>*{margin:0!important}
+  .prog-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 20px;align-items:start}
+  .quests-pg{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,440px);gap:16px;align-items:start}.quests-pg>*{margin-top:10px!important}.quests-pg>:only-child{grid-column:1/-1}}
 /* pages end inside the window: the bottom padding is just the tab bar's real height (measured in index.html) */
 main{padding-bottom:calc(var(--tabs-h,72px) + 16px + var(--safe-b))}
 @media (min-width:1000px){main{padding-bottom:24px}}
@@ -148,6 +153,14 @@ label.f{display:block;font-size:.8rem;color:var(--muted);margin:12px 0 6px}
 .home{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 .home-side{display:grid;gap:12px;align-content:start;min-width:0}
 @media (min-width:720px){.home{grid-template-columns:minmax(300px,380px) minmax(0,1fr);align-items:start}.home-side{position:sticky;top:76px}}
+@media (min-width:1400px){.home{grid-template-columns:minmax(340px,400px) minmax(0,1fr) minmax(0,1fr);gap:20px}}
+/* today's plan, in the third column */
+.hp-card{padding:8px 14px}.hp-card .add-row{padding-left:0}.home-plan .lvl-card{margin-top:16px}
+.hp-row{display:grid;grid-template-columns:58px 28px minmax(0,1fr) 44px;align-items:center;gap:8px;min-height:52px;border-bottom:1px solid var(--line)}
+.hp-t{font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}.hp-i{font-size:1.15rem;text-align:center}
+.hp-n{min-width:0;padding:8px 0;text-align:left;overflow-wrap:anywhere;font-weight:600}.hp-n small{margin-left:8px;color:var(--muted);font-weight:500;white-space:nowrap}
+.hp-n:hover{color:var(--hi)}.hp-n:focus-visible{outline:2px solid var(--accent2);outline-offset:2px;border-radius:6px}
+.hp-row.now .hp-t{color:var(--acc-t);font-weight:700}.hp-row.done .hp-n{color:var(--muted);text-decoration:line-through}
 .timer-card{background:linear-gradient(180deg,rgba(var(--acc),.14),rgba(var(--tint),.04))}
 .lvl-card{padding:14px 16px}
 .lvl-row{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
@@ -197,7 +210,7 @@ button.tog{width:32px;height:36px;margin:-7px -5px;padding:0}   /* easier to tap
 .tcount{font-size:.72rem;color:var(--faint);margin-left:6px}
 .tadd{width:30px;height:30px;border-radius:10px;color:var(--muted);font-size:1.1rem;flex:none}
 .tadd:hover{background:var(--card2)}
-.tstart,.tstop{width:26px;height:26px;border-radius:9px;flex:none;display:grid;place-items:center;font-size:.9rem;font-weight:700;color:var(--muted);border:1px solid var(--line)}
+.tstart,.tstop{width:26px;height:26px;border-radius:9px;flex:none;padding:0;line-height:0;display:grid;place-items:center;color:var(--muted);border:1px solid var(--line)}.tstart .pxg{width:12px;height:14px}.tstop .pxg{width:10px;height:10px}
 .tstart:hover{background:rgba(var(--ok),.15);color:var(--ok);border-color:var(--ok)}
 .tstop:hover{background:rgba(var(--danger),.15);color:var(--danger);border-color:var(--danger)}
 .tstart:active,.tstop:active{transform:scale(.92)}
@@ -632,8 +645,13 @@ body.pl-drag,body.pl-drag *{cursor:grabbing!important;user-select:none!important
 .shop-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:18px 2px 16px}
 .shop-h h2{font-size:1.35rem}
 .shop-h p{margin:4px 0 0;font-size:.9rem}
+.shop-sec .sec-h{margin-top:6px}.shop-sec+.shop-sec .sec-h{margin-top:22px}
+.shop.pet-goods{grid-template-columns:repeat(3,minmax(0,1fr))}
+.pet-goods .reward{min-height:0;padding:14px}.pet-goods .em{height:40px}
+@media (max-width:480px){.shop.pet-goods{gap:8px}.pet-goods .reward{padding:10px 8px;align-items:center;text-align:center}.pet-goods .nm{margin:8px 0 10px;font-size:.92rem}.pet-goods .buy{padding:9px 2px}.pet-goods .gw{display:none}}
 .gold-pill{flex:none;padding:9px 14px;border-radius:14px;font-weight:750;color:var(--gold);background:rgba(255,207,90,.1);border:1px solid rgba(255,207,90,.4);white-space:nowrap}
 .shop{display:grid;grid-template-columns:repeat(auto-fill,minmax(max(min(200px,calc(50% - 6px)),calc((100% - 24px) / 3)),1fr));gap:12px}
+@media (min-width:1400px){.shop,.shop.pet-goods{grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}}
 .reward{position:relative;display:flex;flex-direction:column;align-items:flex-start;padding:20px;min-height:168px}
 .reward .em{font-size:2.2rem;line-height:1;font-family:var(--emoji)}
 .reward .nm{font-weight:700;font-size:1.02rem;margin:12px 0 14px;word-break:break-word;flex:1}
@@ -1538,6 +1556,13 @@ nav.tabs .set-b{flex:1;display:flex;flex-direction:column;align-items:center;gap
 .s-sad{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath fill='%231f5f9e' d='M4 0h1v1h1v2h1v1h1v3H7v1H6v1H3V8H2V7H1V4h1V3h1V1h1z'/%3E%3Cpath fill='%237fd4ff' d='M4 1h1v2h1v1h1v3H6v1H3V7H2V4h1V3h1z'/%3E%3Cpath fill='%23e2f7ff' d='M3 5h1v2H3z'/%3E%3C/svg%3E")}
 .s-angry{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath fill='%23ff3f55' d='M3 0h1v3H3v1H0V3h2V2h1zM5 0h1v2h1v1h2v1H6V3H5zM0 5h3v1h1v3H3V7H2V6H0zM6 5h3v1H7v1H6v2H5V6h1z'/%3E%3C/svg%3E")}
 .s-sick{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 9 9' shape-rendering='crispEdges'%3E%3Cpath fill='%238fbf3f' d='M2 0h5v1h1v1h1v5H8v1H7v1H2V8H1V7h1v1h5V7h1V2H7V1H2v1H1v3h1v1h3V5h1V4H5V3H4v1h1v1H3V3h1V2h2v1h1v2H6v1H5v1H2V6H1V5H0V2h1V1h1z'/%3E%3C/svg%3E")}
+/* asleep: three pixel Zs drift up from its head, one after the other, growing as they go. --at keeps their place when the page redraws */
+.zzz{position:absolute;left:calc(50% + var(--w) * .27 * var(--k));bottom:calc(100% - var(--w) * var(--top) / 32 - var(--w) * .1);width:max(9px,calc(var(--w) * .075));aspect-ratio:1;z-index:2;pointer-events:none}
+.zzz i{position:absolute;inset:0;opacity:0;animation:zUp 3.6s linear var(--at,0s) infinite;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 7' shape-rendering='crispEdges'%3E%3Cpath fill='%231d1838' d='M0 0h7v4H6v1h1v2H0V4h1V3H0z'/%3E%3Cpath fill='%23e9f0ff' d='M1 1h5v1H5v1H4v1H3v1h3v1H1V5h1V4h1V3h1V2H1z'/%3E%3C/svg%3E") center/contain no-repeat}
+.zzz i:nth-child(2){animation-delay:calc(var(--at,0s) - 1.2s)}.zzz i:nth-child(3){animation-delay:calc(var(--at,0s) - 2.4s)}
+.zzz.stir i{animation-duration:1.2s}
+@keyframes zUp{0%{opacity:0;transform:translate(-30%,30%) scale(.6)}12%{opacity:1}40%{transform:translate(70%,-90%) scale(.85)}75%{opacity:1}100%{opacity:0;transform:translate(120%,-330%) scale(1.4)}}
 /* moves that answer the mood: hop when happy, shiver when sick, wobble as an egg */
 .m-happy .pet-mv{animation:petHop .5s cubic-bezier(.45,.05,.55,.95) 6}
 .m-eat .pet-mv{animation:petNom .44s ease-in-out 8;transform-origin:50% 100%}
@@ -1564,8 +1589,6 @@ button.pet-fig:focus-visible{outline:2px solid var(--accent);outline-offset:4px;
   animation:heartUp 1.3s steps(8) forwards}
 .pet-hearts i:nth-child(1){left:18%}.pet-hearts i:nth-child(2){left:44%;animation-delay:.15s}.pet-hearts i:nth-child(3){left:68%;animation-delay:.3s}
 @keyframes heartUp{0%{opacity:1;transform:translateY(0)}80%{opacity:1}100%{opacity:0;transform:translateY(-120%)}}
-.zzz.stir{animation:zStir .6s steps(3) 1}
-@keyframes zStir{50%{transform:translateY(-8px) scale(1.25)}}
 @keyframes petHop{0%,100%{transform:translateY(0)}45%{transform:translateY(-9%)}}
 @keyframes petNom{50%{transform:scale(1.03,.94)}}
 @keyframes petShiver{0%{transform:translateX(-2%)}100%{transform:translateX(2%)}}
@@ -1573,7 +1596,7 @@ button.pet-fig:focus-visible{outline:2px solid var(--accent);outline-offset:4px;
 @keyframes petWob{0%,70%{transform:none}78%{transform:rotate(-8deg)}86%{transform:rotate(7deg)}94%{transform:rotate(-3deg)}}
 @keyframes petTapWob{20%{transform:rotate(-10deg)}40%{transform:rotate(9deg)}60%{transform:rotate(-6deg)}80%{transform:rotate(3deg)}}
 @keyframes petStomp{0%{transform:translate(-2%,0)}100%{transform:translate(2%,-3%)}}
-@media (prefers-reduced-motion:reduce){.pet-spr,.pet-mv,.live .pet-flip,.pet-mv::after,.pet-sign,.pet-bub,.zzz{animation:none!important}.pet-hearts i{animation:none!important;opacity:1}}
+@media (prefers-reduced-motion:reduce){.pet-spr,.pet-mv,.live .pet-flip,.pet-mv::after,.pet-sign,.pet-bub{animation:none!important}.zzz i{animation:none!important;opacity:1}.zzz i:nth-child(2){translate:70% -90%}.zzz i:nth-child(3){translate:150% -170%}.pet-hearts i{animation:none!important;opacity:1}}
 /* game-style meters for fullness, joy and health */
 .sbar{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;font-size:.8rem;color:var(--muted)}
 .sb-l{display:flex;align-items:center;gap:6px;min-width:92px}.sb-l i{font-style:normal}
@@ -1596,27 +1619,33 @@ button.pet-fig:focus-visible{outline:2px solid var(--accent);outline-offset:4px;
 .pc-warn{color:var(--danger)!important;font-weight:700}
 div.pc-warn{margin-top:10px;font-size:.85rem;text-align:center}
 .pet-pg{display:flex;flex-direction:column;gap:12px;max-width:720px;margin:0 auto}
-.pet-room{position:relative;overflow:hidden;background:radial-gradient(120% 80% at 50% 100%,rgba(var(--acc),.22),transparent 70%),var(--card)}
-.pet-room.lights-off::after{content:"";position:absolute;inset:0;background:rgba(3,2,10,.62);pointer-events:none}
+.pet-room{position:relative;overflow:hidden}
 .pr-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.pr-top b{font-size:1.1rem}
-.pr-stage{position:relative;display:flex;justify-content:center;align-items:flex-end;min-height:176px;padding:10px 0 14px;margin:0 -16px;--floor:84px;
-  background:linear-gradient(to top,rgba(var(--tint),.13),rgba(var(--tint),.06) calc(var(--floor) - 2px),rgba(var(--tint),.18) 0 var(--floor),transparent 0)}   /* the floor reaches up behind the pet: the cake's back edge sits up to 60px above its tail at full size */
+/* the room (room.js): one picture, its middle always in the middle, standing on the bottom edge. --px is the size of its pixels; the floor starts 29 of them up */
+.pr-stage{--px:3px;position:relative;display:flex;justify-content:center;align-items:flex-end;height:calc(var(--px) * 96);padding-bottom:calc(var(--px) * 5);margin:12px -16px 0;
+  background:var(--room) 50% 100%/calc(var(--px) * 320) calc(var(--px) * 96) no-repeat;image-rendering:pixelated}
+@media (max-height:720px){.pet-pg .pr-stage{height:calc(var(--px) * 78)}}   /* short screens: a little less ceiling, so the food stays in view */
+.pr-stage.dark .pet-spr.cake{filter:brightness(.8) saturate(.9)}
 .pr-stage>.pet-fig{z-index:1}
-.pr-hint{margin-top:8px;text-align:center;font-size:.8rem;color:var(--muted)}
-.zzz{position:absolute;right:24%;top:18px;color:var(--muted);font-weight:700;z-index:2}.zzz i{font-style:normal;font-size:1.3em}
-.poops{position:absolute;right:6%;bottom:2px;display:flex;gap:2px;z-index:2}.poops img{width:26px;height:26px;image-rendering:pixelated}
+.poops{position:absolute;right:max(4%,calc(50% - var(--px) * 74));bottom:2px;display:flex;gap:2px;z-index:2}.poops img{width:26px;height:26px;image-rendering:pixelated}
 .poop-b{display:grid;place-items:center;min-width:36px;min-height:36px;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform 140ms cubic-bezier(.23,1,.32,1)}
 .poop-b:active{transform:scale(.9)}.poop-b:focus-visible{outline:2px solid var(--accent);outline-offset:1px;border-radius:8px}
-.pet-shop-b{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:6px}.pet-shop-b .g{color:var(--muted);font-size:.85em}
-.pr-xp{margin-top:8px}.pr-xp small{display:block;margin-top:4px;color:var(--muted);font-size:.76rem;text-align:center}
+.pet-shop-b{margin-left:auto}@media (max-width:360px){.pr-st{display:none}}
+.pr-xp{margin-top:14px}.pr-xp small{display:block;margin-top:4px;color:var(--muted);font-size:.76rem;text-align:center}
 .pr-stats{display:flex;flex-direction:column;gap:10px}
-.pet-acts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-.pa-b{display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 2px;border-radius:10px;background:var(--card);border:1px solid var(--line);color:var(--text);font:inherit;font-size:.72rem;cursor:pointer}
-.pa-b i{font-style:normal;font-size:1.25rem}.pa-b.on{border-color:var(--accent);background:rgba(var(--acc),.16)}.pa-b:disabled{opacity:.4;cursor:default}
+/* the shelf in front of the room: food, medicine when it's sick, play */
+.pet-tray{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;margin:0 -16px;padding:10px 12px 12px;background:linear-gradient(#cf9a68 0 3px,#9a6a45 3px calc(100% - 4px),#6f452c 0);box-shadow:0 -3px 0 #3b2a35}
+.pt-b{display:grid;grid-template:auto auto/auto 1fr;align-items:center;column-gap:8px;min-width:0;min-height:52px;padding:7px 10px;border-radius:10px;background:var(--panel);border:1px solid var(--line);color:var(--text);font:inherit;text-align:left;cursor:pointer;transition:transform 140ms cubic-bezier(.23,1,.32,1)}
+.pt-b img{grid-row:1/3;width:28px;height:28px;image-rendering:pixelated}.pt-b b{align-self:end;font-size:.86rem;font-weight:600;line-height:1.2}.pt-b small{align-self:start;font-size:.74rem;color:var(--muted);line-height:1.2;white-space:nowrap}
+.pt-b.need{border-color:var(--danger)}.pt-b:active{transform:scale(.97)}.pt-b:focus-visible{outline:2px solid var(--accent2);outline-offset:-4px}
+@media (hover:hover) and (pointer:fine){.pt-b:hover{background:var(--panel2)}}
+@media (max-width:480px){.pet-tray:has(:nth-child(4)) .pt-b{grid-template:none;justify-items:center;text-align:center;gap:1px;padding:6px 2px}.pet-tray:has(:nth-child(4)) .pt-b img{grid-row:auto;width:24px;height:24px}}
+.pet-info{display:flex;flex-direction:column;gap:12px;min-width:0}.pet-info>*{margin:0}
+@media (min-width:1100px){.pet-pg:has(.pet-info){display:grid;grid-template-columns:minmax(0,3fr) minmax(320px,2fr);align-items:start;max-width:none;gap:16px}}
+@media (min-width:1400px){.pet-pg .pr-stage{--px:4px}.pet-pg:has(.pet-info){grid-template-columns:minmax(0,1fr) minmax(320px,460px)}.pet-pg>.album{grid-column:1}.pet-pg>.pet-info{grid-area:1/2/span 2}}
+/* the room on Home, in big windows */
+.pet-home{padding-top:0;padding-bottom:0;overflow:hidden}.pet-home .pr-stage{--px:2px;margin-top:0}.pet-home .pet-card{padding:12px 0;background:none;border:0}
 .pet-panel h3{margin:0 0 10px}
-.pf-row{display:flex;flex-wrap:wrap;gap:8px}
-.pf-b{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:86px;padding:8px;border-radius:10px;background:rgba(var(--tint),.05);border:1px solid var(--line);color:var(--text);font:inherit;cursor:pointer}
-.pf-b img{width:32px;height:32px;image-rendering:pixelated}.pf-b small{color:var(--muted);font-size:.68rem;text-align:center;max-width:120px}.pf-b.on{border-color:var(--accent)}
 .sm-bar{display:inline-block;width:110px;vertical-align:middle}
 .egg-mys{text-align:center}.egg-mys .pet-name{text-align:left}.egg-mys label{text-align:left}
 .egg-mys-fig{display:flex;justify-content:center;margin:4px 0 8px}
@@ -1641,13 +1670,11 @@ button.col-c{font:inherit;color:inherit;cursor:pointer}button.col-c:hover{border
 .star-b{padding:2px;border-radius:4px;background:none;border:0;cursor:pointer}.star-b:focus-visible{outline:2px solid var(--accent)}
 .al-pet{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
 .tt-pet{display:block;margin:0 auto -2px;width:max-content}
-.shop-tabs{margin:0 0 12px}
 .pet-item .em img{image-rendering:pixelated}
 .lnk{background:none;border:0;padding:0;color:var(--acc-t);font:inherit;text-decoration:underline;cursor:pointer}
 .pg-sheet .pg-c{display:block;width:min(100%,320px);aspect-ratio:240/300;margin:8px auto;image-rendering:pixelated;touch-action:none;border:1px solid var(--line)}
 .pg-hud{display:flex;justify-content:space-between;font-weight:700}
 .mb-8{margin-bottom:8px}
-@media (max-width:420px){.pa-b span{font-size:.64rem}}
 .pet-panel .srow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid var(--line)}.pet-panel .srow:first-of-type{border-top:0}
 /* First sign-in theme picker: smaller tiles so all 20 fit on a phone */
 .th-welcome{grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:6px}
@@ -1684,7 +1711,7 @@ button.col-c{font:inherit;color:inherit;cursor:pointer}button.col-c:hover{border
 @keyframes tourIn{from{opacity:0;transform:translateY(4px)}}
 @keyframes tourPulse{50%{box-shadow:0 0 0 8px rgba(var(--acc),.08)}}
 @media (prefers-reduced-motion:reduce){.tour,.tour-ring{animation:none}}
-.skills-pg{max-width:760px;margin:0 auto}
+.skills-pg{max-width:760px;margin:0 auto}@media (min-width:1400px){.skills-pg{max-width:none}}
 /* an edit box opened from a sheet sits above it */
 .cmp.over{z-index:47}.cmp-scrim.over{z-index:46}
 .backdrop.no-anim,.backdrop.no-anim .sheet{animation:none}

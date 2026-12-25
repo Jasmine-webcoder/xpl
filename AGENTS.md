@@ -8,6 +8,8 @@ XP Life is a game-style habit tracker: a focus timer, daily habits, skills with 
   - `clock.js` guards the time zone: it remembers the device's usual one, asks when the device reports another, and swaps `Date` for a zoned one while a zone is kept or picked. Use plain `Date` everywhere else.
   - `sw.js` is the offline service worker.
   - `cloud.js` talks to the account (Firebase sign-in and storage); `sync.js` keeps this device and the account in step. Read its header before touching saving. Never replace `S` as a whole except through `replaceAll()` (reset, restore, import) or `replaceState()` (from the account): otherwise another device can bring the old progress back.
+  - `room.js` draws the pet's room as one pixel picture (our own design): sky in the window by the time of day, the lamp, the theme's colour. Phones show its middle, big windows all of it. The lights go off by themselves at the pet's bedtime.
+  - Windows from 1400 px wide (`BIG` in `index.html`, matching media queries in `styles.css`) get more: Home adds quests and today's plan, the Pet page shows everything at once. Nobody should have to scroll to feed the pet: food sits on the shelf under the room, and `tests/petroom86.js` checks it.
   - `version.js` holds the version number.
   - Pop-ups go through `sheet()`: Enter presses the button with `value="ok"`, Esc closes the top one, and `<label class="f">` gets tied to its box. Small text in an accent colour uses `--acc-t`; `tests/interface.js` checks contrast in every theme, keyboard use and button names.
 - `native/` holds the apps: Capacitor for Android and iPhone, Tauri for Windows and Linux. `node build.mjs` there copies the website into `native/www`.

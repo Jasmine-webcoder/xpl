@@ -20,16 +20,16 @@ ok(slp.f===4&&slp.j===4,'8 hours asleep: nothing drops');
 const sick=await p.evaluate(()=>{S.settings.pet={...PS(),bed:600,wake:600};const pt=S.pet;Object.assign(pt,{full:4,joy:4,hungerT:0,joyT:0,poop:1,poopSince:Date.now()-8.1*HR,poopT:0,sick:false,at:Date.now()-20*60000,marks:{}});const m=petSim().msgs;return{sick:pt.sick,m}});
 ok(sick.sick&&sick.m.some(x=>/sick/.test(x)),'poop left 8 hours: it gets sick');
 // shop + feed + medicine
-await p.evaluate(()=>{S.gold=500;S.petBag={};UI.view='shop';UI.shopTab='pet';render()});await wait(200);
+await p.evaluate(()=>{S.gold=500;S.petBag={};UI.view='shop';render()});await wait(200);
 await p.click('[data-act=pet-buy][data-id=meal]');await wait(150);ok(await p.evaluate(()=>S.gold===488&&S.petBag.meal===1),'Pet shop: buying a meal costs 12 gold, goes in the bag');
 await p.click('#utoast button');await wait(150);ok(await p.evaluate(()=>S.gold===500&&!S.petBag.meal),'Undo gives the gold back');
 for(const id of ['meal','snack','med'])await p.click(`[data-act=pet-buy][data-id=${id}]`),await wait(80);
 ok(await p.locator('[data-act=pet-buy][data-id=crown]').count()===0,'no hats in the shop');
-await p.evaluate(()=>{UI.view='pet';UI.petPanel='feed';S.pet.full=1;S.pet.acting=null;render()});await wait(200);
+await p.evaluate(()=>{UI.view='pet';S.pet.full=1;S.pet.acting=null;render()});await wait(200);
 await p.click('[data-act=pet-eat][data-v=meal]');await wait(150);ok(await p.evaluate(()=>S.pet.full===3&&!S.petBag.meal),'feeding a meal: +2 fullness');
 await p.evaluate(()=>{S.pet.full=4;S.petBag.meal=1;render()});await p.click('[data-act=pet-eat][data-v=meal]');await wait(150);ok(await p.evaluate(()=>S.petBag.meal===1),'too full: the meal is refused');
 await p.click('[data-act=pet-med]');await wait(150);ok(await p.evaluate(()=>!S.pet.sick&&!S.petBag.med),'medicine cures it');
-await p.evaluate(()=>{S.pet.poop=2;S.pet.poopSince=Date.now();render()});await p.click('[data-act=pet-clean]');await wait(100);ok(await p.evaluate(()=>S.pet.poop===0),'clean removes the poop');
+await p.evaluate(()=>{S.pet.poop=2;S.pet.poopSince=Date.now();render()});for(let i=0;i<2;i++){await p.click('[data-act=pet-scoop]');await wait(100)}ok(await p.evaluate(()=>S.pet.poop===0),'tapping the poops cleans up');
 // levels and stages
 const lv=await p.evaluate(()=>{const o=[];petFocus(200,true,null);o.push([petLevel(S.pet.xp).level,petStage(S.pet)]);petFocus(1000,true,null);o.push([petLevel(S.pet.xp).level,petStage(S.pet)]);petFocus(1200,true,null);o.push([petLevel(S.pet.xp).level,petStage(S.pet),S.pet.form]);return o});
 ok(lv[0][1]===2&&lv[1][1]===3&&lv[2][1]===4&&lv[2][2],'stages: Child at Lv5+, Teen at Lv12+, Adult at Lv20 with a form '+JSON.stringify(lv));
