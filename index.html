@@ -957,7 +957,7 @@ function refreshDayLog(){const dl=document.querySelector('.sheet .daylog');if(dl
 
 // Everything on one page: what the pet needs first, then your own rewards.
 function vShop(){const hist=S.purchases.slice(-15).reverse();
-  return `<div class="shop-h"><div><h2>Shop</h2><p class="muted">Spend the gold you earn</p></div><span class="gold-pill">🪙 ${fmtNum(S.gold)} gold</span></div>
+  return `<div class="shop-h"><h2>Shop</h2><span class="gold-pill">🪙 ${fmtNum(S.gold)} gold</span></div>
   <section class="shop-sec"><div class="sec-h"><h2>For your pet</h2></div>${petShopHTML()}</section>
   <section class="shop-sec"><div class="sec-h"><h2>Personal rewards</h2></div>
   <div class="shop">${S.rewards.map(r=>{const short=r.cost-S.gold;return`<div class="card reward"><button class="ed" data-act="rw-edit" data-id="${r.id}" aria-label="Edit ${esc(r.name)}">✎</button>
@@ -1255,7 +1255,7 @@ function petBuy(id){const it=petItem(id);if(!it||S.gold<it.cost)return;const b=p
   toastAction(`Bought ${it.e} ${it.name}`,'Undo',()=>{const u=DayLog.revoke(r.entry,{feedback:false});b[id]=Math.max(0,(b[id]||0)-1);save();render();presentEvents(u.events)})}
 function petShopHTML(){const b=petBag();
   return`<div class="shop pet-goods">${PET_ITEMS.map(i=>{const short=i.cost-S.gold,n=b[i.id]||0;
-    return`<div class="card reward pet-item"><div class="em"><img src="${sprite(i.e)}" alt="" width="40" height="40"></div><div class="nm">${i.name}<small>${i.what}</small>${n?`<small>You have ${n}</small>`:''}${short>0?`<small>${fmtNum(short)} more gold needed</small>`:''}</div>
+    return`<div class="card reward pet-item"><div class="em"><img src="${sprite(i.e)}" alt="" width="40" height="40"></div><div class="nm">${i.name}<small>${i.what}</small>${n?`<small>You have ${n}</small>`:''}${short>0?`<small>Need ${fmtNum(short)} more</small>`:''}</div>
       <button class="buy" data-act="pet-buy" data-id="${i.id}" aria-label="Buy ${i.name.toLowerCase()} for ${i.cost} gold" ${short>0?'disabled':''}>🪙 ${fmtNum(i.cost)}<span class="gw"> gold</span></button></div>`}).join('')}</div>`}
 // Play: catch the falling stars for 10 seconds
 function petGame(){const p=S.pet;if(!petAlive(p)||!p.hatched)return;petSim();
