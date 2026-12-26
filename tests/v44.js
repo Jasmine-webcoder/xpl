@@ -9,15 +9,14 @@ const {chromium}=require('playwright');const H=require('./harness');
     UI.view='home';save();render()});await wait(200);
   const strip=await p.$$eval('.hrow[data-id=hv] .hr-log i',x=>x.map(e=>e.className));
   ok(strip.length===7&&strip[6]==='hs-today'&&strip[5]==='hs-miss'&&strip[3]==='hs-miss'&&strip[4]==='hs-done',n+': Home row shows the last 7 days ('+strip.join(' ')+')');
-  ok((await p.getAttribute('.hrow[data-id=hv] .hr-log','aria-label')).includes('4 done and 2 missed'),n+': strip label says done and missed');
+  ok((await p.getAttribute('.hrow[data-id=hv] .hr-log','aria-label')).includes('4 good and 2 bad'),n+': strip label says good and bad');
   const ws=await p.$$eval('.hrow[data-id=hw] .hr-log i',x=>x.map(e=>e.className));ok(ws.slice(0,4).every(c=>c==='hs-none'),n+': days before a new habit existed are blank');
   await p.screenshot({path:`v44_home_${n}.png`});
   // tap the strip: the log opens (not the edit box)
   await p.click('.hrow[data-id=hv] .hr-log');await wait(250);
   ok(await p.$('.backdrop .hl-head')&&!(await p.$('.cmp')),n+': tapping the strip opens the log, not the edit box');
-  const st=await p.$$eval('.hl-stats b',x=>x.map(e=>e.textContent.trim()));
-  ok(st[0]==='🔥 0'&&st[1]==='🏆 28'&&st[3]==='3',n+': stats: streak, best, missed ('+st.join('|')+')');
-  ok((await p.textContent('.hl-missed')).includes('Missed in the last 30 days'),n+': lists the missed days');
+  const st=(await p.textContent('.hl-score')).replace(/\s+/g,' ');
+  ok(st.includes('8.6good days per bad day')&&st.includes('26 good · 3 bad'),n+': good days per bad day ('+st+')');
   const lead=await p.evaluate(()=>{let n=0,e=document.querySelector('.hl-cal .hl-d');while(e&&(e=e.previousElementSibling))if(!e.classList.contains('hl-wd'))n++;return n});
   const leadWant=await p.evaluate(()=>{const d=parseKey(dkey().slice(0,7)+'-01');return(d.getDay()+6)%7});
   ok(lead===leadWant,n+`: the month grid starts on the right weekday (${lead} blanks)`);

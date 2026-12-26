@@ -14,7 +14,7 @@
      8. Reward shop
      9. Pop-up sheets, toasts and celebrations
      10. Header buttons and menu drawer
-     11. Don't-break-the-chain strips and grids
+     11. (gone in v88: chains)
      12. Stats page
      13. Radar chart and floating radar
      14. Decide: dice and coin
@@ -688,10 +688,10 @@ body.pl-drag,body.pl-drag *{cursor:grabbing!important;user-select:none!important
 .toasts{position:fixed;top:calc(64px + var(--safe-t));left:50%;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:max-content;max-width:92vw}
 .toast{background:rgba(var(--panel-rgb),.95);border:1px solid var(--line);padding:10px 16px;border-radius:14px;font-weight:600;font-size:.9rem;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:up .3s;text-align:center}
 .toast.bad{color:var(--danger)}
-.celebrate{position:fixed;inset:0;z-index:70;display:grid;place-items:center;pointer-events:none;background:radial-gradient(circle,rgba(var(--acc),.35),transparent 60%);animation:fade .3s}
+.celebrate{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:0 20px;pointer-events:none;background:radial-gradient(circle,rgba(var(--acc),.35),transparent 60%);animation:fade .3s}
 .celebrate div{text-align:center;animation:pop .7s cubic-bezier(.2,1.6,.4,1)}
 .celebrate .big{font-size:clamp(2.4rem,10vw,4rem);font-weight:850;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 24px rgba(var(--acc2),.6))}
-.celebrate .sub{font-size:1.1rem;font-weight:650;margin-top:4px}
+.celebrate .sub{font-size:1.1rem;font-weight:650;margin-top:4px;text-wrap:balance}
 @keyframes pop{from{transform:scale(.3);opacity:0}}
 
 /* =====================================================================
@@ -707,22 +707,6 @@ body.pl-drag,body.pl-drag *{cursor:grabbing!important;user-select:none!important
 .drawer button svg{width:22px;height:22px}
 .drawer button.on{background:var(--card2);color:var(--hi)}
 @keyframes slidein{from{transform:translateX(-100%)}}
-
-/* =====================================================================
-   11. Don't-break-the-chain strips and grids
-   ===================================================================== */
-.chain{display:flex;gap:3px;margin-top:9px}
-.lk{flex:1;min-width:0;height:9px;border-radius:6px;border:1.5px solid rgba(var(--tint),.14)}
-.lk.done{background:var(--grad);border-color:transparent;box-shadow:0 0 6px rgba(var(--acc),.45)}
-.lk.jl{margin-left:-3px;border-top-left-radius:0;border-bottom-left-radius:0}
-.lk.jr{border-top-right-radius:0;border-bottom-right-radius:0}
-.lk.miss{border:1.5px dashed rgba(255,107,139,.75);background:rgba(255,107,139,.08)}
-.lk.pre{opacity:.3}
-.lk.today{border-color:var(--accent);animation:pulse 1.4s ease-in-out infinite}
-@keyframes pulse{50%{box-shadow:0 0 0 3px rgba(var(--acc),.28);border-color:var(--text)}}
-.broke{color:#ff8fa8}
-.cgrid{display:grid;grid-template-columns:repeat(10,1fr);gap:4px;margin-top:8px}
-.cgrid .lk{height:auto;aspect-ratio:1;border-radius:5px}
 
 /* =====================================================================
    12. Stats page
@@ -1183,8 +1167,6 @@ select option{background:var(--panel);color:var(--text)}
 .bar{height:10px;border-radius:0;background:rgba(0,0,0,calc(.45*var(--sunk)));clip-path:var(--cut-s)}
 .bar i{border-radius:0;-webkit-mask:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px);mask:repeating-linear-gradient(90deg,#000 0 6px,transparent 6px 8px)}
 .bar.full i{box-shadow:none}
-.lk{border-radius:0}
-.lk.done{box-shadow:none}
 /* round things become pixel circles */
 .check,.tcheck{border:0;border-radius:0;clip-path:var(--round);background:rgba(var(--tint),.08)}
 .tcheck{clip-path:var(--cut-s)}
@@ -1731,10 +1713,13 @@ button.col-c{font:inherit;color:inherit;cursor:pointer}button.col-c:hover{border
 .hr-log .hs-off,.hl-key .hs-off{background:rgba(var(--tint),.16);transform:scale(.45)}
 .hr-log .hs-today{background:transparent;box-shadow:inset 0 0 0 2px rgba(var(--acc),.55)}
 .hr-log .hs-none{background:rgba(var(--tint),.04)}
-.c-miss{color:var(--danger)}
 .hl-open{width:100%;text-align:left;cursor:pointer}.hl-open:hover{background:rgba(var(--tint),.03)}
 .hl-head{display:flex;align-items:center;gap:12px;margin-bottom:4px}.hl-head h3{margin:0}
-.hl-stats{grid-template-columns:repeat(4,1fr);text-align:center}
+.hl-score{margin-top:12px;padding:14px;background:rgba(var(--tint),.04);clip-path:var(--cut)}.hl-score p{margin:8px 0 0;font-size:.82rem;color:var(--muted);display:flex;flex-wrap:wrap;gap:2px 12px;justify-content:space-between}
+.hl-big{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}.hl-big b{font-family:var(--pxf);font-size:1.7rem;font-weight:600;color:var(--hi)}
+.hl-score .hl-next b{color:var(--hi)}
+/* good days and bad days side by side */
+.gb{display:flex;gap:3px;height:9px;margin-top:8px}.gb i{min-width:3px}.gb .g{background:var(--ok)}.gb .b{box-shadow:inset 0 0 0 2px var(--danger)}
 .hl-nav{display:flex;align-items:center;justify-content:space-between;margin:16px 0 8px}
 .hl-nav .icon-btn:disabled{opacity:.3;cursor:default}
 .hl-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
@@ -1749,4 +1734,4 @@ button.hl-d{cursor:pointer}button.hl-d:hover{filter:brightness(1.2)}
 .hl-d.now{font-weight:800}
 .hl-key{display:flex;gap:14px;margin-top:10px;font-size:.75rem;color:var(--muted)}
 .hl-key span{display:flex;align-items:center;gap:6px}
-.hl-missed{margin:12px 0 4px;font-size:.82rem;color:var(--muted)}
+.nowrap{white-space:nowrap}

@@ -54,10 +54,10 @@ function primeCache(R){monthCache={};for(const m of R.core.months||[])if(R.month
 const baseSet=(core,months)=>{try{localStorage.setItem(BASE_KEY,JSON.stringify({core,months,ver:SY.ver}))}catch(e){try{localStorage.removeItem(BASE_KEY)}catch(_){}}};
 const baseGet=()=>{try{const b=JSON.parse(localStorage.getItem(BASE_KEY));return b&&(b.ver===undefined||b.ver===SY.ver)?b:null}catch(e){return null}};   // only if it's the version we last synced
 // swap in a new state (from the account, or merged) at account version ver, keeping this window's own position.
-// clean: it matches the account as is (a merged copy doesn't: it still has to be uploaded). Marked before the day's
-// penalties run, so a change they make counts as a change here.
+// clean: it matches the account as is (a merged copy doesn't: it still has to be uploaded). Marked before
+// checkTrees runs, so a change it makes counts as a change here.
 function replaceState(st,u,ver,clean){const float=S.radarFloat;S={...st,radarFloat:float||defaultState().radarFloat,_u:u};migrate();
-  Object.assign(SY,{ver,cleanU:clean?u:undefined,stale:false,gen:genOf(S)});saveSY();persistNow();UI.dice=null;applyPenalties();checkTrees();render()}
+  Object.assign(SY,{ver,cleanU:clean?u:undefined,stale:false,gen:genOf(S)});saveSY();persistNow();UI.dice=null;checkTrees();render()}
 
 /* ---- 3-way merge against the last synced copy (base) ----
    Lists of items with an id are matched by id: additions on either side stay, an item deleted on one side and untouched on the

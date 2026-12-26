@@ -19,18 +19,16 @@ await wait(300);
 // ---- same layout as Home's Skills & habits
 const card='.card.skill[data-id="t1"]';
 const parts=await p.evaluate(c=>{const e=document.querySelector(c);return['.sk-emoji','.sk-main .sk-top b','.sk-main .bar i','.sk-main .sk-meta','.check','.hm-toggle'].map(s=>!!e.querySelector(s))},card);
-ok(parts.every(Boolean),'goal card has Home\'s parts: icon tile, name, bar, details, round ✓, activity arrow (no chain strip)');
+ok(parts.every(Boolean),'goal card has Home\'s parts: icon tile, name, bar, details, round ✓, activity arrow');
 ok(await p.locator('.card.skill .rank').count()===0,'no status pill on goal cards');
 ok((await p.textContent('.sec-h')).includes('Goals')&&await p.locator('.sec-h [data-act=info][data-v=goals]').count()===1&&await p.locator('[data-act=cmp-add][data-slot="g:add"]').count()===1,'header: Goals + ⓘ; one "Add goal" row');
 ok((await p.textContent(card+' .sk-meta')).includes('1/3 skills')&&(await p.textContent(card+' .sk-meta')).includes('next: Barre chords'),'details line: progress + next skill');
 ok((await p.textContent('.card.skill[data-id="t2"] .sk-meta')).includes('Achieved'),'achieved goal says so in its details line');
-ok((await p.textContent(card+' .sk-meta')).includes('🔗 3'),'chain counts days with time on a linked habit');
 ok(await p.getAttribute(card+' .check','class')==='check ','no check-in yet today');
 
 // ---- ✓ check-in works like a habit
 const x0=await p.evaluate(()=>S.xp);await p.click(card+' .check');await wait(300);
 ok(await p.evaluate(()=>S.xp)-x0===15&&(await p.getAttribute(card+' .check','class')).includes('on'),'✓ check-in: +15 XP and the button fills');
-ok((await p.textContent(card+' .sk-meta')).includes('🔗 4'),'check-in extends the goal\'s chain to 4 days');
 await p.click(card+' .check');await wait(300);ok(await p.evaluate(()=>S.xp)===x0,'tap again to undo the check-in');
 await p.click(card+' .check');await wait(1200);
 await p.evaluate(()=>document.querySelectorAll('.toast').forEach(e=>e.remove()));await p.screenshot({path:sp+'/goals-list.png',fullPage:true});
@@ -38,7 +36,7 @@ await p.evaluate(()=>document.querySelectorAll('.toast').forEach(e=>e.remove()))
 // ---- tapping the card opens the tree; Details opens the sheet
 await p.click(card+' .sk-main');await wait(300);ok(await p.evaluate(()=>UI.treeId==='t1'),'tapping the card opens the tree');
 const openSheet=async()=>{await p.evaluate(()=>{UI.view='tree';UI.treeId='t1';render()});await p.click('[data-act=tg-more]').then(()=>p.waitForTimeout(150)).then(()=>p.click('.pop .mi[data-v=details]'));await wait(400)};await openSheet();
-ok(await p.locator('.sheet .stats').count()===1&&await p.locator('.sheet .cgrid .lk').count()===30,'details sheet: stats + 30-day chain grid');
+ok(await p.locator('.sheet .stats').count()===1&&/this week/.test(await p.textContent('.sheet .stats')),'details sheet: skills, hours and this week');
 ok((await p.$$eval('.sheet #gpick .chip',x=>x.map(e=>e.textContent.trim()))).join('|')==='✋ Barre chords|📖 Theory','"Work on" lists the unlocked skills');
 await p.click('.sheet #gpick [data-n="c"]');await p.fill('.sheet input[name=min]','45');const r0=await p.evaluate(()=>getSkill('r1').minutes);
 await p.click('.sheet button[value=log]');await wait(300);

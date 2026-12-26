@@ -33,8 +33,8 @@ const parts={
     await go(p,PAGES.find(x=>x[0]==='session'));await p.fill('.sheet [name=m]','45');await p.press('.sheet [name=m]','Enter');await wait(80);
     ok(await p.evaluate(()=>S.log[dkey()].some(e=>e.type==='time'&&e.minutes===45)),'focus session: Enter saves the minutes');
     await go(p,PAGES.find(x=>x[0]==='attribute'));await p.press('.sheet [name=name]','Enter');await wait(80);
-    await go(p,PAGES.find(x=>x[0]==='settings'));await p.fill('.sheet [name=penalty]','7');await p.press('.sheet [name=penalty]','Enter');await wait(80);
-    ok(await p.evaluate(()=>S.settings.penalty===7),'Settings: Enter saves');ok(await p.evaluate(()=>!asked.length),'Enter never asks to delete or erase '+await p.evaluate(()=>asked.join(' | ')))},
+    await go(p,PAGES.find(x=>x[0]==='settings'));await p.fill('.sheet [name=vol]','35');await p.press('.sheet [name=vol]','Enter');await wait(80);
+    ok(await p.evaluate(()=>S.settings.volume===35),'Settings: Enter saves');ok(await p.evaluate(()=>!asked.length),'Enter never asks to delete or erase '+await p.evaluate(()=>asked.join(' | ')))},
   async keys(ok){const p=await open({w:1280,h:800});
     for(const [pg,sel,test,m] of [['quests','.trow .tt','!!document.querySelector(".cmp")','a quest'],['home','.hrow b','!!document.querySelector(".cmp")','a habit'],['skills','.card.skill b','!!document.querySelector(".sheet .slog")','a skill']]){await go(p,PAGES.find(x=>x[0]===pg));
       await p.evaluate(s=>{document.querySelector(s).focus();render()},sel);await p.keyboard.press('Enter');ok(await p.waitForFunction(test,null,{timeout:3000}).then(()=>true,()=>false),`Enter opens ${m}, also when the page redraws just before`);await p.keyboard.press('Escape');await wait(80)}

@@ -236,7 +236,7 @@ function rankInfo(s){const h=(s.minutes||0)/60;let i=0,gated=false;
   const quest=r.gate?{tier:r.tier,from:r.tierName,to:TIERS[r.tier+1][0],toRank:n.name,at:n.h,title:(s.asc&&s.asc[r.tier]&&s.asc[r.tier].title)||'',ready:gated}:null;
   return{...r,next:n,pct,left:n?Math.max(0,n.h-h):0,gated,quest}}
 function rankMeta(s,r){if(r.gated)return`<span class="qmeta">⚑ Ascension quest: ${r.quest.title?esc(r.quest.title):'write your big goal'}</span>`;
-  const c=chainInfo(s.id).current;return`${fmtH(s.minutes)}${c?` · 🔗 ${c} day${c>1?'s':''}`:''} · ${r.next?`${fmtLeft(r.left)} to ${r.next.name}`:'Max rank'}`}
+  return`${fmtH(s.minutes)} · ${r.next?`${fmtLeft(r.left)} to ${r.next.name}`:'Max rank'}`}
 
 /* ---------- state ---------- */
 const KEY='questly.v1';
@@ -248,7 +248,7 @@ function defaultState(){const t=dkey(),attributes=defAttrs();return{
   tasks:[],
   rewards:[{id:uid(),name:'Watch an episode',emoji:'📺',cost:40},{id:uid(),name:'Fancy coffee',emoji:'☕',cost:60},{id:uid(),name:'Gaming hour',emoji:'🎮',cost:100}],
   purchases:[],log:{},events:[],habits:[],
-  settings:{work:25,short:5,long:15,penalty:5,sound:true,alarmWork:'arcade',alarmBreak:'chime',volume:70,remind:{on:false,blocks:'0',quests:'480',timer:true}},
+  settings:{work:25,short:5,long:15,penalty:0,sound:true,alarmWork:'arcade',alarmBreak:'chime',volume:70,remind:{on:false,blocks:'0',quests:'480',timer:true}},
   timer:null}}
 function migrateTimer(){const t=T();if(t.questId&&!t.skillId){const q=findNode(t.questId);if(q&&q.node.skillId)t.skillId=q.node.skillId}}
 let S=null;
@@ -257,7 +257,9 @@ if(!S||typeof S!=='object'||!Array.isArray(S.skills))S=null;
 takeNote(S);   // which account version it matches (sync.js)
 if(!S)S=defaultState();
 else{const d=defaultState();S={...d,...S,settings:{...d.settings,...(S.settings||{})}}}
-function migrate(){if(!Array.isArray(S.attributes))S.attributes=defAttrs();if(!S.radarFloat||typeof S.radarFloat!=='object')S.radarFloat={on:false,min:false,x:null,y:null,mode:'attrs'};S.radarFloat.mode='attrs';if(!S.log||typeof S.log!=='object')S.log={};for(const s of S.skills){if(!Array.isArray(s.attrs))s.attrs=[];if(!s.asc||typeof s.asc!=='object')s.asc={}}if(!Array.isArray(S.trees))S.trees=[];for(const tr of S.trees)for(const n of tr.nodes||[])delete n.wrap;/* v56–v60 stored a drawing flag here */if(!Array.isArray(S.events))S.events=[];if(!Array.isArray(S.habits))S.habits=[];for(const h of S.habits){delete h.every;delete h.cycle}   /* v52–v53 schedules were removed: those habits run every day */if(!S.settings.remind||typeof S.settings.remind!=='object')S.settings.remind={on:false,blocks:'0',quests:'480',timer:true};if(!S.settings.planSince)S.settings.planSince=dkey();/* earlier planned blocks had no ticks, so they never count as unfinished */for(const q of S.tasks||[]){if(q.skillId==null)q.skillId=null;if(q.minutes==null)q.minutes=0}}
+// Before v88 a day without time on a skill cost gold. Devices still on an older version read these two and charge nothing.
+function endPenalties(){const y=addDays(dkey(),-1);S.settings.penalty=0;for(const s of S.skills)if(!(s.penalizedThrough>=y))s.penalizedThrough=y}
+function migrate(){endPenalties();if(!Array.isArray(S.attributes))S.attributes=defAttrs();if(!S.radarFloat||typeof S.radarFloat!=='object')S.radarFloat={on:false,min:false,x:null,y:null,mode:'attrs'};S.radarFloat.mode='attrs';if(!S.log||typeof S.log!=='object')S.log={};for(const s of S.skills){if(!Array.isArray(s.attrs))s.attrs=[];if(!s.asc||typeof s.asc!=='object')s.asc={}}if(!Array.isArray(S.trees))S.trees=[];for(const tr of S.trees)for(const n of tr.nodes||[])delete n.wrap;/* v56–v60 stored a drawing flag here */if(!Array.isArray(S.events))S.events=[];if(!Array.isArray(S.habits))S.habits=[];for(const h of S.habits){delete h.every;delete h.cycle}   /* v52–v53 schedules were removed: those habits run every day */if(!S.settings.remind||typeof S.settings.remind!=='object')S.settings.remind={on:false,blocks:'0',quests:'480',timer:true};if(!S.settings.planSince)S.settings.planSince=dkey();/* earlier planned blocks had no ticks, so they never count as unfinished */for(const q of S.tasks||[]){if(q.skillId==null)q.skillId=null;if(q.minutes==null)q.minutes=0}}
 migrate();
 let saveT=0;
 function persistLocal(){clearTimeout(saveT);saveT=setTimeout(persistNow,120)}
@@ -275,7 +277,7 @@ function addLog(entry,day=dkey()){const e={id:uid(),t:Date.now(),...entry};(S.lo
 const DayLog=(()=>{
   const EDIT={time:1,habit:1,daily:1,task:1,plan:1,goalcheck:1};
   const dayList=day=>S.log[day]||(S.log[day]=[]);
-  const refOf=(kind,e)=>kind==='daily'?e.habitId:kind==='goalcheck'?e.treeId:kind==='task'?e.taskId:kind==='plan'?e.eventId:e.skillId;
+  const refOf=(kind,e)=>kind==='daily'||kind==='step'?e.habitId:kind==='goalcheck'?e.treeId:kind==='task'?e.taskId:kind==='plan'?e.eventId:e.skillId;
   const habitId=x=>x&&typeof x==='object'?x.id:x;
   const dayOf=e=>{for(const k in S.log)if((S.log[k]||[]).indexOf(e)>=0)return k;return null};
   function entries(day){return (S.log[day]||[]).slice().sort((a,b)=>(a.t||0)-(b.t||0))}
@@ -287,11 +289,10 @@ const DayLog=(()=>{
   function focusEntries(day=dkey()){return(S.log[day]||[]).filter(e=>e.type==='focus')}
   function focusDone(day=dkey()){return focusEntries(day).some(e=>e.ok&&e.minutes>=5)}
   function sessions(sid,limit=20){const rows=[];for(const k of Object.keys(S.log).sort().reverse()){for(const e of (S.log[k]||[]).filter(x=>x.type==='time'&&x.skillId===sid).sort((a,b)=>(b.t||0)-(a.t||0)))rows.push({day:k,entry:e});if(rows.length>=limit)break}return rows.slice(0,limit)}
-  function firstSkillDay(sid){let first=null;for(const k in S.log)if((S.log[k]||[]).some(e=>e.skillId===sid&&(e.type==='habit'||e.type==='time'))&&(!first||k<first))first=k;return first}
   function count(kind,day=dkey()){return(S.log[day]||[]).filter(e=>e.type===kind).length}
   function tally(from,to){const r={tasks:0,habits:0,minutes:0,xp:0};for(const k in S.log){if(k<from||k>to)continue;for(const e of S.log[k]){if(e.type==='task')r.tasks++;if(e.type==='daily')r.habits++;if(e.type==='time')r.minutes+=e.minutes||0;if(e.xp>0)r.xp+=e.xp}}return r}
   function describe(e){const sk=getSkill(e.skillId);if(e.type==='time')return`${esc(sk?sk.name:'Skill')} · ${e.minutes} min <span class="faint">(${esc(e.title||'')})</span>`;if(e.type==='habit')return`${esc(sk?sk.name:'Habit')} · checked in`;return esc(e.title||'')}
-  function icon(e){return e.type==='goalcheck'?((S.trees.find(t=>t.id===e.treeId)||{}).emoji||'🎯'):e.type==='ascend'?'🏅':e.type==='tree'?'🌳':e.type==='task'?'⚔️':e.type==='plan'?evIcon(getEvent(e.eventId)||e):e.type==='purchase'?'🛍️':e.type==='penalty'?'💔':e.type==='daily'?(getHabit(e.habitId)?.emoji||'✅'):(getSkill(e.skillId)?.emoji||'✦')}
+  function icon(e){return e.type==='goalcheck'?((S.trees.find(t=>t.id===e.treeId)||{}).emoji||'🎯'):e.type==='ascend'?'🏅':e.type==='tree'?'🌳':e.type==='task'?'⚔️':e.type==='plan'?evIcon(getEvent(e.eventId)||e):e.type==='purchase'?'🛍️':e.type==='penalty'?'💔':e.type==='step'?'📈':e.type==='daily'?(getHabit(e.habitId)?.emoji||'✅'):(getSkill(e.skillId)?.emoji||'✦')}
   function canAmend(e){return!!(e&&EDIT[e.type])}
   function canRevoke(e){return!!(e&&EDIT[e.type])}
 
@@ -328,7 +329,6 @@ const DayLog=(()=>{
       node.due=nx;resetDone(node.children||[]);
     }else{node.done=true;node.doneDay=day}
   }
-  const chainEvent=(c,name,emoji,was,pb)=>({type:'chain',name,emoji,chain:c,wasDone:was,prevBest:pb});
 
   // Each row: what makes a valid entry, what it earns, the state it moves, and the feedback it asks for.
   const KINDS={
@@ -336,10 +336,10 @@ const DayLog=(()=>{
       edit:1,
       check(e){const sk=getSkill(e.skillId);e.minutes=Math.round((e.minutes||0)*10)/10;return!!sk&&e.minutes>=1},
       amount(e){const sk=getSkill(e.skillId);return{xp:Math.round(e.minutes*XP_PER_MIN*rankInfo(sk).mult),gold:Math.round(e.minutes/MIN_PER_GOLD)}},
-      before(e,d){return{r0:rankInfo(getSkill(e.skillId)),was:skillDone(e.skillId,d),pb:chainInfo(e.skillId).best}},
+      before(e){return{r0:rankInfo(getSkill(e.skillId))}},
       apply(e){getSkill(e.skillId).minutes+=e.minutes},
       after(e,d,rev){const p=takePenalty(getSkill(e.skillId),d);if(p){rev.penalty=p.gold||0;return pay(0,-(p.gold||0))}return[]},
-      effects(e,d,rev,ctx){const sk=getSkill(e.skillId),r1=rankInfo(sk),out=[{type:'toast',msg:`${sk.emoji} ${e.minutes} min · +${e.xp} XP · +${e.gold} 🪙`},chainEvent(skillChain(sk),sk.name,sk.emoji,ctx.was,ctx.pb)];
+      effects(e,d,rev,ctx){const sk=getSkill(e.skillId),r1=rankInfo(sk),out=[{type:'toast',msg:`${sk.emoji} ${e.minutes} min · +${e.xp} XP · +${e.gold} 🪙`}];
         if(r1.i>ctx.r0.i)out.push({type:'rankup',name:sk.name,rank:r1.name,delay:900});
         if(r1.gated&&!ctx.r0.gated)out.push({type:'quest',skillId:sk.id,quest:r1.quest,delay:1200});
         return out},
@@ -350,8 +350,7 @@ const DayLog=(()=>{
       edit:1,
       check(e,d){return!!getSkill(e.skillId)&&!find('habit',e.skillId,d)},
       amount(e){return{xp:Math.round(HABIT_XP*rankInfo(getSkill(e.skillId)).mult),gold:HABIT_GOLD}},
-      before(e,d){return{was:skillDone(e.skillId,d),pb:chainInfo(e.skillId).best}},
-      effects(e,d,rev,ctx){const sk=getSkill(e.skillId);return[{type:'toast',msg:payMsg(e)},{type:'vibrate',ms:15},chainEvent(skillChain(sk),sk.name,sk.emoji,ctx.was,ctx.pb)]},
+      effects(e){return[{type:'toast',msg:payMsg(e)},{type:'vibrate',ms:15}]},
     },
     daily:{
       edit:1,
@@ -381,12 +380,12 @@ const DayLog=(()=>{
       edit:1,
       check(e,d){return!!S.trees.find(t=>t.id===e.treeId)&&!find('goalcheck',e.treeId,d)},
       amount(){return{xp:HABIT_XP,gold:HABIT_GOLD}},
-      before(e,d){const tr=S.trees.find(t=>t.id===e.treeId);return{was:tr&&goalDoneOn(tr,d),pb:tr?chainCalc(goalChain(tr)).best:0}},
-      effects(e,d,rev,ctx){const tr=S.trees.find(t=>t.id===e.treeId);return[{type:'toast',msg:payMsg(e)},{type:'vibrate',ms:15},chainEvent(goalChain(tr),tr.goal,tr.emoji,ctx.was,ctx.pb)]},
+      effects(e){return[{type:'toast',msg:payMsg(e)},{type:'vibrate',ms:15}]},
     },
     tree:{},
     ascend:{},
-    penalty:{},
+    penalty:{},   // only in history from before v88
+    step:{},      // a habit reached a new good-to-bad step (climb)
     purchase:{},
     focus:{},
   };
@@ -466,7 +465,6 @@ const DayLog=(()=>{
     const m=Math.round((ch.minutes!=null?ch.minutes:e.minutes)*10)/10,nd=ch.day||day;
     if(!(m>=1&&m<=1440)||!/^\d{4}-\d\d-\d\d$/.test(nd)||nd>dkey())return{entry:null,events:[]};
     const moved=oldSk!==sk,dayMoved=nd!==day,r0=rankInfo(sk);
-    const was=(S.log[nd]||[]).some(x=>x!==e&&(x.type==='habit'||x.type==='time')&&x.skillId===sk.id),pb=chainInfo(sk.id).best;
     const xp=moved?Math.round(m*XP_PER_MIN*r0.mult):Math.round((e.xp||0)*m/e.minutes),gold=Math.round(m/MIN_PER_GOLD);
     let dx=0,dg=0,events=[];
     // put back a penalty this session had refunded before it leaves the old day/skill
@@ -489,7 +487,6 @@ const DayLog=(()=>{
     const r1=rankInfo(sk);
     if(opts.feedback!==false){
       events.push({type:'toast',msg:`Saved: ${sk.emoji} ${m} min on ${fmtDay(nd)}`});
-      events.push(chainEvent(skillChain(sk),sk.name,sk.emoji,was,pb));
       if(r1.i>r0.i)events.push({type:'rankup',name:sk.name,rank:r1.name,delay:900});
       if(r1.gated&&!r0.gated)events.push({type:'quest',skillId:sk.id,quest:r1.quest,delay:1200});
     }
@@ -497,10 +494,8 @@ const DayLog=(()=>{
     return{entry:e,events};
   }
 
-  return{record,amend,revoke,restore,entries,find,skillDone,habitDone,goalChecked,goalWorked,focusEntries,focusDone,sessions,firstSkillDay,count,tally,describe,icon,canAmend,canRevoke};
+  return{record,amend,revoke,restore,entries,find,skillDone,habitDone,goalChecked,goalWorked,focusEntries,focusDone,sessions,count,tally,describe,icon,canAmend,canRevoke};
 })();
-const doneOn=(sid,day=dkey())=>DayLog.skillDone(sid,day);
-function streak(sid){let d=dkey(),n=0;if(!doneOn(sid,d))d=addDays(d,-1);while(doneOn(sid,d)){n++;d=addDays(d,-1)}return n}
 
 // The one adapter that turns DayLog events into toast/celebrate/vibrate/Undo, then saves and redraws.
 function presentEvents(events){
@@ -511,7 +506,6 @@ function presentEvents(events){
     else if(ev.type==='level')celebrate('LEVEL UP',`You reached level ${ev.to}`);
     else if(ev.type==='rankup')setTimeout(()=>celebrate('RANK UP',`${ev.name} is now ${ev.rank}`),ev.delay||900);
     else if(ev.type==='quest')setTimeout(()=>{const s=getSkill(ev.skillId);if(s)questReady(s,ev)},ev.delay||1200);
-    else if(ev.type==='chain')chainCheer(ev.name,ev.emoji,ev.chain,ev.wasDone,ev.prevBest);
     else if(ev.type==='action')toastAction(ev.msg,ev.label||'Undo',()=>presentDayLog(ev.undo()),ev.ms);
   }
 }
@@ -536,34 +530,62 @@ function toggleHabit(sid){
 const getHabit=id=>(S.habits||[]).find(h=>h.id===id);
 const habitDue=(h,k)=>k>=h.createdAt&&(!h.days||!h.days.length||h.days.includes(wdayOf(k)));
 const habitDone=(h,k=dkey())=>DayLog.habitDone(h,k);
-// A habit is a chain with a schedule: due() skips its days off, and its creation day counts.
-const habitStreak=h=>chainCalc(dailyChain(h)).current;
-const habitRate=(h,n=30)=>chainWindow(dailyChain(h),n).rate;
-// habit log: every day is done, missed, a day off, not yet (today) or before the habit existed
-const HL_LABEL={done:'Done',miss:'Missed',off:'Day off',today:'Not yet',none:''};
-function habitStrip(h,t){
-  const st=cStates(dailyChain(h),7,t);let miss=0,done=0;
-  for(const x of st){if(x==='miss')miss++;else if(x==='done')done++}
-  const sq=st.map(x=>`<i class="hs-${x==='pre'?'none':x}"></i>`).join('');
-  return`<button type="button" class="hr-log" data-act="daily-log" data-id="${h.id}" aria-label="${esc(h.name)} log: ${done} done and ${miss} missed in the last 7 days" title="Last 7 days. Tap for the full log">${sq}</button>`}
-function habitLogSummary(h){const c=dailyChain(h),r=chainCalc(c),w=chainWindow(c);return{streak:r.current,best:r.best,due:w.due,rate:w.rate,missed:w.missed}}
-function habitLogStats(s){
-  return`<div class="stats hl-stats"><div><b>🔥 ${s.streak}</b><span>streak</span></div><div><b>🏆 ${s.best}</b><span>best</span></div><div><b>${s.rate}%</b><span>last 30 days</span></div><div><b${s.missed.length?' class="c-miss"':''}>${s.missed.length}</b><span>missed</span></div></div>`}
-function habitLogCalendar(h,m,t){const fix=addDays(t,-6),first=parseKey(m+'-01'),c=dailyChain(h);
+/* Good days and bad days. A day the habit was due is good when it's ticked and bad when it isn't. Days off don't count, and
+   neither does today until it's ticked. The score is good days per bad day over the last 30 days, and the steps are the
+   ones it climbs: h.step is the highest step reached, and each step pays gold once. */
+const STEPS=[1,2,3,4,5,10],STEP_GOLD=10,SCORE_DAYS=30,STEPS_AFTER=14;   // steps start when a habit is two weeks old
+// the days counted up to and including end; ahead: as if every due day from today on is ticked
+function habitDays(h,end=dkey(),ahead=false){const t=dkey();let good=0;const bad=[];
+  for(let i=0;i<SCORE_DAYS;i++){const k=addDays(end,-i);if(k<h.createdAt)break;if(!habitDue(h,k))continue;
+    if(habitDone(h,k)||(ahead&&k>=t))good++;else if(k!==t)bad.push(k)}
+  return{good,bad,n:good+bad.length}}
+const reaches=(d,step)=>d.good>=step*Math.max(1,d.bad.length);   // no bad days counts as one, so a step still takes days
+const stepsFrom=h=>addDays(h.createdAt,STEPS_AFTER);
+function habitScore(h,end=dkey()){const d=habitDays(h,end),step=end<stepsFrom(h)?0:STEPS.filter(x=>reaches(d,x)).pop()||0;
+  return{...d,step,text:scoreText(d),next:STEPS.find(x=>x>step)||null}}
+// always rounded down, so "4" is never shown before it's really there
+const perBad=d=>d.bad.length?Math.floor(d.good*10/d.bad.length)/10:null;
+const scoreText=d=>d.bad.length?`${perBad(d)} to 1`:`${d.good} to 0`;
+const scoreWords=d=>d.bad.length?`${perBad(d)} good day${perBad(d)===1?'':'s'} per bad day`:`${plural(d.good,'good day')}, no bad ones`;
+const stepWords=n=>n===1?'as many good days as bad ones':`${n} good days for every bad one`;
+// good days still to do until the step is reached, with old days dropping off on the way (null: out of reach on its schedule)
+function daysToStep(h,step){const t=dkey();let n=0;
+  for(let i=0;i<=SCORE_DAYS;i++){const k=addDays(t,i);if(habitDue(h,k)&&!habitDone(h,k))n++;if(k>=stepsFrom(h)&&reaches(habitDays(h,k,true),step))return n}
+  return null}
+// after a tick changed: pay a new highest step, or take back one from today that no longer holds
+function climb(h){const t=dkey(),step=habitScore(h).step,ev=[];
+  for(const e of DayLog.entries(t).reverse())if(e.type==='step'&&e.habitId===h.id&&e.step>step){ev.push(...DayLog.revoke(e).events);h.step=e.was}
+  if(step>(h.step||0)){const gold=STEP_GOLD*step;
+    ev.push(...DayLog.record('step',{habitId:h.id,step,was:h.step||0,gold,title:`${h.name}: ${step} to 1`}).events,
+      {type:'celebrate',big:`${step} TO 1`,sub:`${h.emoji} ${h.name}: ${stepWords(step)} · +${gold} 🪙`,delay:500});h.step=step}
+  return ev}
+// habit log: every day is good, bad, a day off, not yet (today) or before the habit existed
+const HL_LABEL={done:'Good day',miss:'Bad day',off:'Day off',today:'Not yet',none:''};
+function habitDay(h,k,t=dkey()){if(k>t)return'none';if(habitDone(h,k))return'done';if(k<h.createdAt)return'none';return!habitDue(h,k)?'off':k===t?'today':'miss'}
+function habitStrip(h,t){let good=0,bad=0,sq='';
+  for(let i=6;i>=0;i--){const x=habitDay(h,addDays(t,-i),t);if(x==='miss')bad++;else if(x==='done')good++;sq+=`<i class="hs-${x}"></i>`}
+  return`<button type="button" class="hr-log" data-act="daily-log" data-id="${h.id}" aria-label="${esc(h.name)} log: ${good} good and ${bad} bad in the last 7 days" title="Last 7 days. Tap for the full log">${sq}</button>`}
+const goodBadBar=d=>`<div class="gb" aria-hidden="true"><i class="g" style="flex:${d.good}"></i>${d.bad.length?`<i class="b" style="flex:${d.bad.length}"></i>`:''}</div>`;
+function habitLogStats(h){const s=habitScore(h),t=dkey();if(!s.n)return'<div class="hl-score"><p>Tick it off today for the first good day.</p></div>';
+  const was=habitDays(h,addDays(t,-SCORE_DAYS)),young=t<stepsFrom(h),left=!young&&s.next?daysToStep(h,s.next):null;
+  return`<div class="hl-score"><div class="hl-big"><b>${s.bad.length?perBad(s):s.good}</b><span>${s.bad.length?`good day${perBad(s)===1?'':'s'} per bad day`:`good day${s.good===1?'':'s'}, no bad ones`}</span></div>
+    ${goodBadBar(s)}<p><span>${s.good} good · ${s.bad.length} bad in the last ${SCORE_DAYS} days</span>${was.n>=7?`<span>A month ago ${scoreText(was)}</span>`:''}</p>
+    ${young?`<p class="hl-next">Steps to climb start on ${fmtDay(stepsFrom(h))}, when this habit is 2 weeks old.</p>`
+      :left!==null?`<p class="hl-next"><b>Next: ${s.next} to 1</b> <span>${left?`${left} more good day${left===1?'':'s'} get${left===1?'s':''} you there`:'Almost there: an old bad day is about to drop off'}</span></p>`
+      :'<p class="hl-next"><b>Top step reached.</b> <span>Keep stacking good days.</span></p>'}</div>`}
+function habitLogCalendar(h,m,t){const fix=addDays(t,-6),first=parseKey(m+'-01');
   let cells=DAY_ORDER.map(x=>`<span class="hl-wd">${WDS[x].slice(0,2)}</span>`).join('')+'<span></span>'.repeat(monthLead(m));
   for(let d=1,n=daysIn(first.getFullYear(),first.getMonth());d<=n;d++){
-    const k=`${m}-${pad(d)}`,s=cDayState(c,k,t),st=s==='pre'?'none':s,tl=fmtDay(k)+(HL_LABEL[st]?': '+HL_LABEL[st]:'');
+    const k=`${m}-${pad(d)}`,st=habitDay(h,k,t),tl=fmtDay(k)+(HL_LABEL[st]?': '+HL_LABEL[st]:'');
     cells+=k>=fix&&st!=='none'&&st!=='off'?`<button type="button" class="hl-d hs-${st}${k===t?' now':''}" data-k="${k}" title="${tl}" aria-label="${tl}. Tap to ${st==='done'?'untick':'tick'} it">${d}</button>`:`<span class="hl-d hs-${st}${k===t?' now':''}" data-k="${k}" title="${tl}">${d}</span>`}
   return`<div class="hl-cal">${cells}</div>`}
-function habitLogMissed(s){return s.missed.length?`Missed in the last 30 days: ${s.missed.slice(0,8).map(fmtDay).join(', ')}${s.missed.length>8?` and ${s.missed.length-8} more`:''}`:s.due?'No missed days in the last 30 days.':'Nothing logged yet.'}
-function habitLogSheet(h){const t=dkey();let m=t.slice(0,7),s=habitLogSummary(h);
+function habitLogSheet(h){const t=dkey();let m=t.slice(0,7);
   const body=()=>{const first=parseKey(m+'-01'),prev=m>h.createdAt.slice(0,7),next=m<t.slice(0,7);
-    return`${habitLogStats(s)}
+    return`${habitLogStats(h)}
       <div class="hl-nav"><button type="button" class="icon-btn" data-m="-1"${prev?'':' disabled'} aria-label="Previous month">‹</button><b>${first.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><button type="button" class="icon-btn" data-m="1"${next?'':' disabled'} aria-label="Next month">›</button></div>
       ${habitLogCalendar(h,m,t)}
-      <div class="hl-key"><span><i class="hs-done"></i>Done</span><span><i class="hs-miss"></i>Missed</span><span><i class="hs-off"></i>Day off</span></div>
-      <p class="hl-missed">${habitLogMissed(s)}</p>
-      <p class="faint fs-75">Forgot to tick it? Tap a day from the past week to fix it.</p>`};
+      <div class="hl-key"><span><i class="hs-done"></i>Good</span><span><i class="hs-miss"></i>Bad</span><span><i class="hs-off"></i>Day off</span></div>
+      <p class="faint fs-75">A day you were due and didn't tick is a bad day. Forgot to tick it? Tap a day from the past week to fix it.</p>`};
   sheet(`<div class="hl-head"><span class="hr-ic">${esc(h.emoji)}</span><div class="minw-0"><h3>${esc(h.name)}</h3><div class="faint fs-75">${daysLabel(h.days)}</div></div></div><div class="hl-body">${body()}</div>
     <div class="acts"><button type="button" class="btn ghost" data-x="edit">Edit habit</button><button type="button" class="btn" data-close>Done</button></div>`,null,
     (f,close)=>{const b=f.querySelector('.hl-body');
@@ -571,38 +593,27 @@ function habitLogSheet(h){const t=dkey();let m=t.slice(0,7),s=habitLogSummary(h)
       const redraw=sel=>{b.innerHTML=body();const n=b.querySelector(sel);if(n&&!n.disabled)n.focus();else if(n){const o=b.querySelector('.hl-nav [data-m]:not([disabled])');if(o)o.focus()}};
       f.addEventListener('click',e=>{const mb=e.target.closest('[data-m]');
         if(mb){m=addMonths(m+'-01',Number(mb.dataset.m),1).slice(0,7);redraw(`.hl-nav [data-m="${mb.dataset.m}"]`);return}
-        const db=e.target.closest('button.hl-d[data-k]');if(db){toggleDaily(h.id,db.dataset.k);if(!getHabit(h.id))return close();s=habitLogSummary(h);redraw(`[data-k="${db.dataset.k}"]`);return}
+        const db=e.target.closest('button.hl-d[data-k]');if(db){toggleDaily(h.id,db.dataset.k);if(!getHabit(h.id))return close();redraw(`[data-k="${db.dataset.k}"]`);return}
         if(e.target.closest('[data-x=edit]')){close();openComposer('daily',{item:h})}})})}
 const DAY_ORDER=[1,2,3,4,5,6,0];
 function daysLabel(d){if(!d||!d.length||d.length===7)return'Every day';const j=[...d].sort().join();if(j==='1,2,3,4,5')return'Weekdays';if(j==='0,6')return'Weekends';return DAY_ORDER.filter(x=>d.includes(x)).map(x=>WDS[x]).join(', ')}
 function toggleDaily(id,day=dkey()){
   const h=getHabit(id);if(!h)return;
+  if(h.step==null)h.step=habitScore(h).step;   // from before v88: it starts at the step it's on, unpaid
   const past=day!==dkey(),was=DayLog.habitDone(h,day);
   const r=was?DayLog.revoke(DayLog.find('daily',h.id,day),{feedback:false})
     :DayLog.record('daily',{habitId:h.id,title:`Did ${h.name}`},day,{feedback:false});
   if(!r.entry)return;
-  if(was){r.events.push({type:'action',msg:past?`${h.name}: ${fmtDay(day)} unticked`:`Unticked ${h.name}`,label:'Undo',undo:()=>DayLog.restore(r.undo)})}
+  const steps=climb(h);
+  if(was){r.events.push({type:'action',msg:past?`${h.name}: ${fmtDay(day)} unticked`:`Unticked ${h.name}`,label:'Undo',undo:()=>{const x=DayLog.restore(r.undo);x.events.push(...climb(h));return x}})}
   else{vibrate(15);
     if(past)r.events.push({type:'toast',msg:`${h.emoji} ${h.name} ticked for ${fmtDay(day)} · +${DAILY_XP} XP`});
-    else{const due=S.habits.filter(x=>habitDue(x,day)),st=habitStreak(h);
+    else{const due=S.habits.filter(x=>habitDue(x,day));
       if(due.length>1&&due.every(x=>DayLog.habitDone(x,day)))r.events.push({type:'celebrate',big:'ALL DONE',sub:`Every habit for today · +${DAILY_XP} XP`,delay:200});
-      else r.events.push({type:'toast',msg:`${h.emoji} ${h.name} · +${DAILY_XP} XP · +${DAILY_GOLD} 🪙${st>1?` · 🔥 ${st}`:''}`})}}
-  presentDayLog(r)}
+      else r.events.push({type:'toast',msg:`${h.emoji} ${h.name} · +${DAILY_XP} XP · +${DAILY_GOLD} 🪙 · ${habitScore(h).text}`})}}
+  r.events.push(...steps);presentDayLog(r)}
 function deleteDaily(h){const at=S.habits.indexOf(h);if(at<0)return;S.habits.splice(at,1);save();closeComposer(false);render();
   toastAction(`Deleted ${h.name}`,'Undo',()=>{if(getHabit(h.id))return;S.habits.splice(Math.min(at,S.habits.length),0,h);save();render();toast(`Restored ${h.name}`)})}
-function applyPenalties(){
-  const y=addDays(dkey(),-1);let lost=0,days=0;
-  for(const sk of S.skills){
-    let d=addDays(sk.penalizedThrough||sk.createdAt,1);
-    while(d<=y){
-      if(!DayLog.skillDone(sk.id,d)){const p=Math.min(S.settings.penalty,S.gold);lost+=p;days++;
-        DayLog.record('penalty',{skillId:sk.id,gold:-p,title:`Missed ${sk.name}`},d,{feedback:false})}
-      d=addDays(d,1)}
-    if(!sk.penalizedThrough||sk.penalizedThrough<y)sk.penalizedThrough=y;
-  }
-  if(days){save();setTimeout(()=>toast(`${days} skill day${days>1?'s':''} with no time logged · −${lost} 🪙`,true),600)}
-}
-
 /* ---------- feedback ---------- */
 function toast(msg,bad){const t=document.createElement('div');t.className='toast'+(bad?' bad':'');t.textContent=msg;$('#toasts').appendChild(t);setTimeout(()=>{t.style.transition='opacity .4s';t.style.opacity=0;setTimeout(()=>t.remove(),400)},2400)}
 function showCeleb(big,sub){const c=document.createElement('div');c.className='celebrate';c.innerHTML=`<div><div class="big">${esc(big)}</div><div class="sub">${esc(sub)}</div></div>`;document.body.appendChild(c);beep([523,659,784,1046]);vibrate([30,40,60]);setTimeout(()=>{c.style.transition='opacity .5s';c.style.opacity=0;setTimeout(()=>c.remove(),500)},2200)}
@@ -725,7 +736,7 @@ setInterval(()=>{const t=S.timer;if(t&&t.running&&t.mode!=='stopwatch'&&elapsed(
   newDay()},250);
 // A new day began: close yesterday, and move the Calendar along if it was on today.
 function newDay(){if(dkey()===UI.today)return;Clock.check();const k=dkey();if(k===UI.today)return;
-  if(UI.calDate===UI.today){UI.calDate=k;UI.cvTop=null}UI.today=k;applyPenalties();render()}
+  if(UI.calDate===UI.today){UI.calDate=k;UI.cvTop=null}UI.today=k;render()}
 // The device's time zone changed, or another one was picked (clock.js).
 Clock.onchange=()=>{newDay();lastSched='';render();schedulePushSync()};
 /* Phone apps: the running timer outside the app (iPhone Lock Screen + Dynamic Island Live Activity, Android
@@ -829,7 +840,7 @@ function measureBars(){const h=$('#hdr'),t=$('#tabs'),r=document.documentElement
 if(window.ResizeObserver){const ro=new ResizeObserver(measureBars);ro.observe($('#hdr'));ro.observe($('#tabs'))}
 window.addEventListener('resize',measureBars);
 // The ☰ menu (phones and tablets): Progress, Shop and Settings as big rows, and your level and gold at the bottom.
-const MENU_SUB={skills:'Hours and ranks for what you’re learning',pet:'Feed, play and see your focus stars',progress:'Stats, chains and radar',shop:'Spend your gold on personal rewards',settings:'Sound, alarms, reminders, account'};
+const MENU_SUB={skills:'Hours and ranks for what you’re learning',pet:'Feed, play and see your focus stars',progress:'Stats, good days and radar',shop:'Spend your gold on personal rewards',settings:'Sound, alarms, reminders, account'};
 function openMenu(){const w=document.createElement('div');w.className='drawer-wrap';opened(w);const li=levelInfo(S.xp),row=(k,act,label,on)=>`<button class="dr-item${on?' on':''}" data-act="${act}"${act==='tab'?` data-v="${k}"`:''}>${IC[k==='settings'?'gear':k]}<span class="dr-t"><b>${label}</b><small>${MENU_SUB[k]}</small></span></button>`;
   w.innerHTML=`<div class="drawer-bd"></div><nav class="drawer" aria-label="Menu" tabindex="-1"><button type="button" class="brand drawer-brand" data-act="tab" data-v="home" aria-label="XP Life: go to Home"><i>✦</i>XP Life</button>
     <div class="dr-items">${MENU.filter(k=>k!=='pet'||petUnlocked()).map(k=>row(k,'tab',PAGES[k],UI.view===k)).join('')}${row('settings','settings','Settings',false)}</div>
@@ -841,16 +852,16 @@ function openMenu(){const w=document.createElement('div');w.className='drawer-wr
 const INFO={
   ranks:()=>['How ranks work',`<div class="muted fs-82">Rank tiers: total hours on a skill · +6% XP per rank</div>
     <div class="tiers">${TIERS.map((t,i)=>`<div class="tier" style="--rc:${t[1]}"><b>${t[0]}</b><span>${fmtNum(RANK_T[Math.min(33,i*3)])}h</span></div>`).join('')}</div>
-    <p class="muted fs-85 lh-145">Each tier has ranks 1, 2 and 3. To move up from a 3 rank you also finish that tier's ⚑ Ascension quest, a big goal you write yourself. Rookie 1 is where every skill starts; Legend takes 10,000 hours. Log time on a skill each day to keep its 🔗 chain going. A day with no time logged costs ${S.settings.penalty} 🪙 per skill (change it in Settings).</p>`],
+    <p class="muted fs-85 lh-145">Each tier has ranks 1, 2 and 3. To move up from a 3 rank you also finish that tier's ⚑ Ascension quest, a big goal you write yourself. Rookie 1 is where every skill starts; Legend takes 10,000 hours.</p>`],
   goals:()=>['How goals work',`<p class="muted fs-85 lh-145">${GOALS_TXT()}</p>`],
   radar:()=>['Radar and attributes','<p class="muted fs-85 lh-145">The Skills radar shows the hours logged on each skill. Attributes (like Strength or Creativity) grow with the hours of every skill tagged with them: tap an attribute to choose its skills. Pop out keeps the attribute radar floating over the app.</p>']};
-const GOALS_TXT=()=>`Each goal is a tree of skills linked to the skills on your Skills page. Hours you log on a skill count toward its tree skills. Completing a skill pays ${TREE_XP} XP and ${TREE_GOLD} 🪙 per hour and unlocks the skills below it, and finishing every skill achieves the goal for a bonus. Tap ✓ on days you work on a goal to keep its chain going (+${HABIT_XP} XP).`;
+const GOALS_TXT=()=>`Each goal is a tree of skills linked to the skills on your Skills page. Hours you log on a skill count toward its tree skills. Completing a skill pays ${TREE_XP} XP and ${TREE_GOLD} 🪙 per hour and unlocks the skills below it, and finishing every skill achieves the goal for a bonus. Tap ✓ on days you work on a goal (+${HABIT_XP} XP).`;
 function infoSheet(k){const f=INFO[k];if(!f)return;const[t,h]=f();sheet(`<h3>${t}</h3>${h}<div class="acts"><button type="button" class="btn" data-close>Got it</button></div>`)}
 const PX_PLAY='<svg class="pxg" viewBox="0 0 6 7" width="12" height="14" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="0" width="1" height="7" fill="currentColor"/><rect x="2" y="1" width="1" height="5" fill="currentColor"/><rect x="3" y="2" width="1" height="3" fill="currentColor"/><rect x="4" y="3" width="1" height="1" fill="currentColor"/></svg>';
 const PX_STOP='<svg class="pxg" viewBox="0 0 5 5" width="10" height="10" shape-rendering="crispEdges" aria-hidden="true"><rect width="5" height="5" fill="currentColor"/></svg>';
-function habitRow(h,today,due){if(isSlot('d:ed:'+h.id))return slotHTML('d:ed:'+h.id);const d=due&&habitDone(h,today),st=habitStreak(h);
+function habitRow(h,today,due){if(isSlot('d:ed:'+h.id))return slotHTML('d:ed:'+h.id);const d=due&&habitDone(h,today),sc=habitScore(h);
   return`<div class="hrow${d?' done':''}${due?'':' later'}${glow(h.id)}" data-act="daily-edit" data-id="${h.id}" title="Edit ${esc(h.name)}"><span class="hr-ic">${esc(h.emoji)}</span><span class="hr-main"><b role="button" tabindex="0" aria-label="Edit ${esc(h.name)}">${esc(h.name)}</b>${habitStrip(h,today)}</span>
-    ${due?`${h.remind!=null&&!d?`<span class="hr-days">⏰ ${fmtT(h.remind)}</span>`:''}${st>1?`<span class="hr-st" title="${st}-day streak">🔥 ${st}</span>`:''}<button type="button" class="hcheck${d?' on':''}" data-act="daily" data-id="${h.id}" aria-pressed="${d}" aria-label="${d?'Undo':'Tick off'} ${esc(h.name)}">✓</button>`:`<span class="hr-days">${daysLabel(h.days)}</span>`}</div>`}
+    ${due?`${h.remind!=null&&!d?`<span class="hr-days">⏰ ${fmtT(h.remind)}</span>`:''}${sc.n?`<span class="hr-st" title="${scoreWords(sc)} in the last ${SCORE_DAYS} days">${sc.text}</span>`:''}<button type="button" class="hcheck${d?' on':''}" data-act="daily" data-id="${h.id}" aria-pressed="${d}" aria-label="${d?'Undo':'Tick off'} ${esc(h.name)}">✓</button>`:`<span class="hr-days">${daysLabel(h.days)}</span>`}</div>`}
 function vHome(){
   const li=levelInfo(S.xp),today=dkey(),hs=S.habits||[];
   const totalMin=S.skills.reduce((a,s)=>a+s.minutes,0),due=hs.filter(h=>habitDue(h,today)),later=hs.filter(h=>!habitDue(h,today)),doneH=due.filter(h=>habitDone(h,today)).length;
@@ -1327,46 +1338,12 @@ function petReminders(now,add){const p=S.pet,st=PS();if(!petAlive(p)||!p.hatched
   if(!p.poop){const at=after(6*HR-p.poopT);if(at)add(at+2*HR,`💩 ${p.name} needs cleaning`,'Tap the poop in the pet room.','pet-poop','./?v=pet')}
   const left=petDaysLeft(p),t0=dkey();if(left!=null&&left<=2)add(remindAt(t0,19*60),`⚠️ ${p.name} needs you`,`${left<=1?'Last day':`${left} days left`}: do a 5-minute focus round today to keep ${p.name} safe.`,'pet-miss-'+t0,'./?v=home')}
 
-/* ---------- chains (don't break the chain) ---------- */
-const MILESTONES=[3,7,14,30,50,100,365];
-function chainStart(sk){const first=DayLog.firstSkillDay(sk.id);return first&&first<sk.createdAt?first:sk.createdAt}
-// A chain subject has done(day), created (date), start() (first day to scan) and optionally due(day).
-// Skills and goals are due every day; daily habits skip their days off.
-const skillChain=sk=>({done:k=>doneOn(sk.id,k),created:sk.createdAt,start:()=>chainStart(sk)});
-const dailyChain=h=>({done:k=>habitDone(h,k),due:k=>habitDue(h,k),created:h.createdAt,start:()=>h.createdAt});
-const isDue=(c,k)=>!c.due||c.due(k);
-// streak: scheduled days done in a row; days off don't count, and an unticked today doesn't break it
-function chainCalc(c){const t=dkey(),start=c.start();let best=0,run=0;
-  for(let d=start;d<=t;d=addDays(d,1)){if(!isDue(c,d))continue;if(c.done(d)){run++;if(run>best)best=run}else if(d!==t)run=0}
-  let d=t,cur=0;if(!c.done(d))d=addDays(d,-1);
-  while(d>=start){if(!isDue(c,d)){d=addDays(d,-1);continue}if(!c.done(d))break;cur++;d=addDays(d,-1)}
-  return{current:cur,best:Math.max(best,cur)}}
-// the last n due days: done, missed and the completion rate (an unticked today isn't counted yet)
-function chainWindow(c,n=30){const t=dkey(),start=c.start();let due=0,done=0;const missed=[];
-  for(let i=0;i<n;i++){const k=addDays(t,-i);if(k<start)break;if(!isDue(c,k))continue;if(k===t&&!c.done(k))continue;due++;if(c.done(k))done++;else missed.push(k)}
-  return{due,done,missed,rate:due?Math.round(done/due*100):0}}
-function cDayState(c,k,t){
-  if(k>t)return'pre';
-  if(c.done(k))return'done';
-  if(c.due){if(k<c.created)return'pre';if(!c.due(k))return'off';return k===t?'today':'miss'}
-  if(k===t)return'today';if(k<=c.created)return'pre';return'miss'}
-function cStates(c,n=14,t=dkey()){const st=[];for(let i=n-1;i>=0;i--)st.push(cDayState(c,addDays(t,-i),t));return st}
-function cLinks(c,n=14){const st=cStates(c,n);
-  return`<div class="chain">${st.map((x,i)=>`<i class="lk ${x}${x==='done'&&st[i-1]==='done'?' jl':''}${x==='done'&&st[i+1]==='done'?' jr':''}"></i>`).join('')}</div>`}
-function cGrid(c){const t=dkey();let h='';for(let i=29;i>=0;i--){const k=addDays(t,-i);h+=`<i class="lk ${cDayState(c,k,t)}" title="${k}"></i>`}return`<div class="cgrid">${h}</div>`}
-function chainCheer(name,emoji,c,wasDone,prevBest){if(wasDone||!c.done(dkey()))return;const r=chainCalc(c),best=r.current>prevBest&&r.current>1;
-  setTimeout(()=>toast(`🔗 ${name} chain: ${r.current} day${r.current>1?'s':''}${best?'. New best!':". Don't break it!"}`),350);
-  if(MILESTONES.includes(r.current))setTimeout(()=>celebrate(`CHAIN ×${r.current}`,`${emoji} ${name}: ${r.current} days unbroken`),900)}
-// Habit versions (used across the app)
-function chainInfo(sid){const sk=getSkill(sid);return sk?chainCalc(skillChain(sk)):{current:0,best:0}}
-function chainLinks(sk,n=14){return cLinks(skillChain(sk),n)}
-function chainGrid(sk){return cGrid(skillChain(sk))}
-function afterChain(sid,wasDone,prevBest){const sk=getSkill(sid);if(sk)chainCheer(sk.name,sk.emoji,skillChain(sk),wasDone,prevBest)}
 /* goals: a day counts if you check the goal in, or do any of its linked habits */
 const goalSkillIds=tr=>[...new Set(tr.nodes.filter(n=>n.skillId).map(n=>n.skillId))];
 const goalChecked=(tr,k)=>DayLog.goalChecked(tr.id,k);
 function goalDoneOn(tr,k){return DayLog.goalWorked(tr.id,goalSkillIds(tr),k)}
-const goalChain=tr=>({done:k=>goalDoneOn(tr,k),created:tr.createdAt,start:()=>tr.createdAt});
+// minutes on these skills since Monday
+function weekMinutes(ids){const ws=weekStart(dkey());let m=0;for(const k in S.log)if(k>=ws)for(const e of S.log[k])if(e.type==='time'&&ids.includes(e.skillId))m+=e.minutes;return m}
 function toggleGoal(id){const tr=S.trees.find(x=>x.id===id);if(!tr)return;
   const e=DayLog.find('goalcheck',id,dkey());
   presentDayLog(e?DayLog.revoke(e):DayLog.record('goalcheck',{treeId:id,title:`Worked on ${tr.goal}`}))}
@@ -1374,7 +1351,7 @@ function toggleGoal(id){const tr=S.trees.find(x=>x.id===id);if(!tr)return;
 /* ---------- stats ---------- */
 function weekStart(k){return addDays(k,-((parseKey(k).getDay()+6)%7))}
 function rangeStats(from,to){return DayLog.tally(from,to)}
-// Progress: Overview (one summary card for a chosen period, the 30-day chart, chains, focus) and Radar.
+// Progress: Overview (one summary card for a chosen period, the 30-day chart, good and bad days, focus) and Radar.
 function progHead(){const tab=UI.progTab||'overview';
   return`<div class="sec-h"><h2>Progress</h2>${tab==='radar'?`<span class="row-g">${UI.radarMode==='attrs'?'<button class="btn sm ghost" data-act="radar-pop">⧉ Pop out</button>':''}<button type="button" class="icon-btn info-b" data-act="info" data-v="radar" aria-label="About the radar">ⓘ</button></span>`:''}</div>
   <div class="seg mb-12"><button class="${tab==='overview'?'on':''}" data-act="prog-tab" data-v="overview">Overview</button><button class="${tab==='radar'?'on':''}" data-act="prog-tab" data-v="radar">Radar</button></div>`}
@@ -1394,18 +1371,15 @@ function vStats(){
       <rect x="${x+3}" y="${H-22-h}" width="${bw-6}" height="${h}" rx="4" fill="${cnt[i]?'url(#sbg)':'rgba(var(--tint),.1)'}"/>
       ${cnt[i]?`<text x="${x+bw/2}" y="${H-27-h}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">${cnt[i]}</text>`:''}
       ${i%7===1||i===29?`<text x="${x+bw/2}" y="${H-5}" text-anchor="${i===29?'end':'middle'}" font-size="11" fill="var(--muted)">${i===29?'Today':parseKey(k).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</text>`:''}</g>`}).join('');
-  const chains=S.skills.map(sk=>{const c=skillChain(sk),r=chainCalc(c),w=chainWindow(c);
-    return`<div class="srow"><span class="sk-emoji sm" style="background:${sk.color}2e">${esc(sk.emoji)}</span><div class="grow minw-0"><b>${esc(sk.name)}</b>${chainLinks(sk)}</div>
-      <div class="v"><b>🔗 ${r.current}</b><br><span class="faint">best ${r.best} · ${w.rate}%</span></div></div>`}).join('');
-  const hchains=(S.habits||[]).map(h=>`<button type="button" class="srow hl-open" data-act="daily-log" data-id="${h.id}" title="See the log"><span class="sk-emoji sm">${esc(h.emoji)}</span><div class="grow minw-0"><b>${esc(h.name)}</b><div class="faint fs-75">${daysLabel(h.days)}</div></div>
-      <div class="v"><b>🔥 ${habitStreak(h)}</b><br><span class="faint">${habitRate(h)}% · 30 days</span></div></button>`).join('');
+  const scores=(S.habits||[]).map(h=>{const d=habitScore(h);return`<button type="button" class="srow hl-open" data-act="daily-log" data-id="${h.id}" title="See the log"><span class="sk-emoji sm">${esc(h.emoji)}</span><div class="grow minw-0"><b>${esc(h.name)}</b>${d.n?goodBadBar(d):`<div class="faint fs-75">${daysLabel(h.days)}</div>`}</div>
+      <div class="v"><b>${d.n?d.text:'–'}</b><br><span class="faint">${d.n?`${d.good} good · ${d.bad.length} bad`:'no days yet'}</span></div></button>`}).join('');
   const wk={};for(const k in S.log)if(k>=ws&&k<=t)for(const e of DayLog.entries(k))if(e.type==='time')wk[e.skillId]=(wk[e.skillId]||0)+e.minutes;
   const top=S.skills.map(sk=>({sk,m:wk[sk.id]||0})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m),tm=Math.max(1,...top.map(x=>x.m));
   return`${head}${sum}
   <div class="prog-g"><section><div class="sec-h"><h2>Quests · last 30 days</h2></div>
   <div class="card chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Quests completed per day"><defs><linearGradient id="sbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6bd6"/><stop offset="1" stop-color="#8b4dff"/></linearGradient></defs>${bars}</svg></div>
-  </section><section><div class="sec-h"><h2>Don't break the chain</h2></div>
-  <div class="card card-list">${hchains?`<div class="grp">Habits</div>${hchains}`:''}${chains?`${hchains?'<div class="grp">Skills</div>':''}${chains}`:''}${!hchains&&!chains?'<div class="empty">Add a habit or a skill to start a streak.</div>':''}</div>
+  </section><section><div class="sec-h"><h2>Good and bad days</h2><span class="faint fs-78 nowrap">last ${SCORE_DAYS} days</span></div>
+  <div class="card card-list">${scores||'<div class="empty">Add a habit on Home to start stacking good days.</div>'}</div>
   </section>${top.length?`<section><div class="sec-h"><h2>Focus this week</h2></div>
   <div class="card">${top.map(x=>`<div class="hb"><span>${esc(x.sk.emoji)} ${esc(x.sk.name)}</span><div class="bar"><i style="width:${x.m/tm*100}%;background:${x.sk.color}"></i></div><b>${fmtH(x.m)}</b></div>`).join('')}</div></section>`:''}</div>`;
 }
@@ -1635,13 +1609,13 @@ function checkTrees(opts={}){const evs=[];let changed=false,loop=true,opened=[];
   presentEvents(evs);return changed}
 const nextNode=tr=>tr.nodes.find(n=>nodeState(n)==='active')||null;
 function vTree(){const tr=S.trees.find(x=>x.id===UI.treeId);if(tr)return treeView(tr);UI.treeId=null;const today=dkey();
-  const cards=S.trees.map(t=>{if(isSlot('g:ed:'+t.id))return slotHTML('g:ed:'+t.id);const st=treeStats(t),c=goalChain(t),checked=goalChecked(t,today),part=!checked&&c.done(today),nx=nextNode(t);
-    const open=!!(UI.openHeat&&UI.openHeat[t.id]),cn=chainCalc(c).current;
+  const cards=S.trees.map(t=>{if(isSlot('g:ed:'+t.id))return slotHTML('g:ed:'+t.id);const st=treeStats(t),checked=goalChecked(t,today),part=!checked&&goalDoneOn(t,today),nx=nextNode(t);
+    const open=!!(UI.openHeat&&UI.openHeat[t.id]);
     return`<div class="card skill goal${glow(t.id)}" data-act="tg-open" data-id="${t.id}">
       <div class="sk-emoji" style="background:${t.color}2e">${esc(t.emoji)}</div>
       <div class="sk-main"><div class="sk-top"><b role="button" tabindex="0" aria-label="Open ${esc(t.goal)}">${esc(t.goal)}</b></div>
         <div class="bar"><i style="width:${(st.pct*100).toFixed(1)}%;background:linear-gradient(90deg,${t.color},${t.color}bb)"></i></div>
-        <div class="sk-meta">${t.doneAt?`🏆 Achieved ${fmtDay(t.doneAt)} · ${fmtH(st.H*60)}`:`${st.done}/${st.n} skills · ${fmtH(st.got*60)} of ${fmtH(st.H*60)}${nx?` · next: ${esc(nx.name)}`:''}`}${cn?` · 🔗 ${cn}`:''}</div></div>
+        <div class="sk-meta">${t.doneAt?`🏆 Achieved ${fmtDay(t.doneAt)} · ${fmtH(st.H*60)}`:`${st.done}/${st.n} skills · ${fmtH(st.got*60)} of ${fmtH(st.H*60)}${nx?` · next: ${esc(nx.name)}`:''}`}</div></div>
       <button class="check ${checked?'on':part?'part':''}" data-act="goal-check" data-id="${t.id}" aria-label="Check in today for ${esc(t.goal)}">✓</button>
       <button type="button" class="hm-toggle${open?' open':''}" data-act="heat" data-id="${t.id}" aria-expanded="${open}"><span>Activity</span><i aria-hidden="true">⌄</i></button>
       ${open?goalHeatmap(t):''}</div>`}).join('');
@@ -1657,12 +1631,11 @@ function goalHeatmap(tr){const t=dkey(),ids=goalSkillIds(tr),start=addDays(weekS
     cols+=`<div class="hm-col">${cells}</div>`}
   return`<div class="hm"><div class="hm-months">${months}</div><div class="hm-body"><div class="hm-days"><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span></span></div><div class="hm-grid">${cols}</div></div>
     <div class="hm-foot"><span>${fmtH(total)} in 12 weeks · ${active} active day${active===1?'':'s'}</span><span class="hm-legend">Less<i class="h0"></i><i class="h1"></i><i class="h2"></i><i class="h3"></i><i class="h4"></i>More</span></div></div>`}
-function goalSheet(tr){const st=treeStats(tr),c=goalChain(tr),cc=chainCalc(c),act=tr.nodes.filter(n=>nodeState(n)==='active');let pick=act.find(n=>n.id===UI.goalPick)||act[0]||null;
+function goalSheet(tr){const st=treeStats(tr),act=tr.nodes.filter(n=>nodeState(n)==='active');let pick=act.find(n=>n.id===UI.goalPick)||act[0]||null;
   sheet(`<div class="row-g"><div class="sk-emoji" style="background:${tr.color}2e">${esc(tr.emoji)}</div><div class="minw-0"><h3 class="break-word">${esc(tr.goal)}</h3><span class="muted fs-82">${tr.doneAt?`🏆 Achieved ${fmtDay(tr.doneAt)}`:`${Math.round(st.pct*100)}% complete`}</span></div></div>${tr.desc?`<div class="desc-t">${esc(tr.desc)}</div>`:''}
-    <div class="stats mt-16"><div><b>${st.done}/${st.n}</b><span>skills done</span></div><div><b>${fmtH(st.got*60)}</b><span>of ${fmtH(st.H*60)}</span></div><div><b>🔗 ${cc.current}</b><span>chain · best ${cc.best}</span></div></div>
+    <div class="stats mt-16"><div><b>${st.done}/${st.n}</b><span>skills done</span></div><div><b>${fmtH(st.got*60)}</b><span>of ${fmtH(st.H*60)}</span></div><div><b>${fmtH(weekMinutes(goalSkillIds(tr)))}</b><span>this week</span></div></div>
     <div class="bar mt-14"><i style="width:${st.pct*100}%;background:linear-gradient(90deg,${tr.color},${tr.color}bb)"></i></div>
     ${(left=>left?`<div class="faint fs-76 mt-8">${left} XP still to earn from skills, plus a bonus for completing the goal</div>`:'')(tr.nodes.filter(n=>!n.doneAt).reduce((a,n)=>a+Math.round(TREE_XP*n.hours),0))}
-    <label class="f">Last 30 days: don't break the chain</label>${cGrid(c)}
     ${act.length?`<label class="f">Work on</label><div class="chips" id="gpick">${act.map(n=>`<button type="button" class="chip ${pick&&n.id===pick.id?'on':''}" data-n="${n.id}">${esc(n.emoji)} ${esc(n.name)}</button>`).join('')}</div>
     <label class="f">Log time manually (minutes)</label><div class="row-g"><input type="number" name="min" min="1" max="1440" placeholder="30" inputmode="numeric"><button class="btn" value="log">Log</button></div>`
     :`<div class="faint fs-82 mt-12">${tr.doneAt?'Every skill in this goal is complete.':tr.nodes.length?'No skills are unlocked right now.':'No skills yet. Open the tree and tap + to add one.'}</div>`}
@@ -2185,7 +2158,7 @@ const CMP={
     reset(c){c.emoji='';c.color=COLORS[S.skills.length%COLORS.length];c.attrs=[]},
     commit(c,name){const emoji=c.emoji||'✨';let s=c.item;
       if(s)Object.assign(s,{name,emoji,color:c.color,attrs:[...c.attrs]});
-      else{const t=dkey();s={id:uid(),name,emoji,color:c.color,minutes:0,createdAt:t,penalizedThrough:t,attrs:[...c.attrs],asc:{}};S.skills.push(s);flash(s.id);toast(`🔗 Day 1 of your ${name} chain starts today`)}
+      else{const t=dkey();s={id:uid(),name,emoji,color:c.color,minutes:0,createdAt:t,penalizedThrough:t,attrs:[...c.attrs],asc:{}};S.skills.push(s);flash(s.id);toast(`${emoji} ${name} added to your skills`)}
       setOpt(s,'desc',c.desc.trim());return s},
     del:c=>deleteHabit(c.item),delLabel:()=>'Delete skill'},
   daily:{noun:'habit',max:60,keep:60,ph:()=>'Daily habit, e.g. Take vitamins or Stretch',chips:()=>['icon','days','remind'],autoIcon:()=>'✅',
@@ -2375,7 +2348,7 @@ function menuHTML(c,k){const v=cmpVals(c);
       return mi('none','<i>🔕</i>','No reminder','',c.base.remind==null)+`<div class="mn-list rem-list">${ts.map(m=>mi(String(m),'<i>⏰</i>',fmtT(m),'',c.base.remind===m)).join('')}</div><div class="mn-foot">A notification at this time if the habit isn't ticked yet. Turn notifications on in Settings → Reminders.</div>`}
     case'days':{const d=c.base.days&&c.base.days.length?c.base.days:[0,1,2,3,4,5,6],j=[...d].sort().join();
       return mi('all','<i>🗓️</i>','Every day','',d.length===7)+mi('wkd','<i>💼</i>','Weekdays','Mon–Fri',j==='1,2,3,4,5')+mi('wke','<i>🛋️</i>','Weekends','Sat, Sun',j==='0,6')+
-        `<div class="mn-sep"></div><div class="dayts">${DAY_ORDER.map(x=>`<button type="button" class="dayt${d.includes(x)?' on':''}" data-d="${x}" aria-pressed="${d.includes(x)}">${WDS[x].slice(0,2)}</button>`).join('')}</div><div class="mn-foot">The habit shows, and counts for its streak, only on these days.</div>`}
+        `<div class="mn-sep"></div><div class="dayts">${DAY_ORDER.map(x=>`<button type="button" class="dayt${d.includes(x)?' on':''}" data-d="${x}" aria-pressed="${d.includes(x)}">${WDS[x].slice(0,2)}</button>`).join('')}</div><div class="mn-foot">The habit shows, and counts as a good or bad day, only on these days.</div>`}
     case'attrs':return S.attributes.length?S.attributes.map(a=>mi(a.id,`<i>${esc(a.emoji)}</i>`,esc(a.name),'',c.attrs.includes(a.id))).join('')+'<div class="mn-foot">Tick every attribute this habit trains.</div>':'<div class="mn-foot">No attributes yet. Add some on the Radar page.</div>';
     case'link':return S.skills.map(s=>mi(s.id,`<i>${esc(s.emoji)}</i>`,esc(s.name),'',s.id===c.skillId)).join('')+'<div class="mn-foot">Hours you log on this skill count toward this tree skill.</div>';
     case'hours':return`<div class="hstep"><button type="button" data-h="-1" aria-label="Fewer hours">−</button><input type="number" class="mn-h" min="0.5" max="10000" step="0.5" value="${v.hours}" inputmode="decimal" aria-label="Hours needed"><button type="button" data-h="1" aria-label="More hours">+</button></div>
@@ -2700,12 +2673,11 @@ function bindIconField(f,o={}){const btn=f.querySelector('[data-pick-icon]');if(
 function bindSwatches(f){f.querySelector('.swatches').addEventListener('click',e=>{const c=e.target.dataset.c;if(!c)return;f.elements.color.value=c;f.querySelectorAll('.swatches button').forEach(b=>b.classList.toggle('on',b.dataset.c===c));const ic=f.querySelector('.icon-field');if(ic)ic.style.setProperty('--ic',c+'2e')})}
 function bindChips(f,field){const box=f.querySelector('#atchips');box&&box.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;b.classList.toggle('on');f.elements[field].value=[...box.querySelectorAll('.chip.on')].map(x=>x.dataset.a).join(',')})}
 function skillSheet(s){ascOf(s);
-  const r=rankInfo(s),c=chainInfo(s.id);
+  const r=rankInfo(s);
   sheet(`<div class="row-g"><div class="sk-emoji" style="background:${s.color}2e">${esc(s.emoji)}</div><div><h3>${esc(s.name)}</h3><span class="rank" style="--rc:${r.c}">${r.name} · ×${r.mult} XP</span></div></div>${s.desc?`<div class="desc-t">${esc(s.desc)}</div>`:''}
-    <div class="stats mt-16"><div><b>${fmtH(s.minutes)}</b><span>logged</span></div><div><b>🔗 ${c.current}</b><span>chain · best ${c.best}</span></div><div><b>${r.gated?'⚑':r.next?fmtLeft(r.left):'—'}</b><span>${r.gated?'quest ready':r.next?'to '+r.next.name:'max rank'}</span></div></div>
+    <div class="stats mt-16"><div><b>${fmtH(s.minutes)}</b><span>logged</span></div><div><b>${fmtH(weekMinutes([s.id]))}</b><span>this week</span></div><div><b>${r.gated?'⚑':r.next?fmtLeft(r.left):'—'}</b><span>${r.gated?'quest ready':r.next?'to '+r.next.name:'max rank'}</span></div></div>
     <div class="bar mt-14${r.gated?' full':''}"><i style="width:${r.pct*100}%;background:linear-gradient(90deg,${r.c},${r.next?r.next.c:r.c})"></i></div>
     <div class="qwrap">${questHTML(s,r)}</div>
-    <label class="f">Last 30 days: don't break the chain</label>${chainGrid(s)}
     <label class="f">Log time manually (minutes)</label>
     <div class="row-g"><input type="number" name="min" min="1" max="1440" placeholder="30" inputmode="numeric"><button class="btn" value="log">Log</button></div>
     <label class="f">History</label><div class="entries slog" data-sid="${s.id}">${skillLogHTML(s.id)}</div>
@@ -2757,7 +2729,6 @@ function settingsSheet(){
     <button type="button" class="btn sm ghost mt-8" data-x="claim">Use this progress on all devices</button>
     <label class="f">Theme</label><div class="th-grid" role="group" aria-label="Colour theme">${themeTiles(THEME_ON||'xp')}</div>
     <div class="faint fs-80 mt-6">Focus and break lengths are set on the timer on Home.</div>
-    <label class="f">Gold lost per skill day with no time logged</label><input type="number" name="penalty" value="${st.penalty}" min="0" max="1000">
     ${NATIVE&&NATIVE.live?`<label class="f">${NATIVE.platform==='ios'?'Lock Screen timer':'Timer in notifications'}</label><div class="rem">
       <div class="rem-row"><span id="live-status" class="fs-80">Checking…</span><button type="button" class="btn sm ghost" data-x="livetest">Test</button></div>
       <div class="faint fs-78" id="live-note">${esc(UI.live?UI.live.text:NATIVE.platform==='ios'?'Start a timer and lock your phone to see it on the Lock Screen and in the Dynamic Island.':'Start a timer to see it in your notifications and on the lock screen.')}</div></div>`:''}
@@ -2793,7 +2764,7 @@ function settingsSheet(){
     ${NATIVE?`<div class="faint fs-75 mt-6 t-center">XP Life app ${esc(String(NATIVE.build||''))} · ${esc(NATIVE.platform)}</div>`:`<div class="faint fs-75 mt-6 t-center">Want XP Life as an app on Android, iPhone, Windows or Linux? <a href="download.html" target="_blank" rel="noopener">Get the app</a></div>`}`,
   (fd,sub)=>{if(sub&&sub.value==='reset'){if(!confirm('Erase ALL progress, skills, quests and rewards, on all your devices? This device keeps a copy you can restore in Settings.'))return false;replaceAll(defaultState());render();return}
     const n=(k,lo,hi,d)=>Math.min(hi,Math.max(lo,Math.round(Number(fd.get(k)))||d));
-    st.penalty=Math.min(1000,Math.max(0,Math.round(Number(fd.get('penalty'))||0)));st.sound=fd.get('sound')==='1';stopAlarm();
+    st.sound=fd.get('sound')==='1';stopAlarm();
     st.alarmWork=fd.get('aw')||'arcade';st.alarmBreak=fd.get('ab')||'chime';st.volume=Math.max(0,Math.min(100,Math.round(Number(fd.get('vol')))));
     if(fd.get('pdie')!=null){petSim();st.pet={...PS(),strict:fd.get('pfm')==='1',die:+fd.get('pdie')||0,bed:+fd.get('pbed'),wake:+fd.get('pwake'),remind:fd.get('prem')==='1',paused:fd.get('ppause')==='1'}}
     st.remind={...st.remind,blocks:fd.get('rblk')||'0',quests:fd.get('rq')||'off',timer:fd.get('rt')!=='0'};lastSched='';
@@ -2971,7 +2942,6 @@ window.addEventListener('offline',()=>{if(SY.uid)setSync('offline')});
 
 /* ---------- boot ---------- */
 applyTheme();drawSky();
-applyPenalties();
 checkTrees();
 UI.booted=true;   // from now on, newly opened skills get a 🔓 toast
 render();

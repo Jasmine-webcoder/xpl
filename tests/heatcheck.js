@@ -8,14 +8,14 @@ await p.evaluate(()=>{const t=dkey(),d=n=>addDays(t,-n);
   S.trees=[{id:'t1',goal:'Become a guitarist',emoji:'🎸',color:'#a66bff',createdAt:d(70),doneAt:null,nodes:[{id:'a',name:'Basics',emoji:'🎼',skillId:'g1',hours:500,parentId:null,unlockedAt:d(70),startMin:0,doneAt:null}]}];
   UI.view='tree';UI.treeId=null;UI.openHeat={};save();render()});
 await p.waitForTimeout(200);
-if(n==='p'){ok(await p.locator('.card.goal .chain').count()===0,'no chain strip on goal cards');
+if(n==='p'){
   await p.click('.hm-toggle');await p.waitForTimeout(150);ok(await p.evaluate(()=>UI.view==='tree'&&!UI.treeId)&&await p.locator('.hm i').count()>=84,'arrow expands heatmap without opening the tree');
   const lv=await p.$$eval('.hm-grid i',x=>x.map(e=>e.className));ok(['h1','h2','h3','h4'].every(c=>lv.includes(c))&&lv.includes('out'),'heatmap has all shades + blank days');
   ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'no overflow at 390px');}
 await p.screenshot({path:__dirname+`/heat-${n}.png`,fullPage:true});
 if(n==='p'){await p.click('.hm-toggle');await p.waitForTimeout(100);ok(await p.locator('.hm').count()===0,'collapses');
   await p.click('.card.goal .sk-main');await p.waitForTimeout(200);ok(await p.evaluate(()=>UI.treeId==='t1')&&await p.locator('#tboard').count()===1,'card opens the tree');
-  await p.click('[data-act=tg-more]').then(()=>p.waitForTimeout(150)).then(()=>p.click('.pop .mi[data-v=details]'));await p.waitForTimeout(300);ok(await p.locator('.sheet .cgrid').count()===1,'Details opens the sheet');
+  await p.click('[data-act=tg-more]').then(()=>p.waitForTimeout(150)).then(()=>p.click('.pop .mi[data-v=details]'));await p.waitForTimeout(300);ok(await p.locator('.sheet .stats').count()===1,'Details opens the sheet');
   await p.evaluate(()=>document.querySelectorAll('.backdrop').forEach(e=>e.remove()));
   // picker tabs
   await p.evaluate(()=>rewardForm());await p.click('.sheet .icon-field');await p.waitForSelector('.ep-e');await p.waitForTimeout(300);

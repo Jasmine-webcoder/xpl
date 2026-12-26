@@ -24,11 +24,11 @@ await p.click(`[data-act=daily][data-id="${vid}"]`);await wait(150);
 const x1=await p.evaluate(()=>[S.xp,S.gold]);ok(x1[0]-x0[0]===5&&x1[1]-x0[1]===1,'tick: +5 XP, +1 gold');
 ok(await p.locator('.hrow.done').count()===1&&(await p.textContent('.hr-count')).includes('1/1')&&(await p.textContent('.lvl-card')).includes('1/1'),'row marked done; counts 1/1');
 await p.click(`[data-act=daily][data-id="${vid}"]`);await wait(150);ok((await p.evaluate(()=>S.xp))===x0[0],'ticking again undoes it');
-// streak across days off: Gym due on its days, done on the last 3 scheduled days
-const st=await p.evaluate(()=>{const h=S.habits[1],t=dkey();h.createdAt=addDays(t,-40);let k=addDays(t,-1),n=0;while(n<3){if(habitDue(h,k)){addLog({type:'daily',habitId:h.id,xp:5,gold:1,title:'x'},k);n++}k=addDays(k,-1)}return habitStreak(h)});
-ok(st===3,'streak counts scheduled days only ('+st+')');
+// good and bad days skip days off: Gym due on its days, done on the last 3 scheduled days
+const st=await p.evaluate(()=>{const h=S.habits[1],t=dkey();h.createdAt=addDays(t,-40);let k=addDays(t,-1),n=0;while(n<3){if(habitDue(h,k)){addLog({type:'daily',habitId:h.id,xp:5,gold:1,title:'x'},k);n++}k=addDays(k,-1)}const d=habitDays(h);return[d.good,d.n,Array.from({length:30},(_,i)=>addDays(t,-i)).filter(k=>habitDue(h,k)&&(k!==t||habitDone(h,k))).length]});
+ok(st[0]===3&&st[1]===st[2]&&st[1]<25,'good and bad days count scheduled days only ('+st+')');
 // no penalty for habits
-const g0=await p.evaluate(()=>{S.habits[0].createdAt=addDays(dkey(),-5);const g=S.gold;applyPenalties();return S.gold-g});ok(g0===0,'missed habit days cost no gold');
+const g0=await p.evaluate(()=>{S.habits[0].createdAt=addDays(dkey(),-5);const g=S.gold;S.skills[0].penalizedThrough=S.skills[0].createdAt=addDays(dkey(),-9);migrate();newDay();return S.gold-g});ok(g0===0,'missed habit and skill days cost no gold');
 // all done
 await p.click(`[data-act=daily][data-id="${vid}"]`);await wait(400);
 await p.evaluate(()=>{S.habits.push({id:'hm',name:'Meditate',emoji:'🧘',createdAt:dkey()});save();render()});await p.click('[data-act=daily][data-id="hm"]');await wait(500);
@@ -45,7 +45,7 @@ ok(await p.locator('.card.skill .check.play').count()===1&&await p.locator('.car
 await p.click('[data-act=skill-play][data-id=sk]');await wait(150);ok(await p.evaluate(()=>S.timer.running&&S.timer.skillId==='sk'),'▶ starts the timer on that skill');
 await p.evaluate(()=>timerReset());
 // progress + day log
-await p.evaluate(()=>{UI.view='progress';UI.statP='today';render()});ok((await p.textContent('.card-list')).includes('Habits')&&(await p.textContent('.card-list')).includes('🔥'),'Progress lists habit streaks');
+await p.evaluate(()=>{UI.view='progress';UI.statP='today';render()});ok(/\d+ good · \d+ bad/.test(await p.textContent('.card-list')),'Progress lists good and bad days');
 ok(+(await p.textContent('.psum-g div:nth-child(2) b'))===2,'Progress counts today\'s habit ticks');
 await p.evaluate(()=>{UI.view='cal';render();dayLogSheet(dkey())});ok((await p.textContent('.sheet .daylog')).includes('Did Take vitamins'),'day log shows habit ticks');
 await p.evaluate(()=>document.querySelectorAll('.backdrop').forEach(e=>e.remove()));
