@@ -4,7 +4,8 @@ const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));const sp=__dirname;
 (async()=>{const b=await chromium.launch(),srv=await H.serve(),errs=[];
   for(const ph of [false,true]){const tag=ph?'phone':'desktop';
-    const p=await H.device(b,H.makeDB(),ph?{errs,signedIn:true,w:390,h:844,touch:true,scale:2}:{errs,signedIn:true,w:1280,h:860});await p.goto(H.URL);await wait(900);
+    const p=await H.device(b,H.makeDB(),ph?{errs,signedIn:true,w:390,h:844,touch:true,scale:2}:{errs,signedIn:true,w:1280,h:860});await p.context().addInitScript(()=>{const R=Date,n=new R(),off=new R(2026,11,14,n.getHours(),n.getMinutes())-n;window.Date=class extends R{constructor(...a){if(a.length)super(...a);else super(R.now()+off)}static now(){return R.now()+off}}});   // always Dec 14: "dec 22-26" is this year
+    await p.goto(H.URL);await wait(900);
     await p.evaluate(()=>{S.settings.dayFrame=1;S.events=[{id:'one',title:'Dentist',date:dkey(),start:600,end:660}];save();UI.view='cal';setCalView('week');render()});await wait(300);
     const plan=async text=>{await p.evaluate(()=>{openPlan({date:dkey()})});await wait(300);await p.fill('.cmp-name',text);await wait(200)};
     const save=async()=>{await p.keyboard.press('Enter');await wait(400)};
