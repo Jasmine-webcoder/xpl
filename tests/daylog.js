@@ -5,14 +5,14 @@ const {chromium}=require('playwright');const H=require('./harness');
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)fails++};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const p=await H.device(b,H.makeDB(),{signedIn:true,w:390,h:844});await p.goto(H.URL);await wait(500);
-// Seed a clean slate: one skill, one daily habit, one repeating task, one goal tree, empty log.
+// Seed a clean slate: one skill, one daily habit, one task, one goal tree, empty log.
 await p.evaluate(()=>{
   S.gold=100;S.xp=0;
   S.skills=[{id:'g1',name:'Guitar',emoji:'🎸',minutes:0,color:'#ff0000',asc:{}}];
   S.habits=[{id:'hv',name:'Vitamins',emoji:'💊',createdAt:dkey()}];
   S.trees=[{id:'t1',goal:'Learn guitar',emoji:'🎯',createdAt:dkey(),
     nodes:[{id:'n1',skillId:'g1',name:'Chords',hours:1,emoji:'🎸',doneAt:null,unlockedAt:dkey()}]}];
-  S.tasks=[{id:'tk',title:'Practice',diff:'medium',rep:'1d',due:dkey(),done:false,children:[]}];
+  S.tasks=[{id:'tk',title:'Practice',diff:'medium',due:dkey(),done:false,children:[]}];
   S.log={};S.settings={remind:{on:false}};UI.today=dkey();
   save();render()});await wait(200);
 
@@ -59,16 +59,16 @@ const t4=await p.evaluate(()=>{
 ok(t4.xp===45&&t4.gold===105&&t4.done,'daily tick +5 XP / +1 gold');
 ok(t4.xp2===40&&t4.gold2===104&&!t4.done2,'revoke daily unticks');
 
-// ---- repeating task: record advances due, revoke restores -------------------
+// ---- a task: done and paid once, revoke restores -------------------
 const t5=await p.evaluate(()=>{
   const before=S.tasks[0].due;
   DayLog.record('task',{taskId:'tk',title:'Practice',xp:25,gold:12});
-  const a={dueMoved:S.tasks[0].due!==dkey()&&S.tasks[0].due!==before,min:getSkill('g1').minutes,xp:S.xp};
+  const a={once:S.tasks[0].done&&S.tasks[0].due===before&&!DayLog.record('task',{taskId:'tk',title:'Practice',xp:25,gold:12}).entry,min:getSkill('g1').minutes,xp:S.xp};
   const e=DayLog.find('task','tk',dkey());const u=DayLog.revoke(e);
-  a.dueRestored=S.tasks[0].due===before;a.xp2=S.xp;a.min2=getSkill('g1').minutes;return a;
+  a.back=!S.tasks[0].done&&S.tasks[0].due===before;a.xp2=S.xp;a.min2=getSkill('g1').minutes;return a;
 });
-ok(t5.dueMoved&&t5.min===20&&t5.xp===65,'repeating task advances due and earns');
-ok(t5.dueRestored&&t5.xp2===40&&t5.min===20,'revoke repeating task restores due and pays back');
+ok(t5.once&&t5.min===20&&t5.xp===65,'a task earns once');
+ok(t5.back&&t5.xp2===40&&t5.min===20,'taking it back opens it again and pays back');
 
 // ---- goalcheck + revoke -----------------------------------------------------
 const t6=await p.evaluate(()=>{

@@ -5,7 +5,7 @@
    S.events: {id,title,date,start,end,allDay?,span?,color?,skillId?,rep?,desc?, emoji?,diff?,energy?,subs?,done?,sd?,skip?,moved?}
    - start/end: minutes after midnight. end===start is a moment (Wake up). span: how many days it covers (none = 1);
      a timed task over several days starts on date at start and ends span-1 days later at end.
-   - rep: a repeating task is one series; date is its first day. skip:{day:1} are days taken out of the series.
+   - rep: a repeating task is one series; date is its first day, rep.until its last, if it has one. skip:{day:1} are days taken out of the series.
    - diff: what ticking it pays (none = easy). energy: -1 relaxing, 1–3 low to high (none = neutral).
    - subs:[{id,t}] are its subtasks. done:{day: log entry id} and sd:{day:{subId:1}} keep the ticks of each day apart. */
 
@@ -47,9 +47,9 @@ const spanOf=e=>Math.max(1,e.span||1),dayGap=(a,b)=>Math.round((parseKey(b)-pars
 function occurrences(from,to){const out=[],back=Math.max(1,...(S.events||[]).map(spanOf))-1,f0=addDays(from,-back);   // look back for tasks that started earlier
   for(const e of S.events||[]){const n=spanOf(e)-1,add=d=>{const end=addDays(d,n);if(end>=from&&!(e.skip&&e.skip[d]))out.push({e,d,end})};
     if(!e.rep){if(e.date<=to)add(e.date);continue}
-    const r=e.rep;let d=e.date,k=0;
+    const r=e.rep,last=r.until&&r.until<to?r.until:to;let d=e.date,k=0;
     if(d<f0&&(r.u==='d'||(r.u==='w'&&!(r.wd&&r.wd.length)))){const step=(r.n||1)*(r.u==='d'?1:7),gap=dayGap(d,f0);d=addDays(d,Math.floor(gap/step)*step)}
-    while(d<=to&&k++<3000){if(d>=f0)add(d);d=repNext(r,d)}}
+    while(d<=last&&k++<3000){if(d>=f0)add(d);d=repNext(r,d)}}
   return out}
 function questsDue(from,to,withDone){const out=[];const walk=l=>{for(const n of l){if((withDone||!n.done)&&n.due&&n.due>=from&&n.due<=to)out.push(n);walk(n.children||[])}};walk(S.tasks);return out}
 // The inbox is your quests without a day, and the ones whose day has passed.
@@ -61,7 +61,7 @@ const isDone=(e,d)=>!!(e.done&&e.done[d]);
 const subsLeft=(e,d)=>{const s=e.subs||[],m=e.sd&&e.sd[d]||{};return[s.filter(x=>m[x.id]).length,s.length]};
 // One shape for everything a day can hold: planned tasks (ev), quests (q) and daily habits (h).
 function evItem(o){const e=o.e;return{k:'ev',id:e.id,d:o.d,e,o,title:e.title,ic:evIcon(e),c:evColor(e),s:e.start,t:Math.max(e.start,e.end),top:!!(e.allDay||o.end>o.d),done:isDone(e,o.d),can:o.d<=dkey(),rep:!!e.rep,desc:!!e.desc,subs:subsLeft(e,o.d),energy:e.energy||0,moved:e.moved||0}}
-function questItem(n,d){const s=n.start,kids=n.children||[];return{k:'q',id:n.id,d,n,title:n.title,ic:questIcon(n),c:n.color||DIFFC[n.diff]||'var(--accent)',s,t:s==null?null:Math.max(n.end||s+PL_LEN,s),top:s==null,done:!!n.done,can:true,rep:!!n.rep,desc:!!n.desc,subs:[kids.filter(x=>x.done).length,kids.length],energy:0,moved:0}}
+function questItem(n,d){const s=n.start,kids=n.children||[];return{k:'q',id:n.id,d,n,title:n.title,ic:questIcon(n),c:n.color||DIFFC[n.diff]||'var(--accent)',s,t:s==null?null:Math.max(n.end||s+PL_LEN,s),top:s==null,done:!!n.done,can:true,rep:false,desc:!!n.desc,subs:[kids.filter(x=>x.done).length,kids.length],energy:0,moved:0}}
 function habitItem(h,d){return{k:'h',id:h.id,d,h,title:h.name,ic:h.emoji,c:'var(--ok)',s:h.remind,t:h.remind,top:h.remind==null,done:habitDone(h,d),can:d<=dkey(),rep:true,desc:false,subs:[0,0],energy:0,moved:0}}
 function dayItems(d){const all=[...occurrences(d,d).map(evItem),...questsDue(d,d,true).map(n=>questItem(n,d)),...(S.habits||[]).filter(h=>habitDue(h,d)).map(h=>habitItem(h,d))];
   return{top:all.filter(x=>x.top),timed:all.filter(x=>!x.top).sort((a,b)=>a.s-b.s||a.t-b.t)}}
@@ -78,7 +78,7 @@ function undoable(msg,fn,o={}){const snap=()=>({ev:new Map(S.events.map((e,i)=>[
   return undo}
 function shiftSeries(e,delta){if(!delta)return;e.date=addDays(e.date,delta);
   for(const k of ['done','sd','skip'])if(e[k])e[k]=Object.fromEntries(Object.entries(e[k]).map(([d,v])=>[addDays(d,delta),v]));   // each day's ticks travel with it
-  const r=e.rep;if(!r)return;
+  const r=e.rep;if(!r)return;if(r.until)r.until=addDays(r.until,delta);
   if(r.wd&&r.wd.length)r.wd=r.wd.map(x=>((x+delta)%7+7)%7);if(r.u==='m'||r.u==='y')r.md=parseKey(e.date).getDate()}
 const logEntry=id=>{for(const k in S.log){const e=(S.log[k]||[]).find(x=>x.id===id);if(e)return e}return null};
 // A one-off copy of a task on another day, without its repeat or its ticks
@@ -90,7 +90,7 @@ function detachDay(e,d,ctx){const x=copyEvent(e,d);
   (e.skip||(e.skip={}))[d]=1;S.events.push(x);return x}
 // A repeating task asks whether a change is for that day or for all of them.
 function askScope(e,verb,cb){if(!e.rep)return cb('all');hideUndo();
-  sheet(`<h3>${esc(verb)} a repeating task</h3><p class="muted fs-85">${esc(e.title)} repeats ${esc(repLabel(e.rep).replace(/^E/,'e'))}.</p>
+  sheet(`<h3>${esc(verb)} a repeating task</h3><p class="muted fs-85">${esc(e.title)} repeats ${esc(repWords(e.rep))}.</p>
     <div class="pl-scope"><button type="button" class="btn" data-s="one">Only this day</button><button type="button" class="btn ghost" data-s="all">Every time</button><button type="button" class="btn ghost" data-close>Cancel</button></div>`,null,
     (f,close)=>{f.classList.add('pl-ask');f.addEventListener('click',ev=>{const b=ev.target.closest('[data-s]');if(b){close();cb(b.dataset.s)}})})}
 // to: {d, s, t, allDay}. from: the day it was grabbed on (a long bar moves by the days it was dragged).
@@ -114,7 +114,7 @@ function putInInbox(e,occ){const sd=e.sd&&e.sd[occ]||{},n={id:uid(),title:e.titl
 // when: {d, s, t} plans a quest; {d} gives it just a day; null puts it back in the inbox
 function planQuest(id,when){const f=findNode(id);if(!f)return;
   undoable(n=>when?`${n.title}: ${fmtLong(when.d)}${when.s!=null?', '+fmtRange(when.s,when.t):''}`:`${n.title} is in your inbox`,()=>{const n=f.node;
-    setOpt(n,'due',when?when.d:null);setOpt(n,'start',when&&when.s!=null?when.s:null);setOpt(n,'end',when&&when.s!=null?when.t:null);if(!when)delete n.rep;flash(n.id);return n})}
+    setOpt(n,'due',when?when.d:null);setOpt(n,'start',when&&when.s!=null?when.s:null);setOpt(n,'end',when&&when.s!=null?when.t:null);flash(n.id);return n})}
 // The first free time of a day for something len minutes long: from now today, from 9am on other days.
 function freeSlot(d,len=PL_LEN){let s=d===dkey()?Math.ceil((nowMin()+1)/15)*15:540;
   for(const x of dayItems(d).timed)if(x.k!=='h'&&x.t>s&&x.s<s+len)s=Math.ceil(x.t/5)*5;
@@ -313,7 +313,7 @@ function openItem(el,k,id,d){if(k==='h'){const h=getHabit(id);if(!h)return;const
   if(k==='q')return questPop(el,id);
   const e=getEvent(id);if(e)openPlan({item:e,occ:d})}
 function questPop(anchor,id){const f=findNode(id);if(!f)return;const n=f.node,day=calView()==='day'?calDate():dkey(),to=day<dkey()?dkey():day,s=freeSlot(to),when=n.due?`${dueInfo(n.due).l}${n.start!=null?', '+fmtRange(n.start,n.end||n.start+PL_LEN):''}`:'In your inbox';
-  popover(anchor,`<div class="pt cvp"><b>${esc(questIcon(n))} ${esc(n.title)}</b><div class="muted fs-82">Quest · ${esc(when)}${n.rep?' · '+esc(repLabel(n.rep)):''} · +${(DIFF[n.diff]||DIFF.easy).xp} XP</div></div>
+  popover(anchor,`<div class="pt cvp"><b>${esc(questIcon(n))} ${esc(n.title)}</b><div class="muted fs-82">Quest · ${esc(when)} · +${(DIFF[n.diff]||DIFF.easy).xp} XP</div></div>
     ${menuRow('done','✓',n.done?'Untick':'Complete')}${n.done||n.start!=null&&n.due>=dkey()?'':menuRow('plan','🕒',`Plan for ${to===dkey()?'today':esc(fmtLong(to))}, ${fmtT(s)}`)}${menuRow('edit','✏️','Edit')}${n.due&&!n.done?menuRow('inbox','📥','Move to inbox'):''}${menuRow('open','⚔️','Open in Quests')}`,
   (el,close)=>el.addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;close();const p=b.dataset.p;
     if(p==='done')tickItem('q',id,n.due||'');else if(p==='plan')planQuest(id,{d:to,s,t:s+PL_LEN});else if(p==='inbox')planQuest(id,null);
@@ -379,7 +379,7 @@ function openPlan(o={}){if(PE)closePlan();hideUndo();if(typeof CX!=='undefined'&
         <div class="pe-nw"><small class="pe-when" aria-live="polite"></small><div class="cmp-nw"><div class="cmp-hl" aria-hidden="true"></div><textarea class="cmp-name" rows="1" maxlength="160" placeholder="What’s the plan?" aria-label="Task name" enterkeyhint="done"></textarea></div></div></div>
       <div class="pe-cols" role="radiogroup" aria-label="Colour"></div></div>
     <div class="pe-body">
-      <section><div class="pe-row"><button type="button" class="pe-line" data-x="date" aria-expanded="false"><i>📅</i><span></span></button><button type="button" class="pe-line" data-x="rep" aria-expanded="false"><i>🔁</i><span></span></button></div><div class="pe-date menu" hidden></div></section>
+      <section><div class="pe-row"><button type="button" class="pe-line" data-x="date" aria-expanded="false"><i>📅</i><span></span></button><button type="button" class="pe-line" data-x="rep" aria-expanded="false"><i>🔁</i><span></span></button><button type="button" class="pe-line pe-ends" data-x="ends" aria-expanded="false"><i>⏳</i><span></span></button></div><div class="pe-date menu" hidden></div></section>
       <section class="pe-time"><div class="pe-sh"><b>Time</b><label class="pe-sw">All day<input type="checkbox" name="allday"><i></i></label></div><div class="pe-timed"><div class="pe-w"></div>
         <div class="pe-ch pe-len" role="radiogroup" aria-label="Length"></div><div class="pe-cust" hidden><button type="button" data-x="len-" aria-label="5 minutes shorter">−</button><b></b><button type="button" data-x="len+" aria-label="5 minutes longer">+</button></div>
         <label class="pe-end" hidden>Ends on the last day at <input type="time" step="300"></label></div></section>
@@ -393,7 +393,7 @@ function openPlan(o={}){if(PE)closePlan();hideUndo();if(typeof CX!=='undefined'&
   document.body.appendChild(w);PE=c;const f=c.f=w.querySelector('.pe'),q=s=>f.querySelector(s);
   c.nameTa=q('.cmp-name');c.hl=q('.cmp-hl');c.nameTa.value=c.name;q('.pe-notes').value=c.desc;c.update=()=>planUpdate(c);
   c.wheel=wheel(q('.pe-w'),{value:cmpVals(c).start,label:'Start time',text:m=>{const v=PE===c?cmpVals(c):null,len=v&&v.span===1?v.end-v.start:0;return fmtRange(m,Math.min(1440,m+Math.max(0,len)))},pick:m=>{const v=cmpVals(c);c.byWheel=1;setTime(c,m,v.span>1?v.end:Math.min(1440,m+v.end-v.start));c.byWheel=0}});
-  drawSubs(c);planUpdate(c);c.was=planSig(c);
+  drawSubs(c);planUpdate(c);c.was=planSig(c);c.wasRep=planSig(c,true);
   f.addEventListener('submit',ev=>{ev.preventDefault();savePlan(c)});
   f.addEventListener('click',ev=>planClick(c,ev));
   c.nameTa.addEventListener('input',()=>{c.nameTa.value=c.nameTa.value.replace(/[\r\n]+/g,' ');c.name=c.nameTa.value;planUpdate(c)});
@@ -409,13 +409,13 @@ function openPlan(o={}){if(PE)closePlan();hideUndo();if(typeof CX!=='undefined'&
   dragToClose(f,q('.pe-top'),()=>closePlan(true));c.back=document.activeElement;
   void f.offsetWidth;w.classList.add('in');if(!e||!isPhone()){c.nameTa.focus({preventScroll:true});c.nameTa.setSelectionRange(c.name.length,c.name.length)}
   requestAnimationFrame(()=>{growTA(c.nameTa);growTA(q('.pe-notes'));c.wheel.jump()})}
-const planSig=c=>JSON.stringify([c.name,c.desc,c.emoji,c.color,c.skillId,c.energy,c.subs.filter(s=>s.t.trim()).map(s=>[s.id,s.t]),c.base]);
-function planUpdate(c){c.toks=pickTokens(c.name,['date','diff','span','time','dur'],c.ign);const v=cmpVals(c),f=c.f,q=s=>f.querySelector(s),sk=getSkill(c.skillId),col=c.color||(sk&&sk.color)||'var(--accent)',len=v.end-v.start,many=v.span>1;
+const planSig=(c,noEnd)=>JSON.stringify([c.name,c.desc,c.emoji,c.color,c.skillId,c.energy,c.subs.filter(s=>s.t.trim()).map(s=>[s.id,s.t]),noEnd&&c.base.rep?{...c.base,rep:{...c.base.rep,until:0}}:c.base]);
+function planUpdate(c){c.toks=boxToks(c,['date','diff','span','time','dur']);const v=cmpVals(c),f=c.f,q=s=>f.querySelector(s),sk=getSkill(c.skillId),col=c.color||(sk&&sk.color)||'var(--accent)',len=v.end-v.start,many=v.span>1;
   c.hl.innerHTML=hlHTML(c.name,c.toks.list)+'​';growTA(c.nameTa);f.style.setProperty('--ec',col);
   q('.pe-ic .pl-em').textContent=c.emoji||(sk&&sk.emoji)||guessIcon(c.name)||'🗓️';
   q('.pe-when').textContent=(many?`${fmtLong(v.due)} – ${fmtLong(addDays(v.due,v.span-1))}`:fmtLong(v.due))+(v.allDay?', all day':many?`, ${fmtT(v.start)} → ${fmtT(v.end)}`:`, ${fmtRange(v.start,v.end)}${len?` (${durS(len)})`:''}`);
   q('.pe-cols').innerHTML=`<button type="button" role="radio" data-col="" class="${c.color?'':'on'}" aria-checked="${!c.color}" aria-label="Automatic colour" title="Automatic" style="--c:${sk?sk.color:'var(--accent)'}"><i${sk?'':' class="au"'}>A</i></button>`+COLORS.map((x,i)=>`<button type="button" role="radio" data-col="${x}" class="${x===c.color?'on':''}" aria-checked="${x===c.color}" aria-label="Colour ${i+1}" style="--c:${x}"></button>`).join('');
-  q('[data-x=date] span').textContent=many?`${shortDay(v.due)} → ${shortDay(addDays(v.due,v.span-1))}`:dueInfo(v.due).l;q('[data-x=rep] span').textContent=v.rep?repLabel(v.rep):'Once';q('[data-x=rep]').classList.toggle('set',!!v.rep);
+  q('[data-x=date] span').textContent=many?`${shortDay(v.due)} → ${shortDay(addDays(v.due,v.span-1))}`:dueInfo(v.due).l;q('[data-x=rep] span').textContent=v.rep?repLabel(v.rep):'Once';q('[data-x=rep]').classList.toggle('set',!!v.rep);q('.pe-ends').hidden=!v.rep;q('.pe-ends span').textContent=v.rep&&v.rep.until?`Until ${untilDay(v.rep.until)}`:'Forever';
   q('[name=allday]').checked=v.allDay;q('.pe-timed').hidden=v.allDay;q('.pe-ens').hidden=v.allDay||many;q('.pe-len').hidden=many;q('.pe-end').hidden=!many;q('.pe-cust').hidden=many||!c.custom;if(many)q('.pe-end input').value=`${pad(Math.floor(v.end/60)%24)}:${pad(v.end%60)}`;
   if(!c.byWheel)c.wheel.set(v.start);if(len!==c.len){c.len=len;c.wheel.text()}
   const chip=(d,k,on,h,t='')=>`<button type="button" role="radio" aria-checked="${on}" class="${on?'on':''}" data-${d}="${k}"${t?` title="${t}"`:''}>${h}</button>`,odd=!LENS.includes(len)&&len>0;
@@ -426,10 +426,12 @@ function planUpdate(c){c.toks=pickTokens(c.name,['date','diff','span','time','du
 function drawSubs(c,focus){const h=c.f.querySelector('.pe-subs');h.innerHTML=c.subs.map((s,i)=>`<div class="pe-sub${s.on?' on':''}"><button type="button" class="pl-ck${s.on?' on':''}" role="checkbox" aria-checked="${!!s.on}" data-sub="${i}" aria-label="Tick subtask"><i>${PLI.check}</i></button><input type="text" value="${esc(s.t)}" maxlength="120" data-si="${i}" aria-label="Subtask ${i+1}" placeholder="Subtask"><button type="button" class="pl-ib" data-subx="${i}" aria-label="Remove subtask">${PLI.x}</button></div>`).join('')+`<button type="button" class="pl-inadd" data-x="sub">${PLI.plus}<span>Add a subtask</span></button>`;
   h.querySelectorAll('input').forEach(n=>{n.oninput=()=>{c.subs[+n.dataset.si].t=n.value};n.onkeydown=e=>{const i=+n.dataset.si;if(e.key==='Enter'){e.preventDefault();c.subs.splice(i+1,0,{id:uid(),t:''});drawSubs(c,i+1)}else if(e.key==='Backspace'&&!n.value&&c.subs.length){e.preventDefault();c.subs.splice(i,1);drawSubs(c,Math.max(0,i-1))}}});
   if(focus!=null){const n=h.querySelector(`[data-si="${focus}"]`);if(n)n.focus()}}
-function planDate(c,rep){const p=c.f.querySelector('.pe-date'),on=!p.hidden&&!!c.repOpen===rep;c.f.querySelector('[data-x=date]').setAttribute('aria-expanded',!on&&!rep);c.f.querySelector('[data-x=rep]').setAttribute('aria-expanded',!on&&rep);
+// which: 'date', 'rep' (Repeat) or 'ends' (how long it repeats)
+function planDate(c,which){const p=c.f.querySelector('.pe-date'),on=!p.hidden&&c.panel===which,lines=()=>c.f.querySelectorAll('.pe-line');lines().forEach(b=>b.setAttribute('aria-expanded',!on&&b.dataset.x===which));
   if(on){p.hidden=true;p.innerHTML='';return}
-  c.calM=null;c.custOpen=false;c.cust=null;c.pickEnd=false;c.repOpen=rep;const box=document.createElement('div');p.replaceChildren(box);p.hidden=false;box.innerHTML=dateMenu(c,cmpVals(c));p.classList.toggle('rep',rep);
-  menuBind(c,'date',box,()=>{p.hidden=true;p.innerHTML='';c.f.querySelectorAll('[data-x=date],[data-x=rep]').forEach(b=>b.setAttribute('aria-expanded',false))},null)}
+  c.panel=which;const rep=which==='rep',k=which==='ends'?'ends':'date';Object.assign(c,{calM:null,custOpen:false,cust:null,pickEnd:false,repOpen:rep,endCal:false});
+  const box=document.createElement('div');p.replaceChildren(box);p.hidden=false;box.innerHTML=menuHTML(c,k);p.classList.toggle('rep',rep);p.classList.toggle('ends',k==='ends');
+  menuBind(c,k,box,()=>{p.hidden=true;p.innerHTML='';lines().forEach(b=>b.setAttribute('aria-expanded',false));if(rep){const b=c.f.querySelector('.pe-ends');if(!b.hidden)b.focus()}},null)}
 function planClick(c,ev){const b=ev.target.closest('button');if(!b||b.closest('.pe-date'))return;const D=b.dataset,v=cmpVals(c),x=D.x;
   if(D.col!=null)c.color=D.col;
   else if(D.len!=null){if(D.len==='c')c.custom=!c.custom;else{c.custom=false;setTime(c,Math.min(v.start,1440-+D.len),Math.min(v.start,1440-+D.len)+ +D.len)}}
@@ -437,7 +439,7 @@ function planClick(c,ev){const b=ev.target.closest('button');if(!b||b.closest('.
   else if(D.diff){dropTok(c,c.toks.diff);c.base.diff=D.diff}else if(D.en!=null)c.energy=+D.en;else if(D.sk!=null)c.skillId=D.sk;
   else if(D.sub!=null){const s=c.subs[+D.sub];s.on=!s.on;drawSubs(c);return}else if(D.subx!=null){c.subs.splice(+D.subx,1);drawSubs(c);return}
   else if(x==='sub'){c.subs.push({id:uid(),t:''});drawSubs(c,c.subs.length-1);return}
-  else if(x==='date'||x==='rep')return planDate(c,x==='rep');
+  else if(x==='date'||x==='rep'||x==='ends')return planDate(c,x);
   else if(x==='icon')return openEmojiPicker(c.f.querySelector('.pe-ic .pl-em').textContent,e=>{c.emoji=e;planUpdate(c)});
   else if(x==='close')return closePlan(true);
   else if(x==='more')return planMore(c,b);
@@ -462,9 +464,11 @@ function savePlan(c){if(PE!==c)return;const name=finalName(c);if(!name){const n=
     save();render();return}
   const same=planSig(c)===c.was&&JSON.stringify(ticks)===JSON.stringify(e.sd&&e.sd[c.occ]||{});closePlan();if(same)return;
   if(planSig(c)===c.was){write(e,c.occ);save();render();return}   // only subtasks were ticked: that's always just this day
-  askScope(e,'Change',scope=>undoable(`Saved ${name}`,ctx=>{const x=scope==='one'?detachDay(e,c.occ,ctx):e,delta=dayGap(c.occ,v.due||c.occ),rep0=x.rep;
+  const until=(v.rep&&v.rep.until)||null,endOnly=planSig(c,true)===c.wasRep;   // only how long it repeats: that's never about one day
+  (endOnly?(x,y,cb)=>cb('all'):askScope)(e,'Change',scope=>undoable(`Saved ${name}`,ctx=>{const x=scope==='one'?detachDay(e,c.occ,ctx):e,delta=dayGap(c.occ,v.due||c.occ),rep0=x.rep,until0=(rep0&&rep0.until)||null;
     if(scope==='one'||repKey(v.rep)===repKey(rep0))shiftSeries(x,delta);
     else{delete x.rep;shiftSeries(x,rep0&&!v.rep?dayGap(x.date,v.due):delta);if(v.rep){x.rep=clone(v.rep);x.date=repFirst(x.rep,x.date)}}
+    if(x.rep){if(until!==until0)setOpt(x.rep,'until',until);if(x.rep.until&&x.rep.until<x.date)x.rep.until=x.date}
     if(delta&&!x.rep)x.moved=(x.moved||0)+1;write(x,scope==='one'||!x.rep?x.date:addDays(c.occ,delta));flash(x.id)}))}
 // Pull a sheet down by its top to close it: it follows the finger, and a quick flick is enough.
 function dragToClose(card,grip,close){let y0=0,t0=0,id=null,dy=0;

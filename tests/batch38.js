@@ -5,25 +5,25 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{const b=await chromium.launch(),srv=await H.serve(),db=H.makeDB(),errs=[];
 let p=await H.device(b,db,{errs,signedIn:true,w:390,h:844,touch:true});await p.goto(H.URL);await wait(700);
 await p.evaluate(()=>{S.tasks=[];UI.view='tasks';save();render()});await wait(200);
-// ---- date menu: Repeat + Custom open, everything on screen, no scrollbar
+// ---- date menu: everything on screen, no scrollbar
 await p.click('[data-act=cmp-add]');await wait(150);await p.keyboard.type('Gym');
 await p.click('.cmp-chip[data-k=date]');await wait(200);
-await p.click('[data-rep=toggle]');await wait(200);
-await p.click('.mi[data-v="rep:custom"]');await wait(200);
 await p.screenshot({path:__dirname+'/b38-date.png'});
 const fit=await p.evaluate(()=>{const m=document.querySelector('.cmp-panel')||document.querySelector('.pop.menu'),box=document.querySelector('.cmp.dock')||m,r=box.getBoundingClientRect();
   const sc=[m,...m.querySelectorAll('*')].filter(e=>e.scrollHeight>e.clientHeight+1&&/auto|scroll/.test(getComputedStyle(e).overflowY)).map(e=>e.className);return{top:r.top,bot:Math.round(r.bottom),vh:innerHeight,sc}});
-ok(fit.top>=0&&fit.bot<=fit.vh&&fit.sc.length===0,'date menu with Repeat + Custom open fits on a phone, no scrollbar '+JSON.stringify(fit));
+ok(fit.top>=0&&fit.bot<=fit.vh&&fit.sc.length===0,'date menu fits on a phone, no scrollbar '+JSON.stringify(fit));
 const sq=await p.evaluate(()=>[...document.querySelectorAll('.mcal-g button')].slice(0,3).map(x=>{const r=x.getBoundingClientRect();return Math.abs(r.width-r.height)}));
 ok(sq.length&&sq.every(d=>d<1),'date circles are round (width = height)');
-// custom: Mon–Fri + Sat, every 2 weeks
+await p.keyboard.press('Escape');await p.keyboard.press('Escape');await wait(150);
+// custom repeat (the Calendar's, since v89): Mon–Fri + Sat, every 2 weeks
+await p.evaluate(()=>{UI.view='cal';render();openPlan({date:dkey()})});await wait(400);await p.fill('.pe .cmp-name','Gym');await p.click('.pe [data-x=rep]');await wait(200);await p.click('.pe-date [data-v="rep:custom"]');await wait(200);
 await p.evaluate(()=>{const c=document.querySelectorAll('.wd.on');c.forEach(x=>x.click())});await wait(100);
 for(const d of [1,2,3,4,5,6]){await p.click(`.wd[data-wd="${d}"]`);await wait(60)}
 ok((await p.textContent('.cust-sum')).includes('Mon–Sat'),'summary: '+await p.textContent('.cust-sum'));
 await p.click('[data-cn="1"]');await wait(80);
 await p.click('[data-cust=ok]');await wait(200);
-await p.press('.cmp-name','Enter');await wait(250);
-let q=await p.evaluate(()=>S.tasks.find(t=>t.title==='Gym'));
+await p.press('.pe .cmp-name','Enter');await wait(350);
+let q=await p.evaluate(()=>S.events.find(t=>t.title==='Gym'));await p.evaluate(()=>{S.events=[];UI.view='tasks';render()});
 ok(q&&q.rep&&q.rep.u==='w'&&q.rep.n===2&&JSON.stringify(q.rep.wd.slice().sort())==='[1,2,3,4,5,6]','custom repeat saved: '+JSON.stringify(q&&q.rep));
 const nx=await p.evaluate(()=>{const r={u:'w',n:2,wd:[1,2,3,4,5,6]};let d='2026-12-05',o=[];for(let i=0;i<3;i++){d=repNext(r,d);o.push(d)}return o});
 ok(nx[0]==='2026-12-14'&&nx[1]==='2026-12-15'&&nx[2]==='2026-12-16','every 2 weeks: after Sat 5 Dec comes Mon 14 Dec '+nx.join(','));

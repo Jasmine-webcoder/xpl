@@ -47,34 +47,19 @@ const target=await p.evaluate(()=>addDays(dkey(),10));
 if(!await p.locator(`.pop.menu [data-day="${target}"]`).count()){await p.click('.pop.menu [data-cal="1"]');await wait(60)}
 await p.click(`.pop.menu [data-day="${target}"]`);await wait(80);
 ok(await p.evaluate(t=>cmpVals(CX).due===t,target),'a calendar day sets that date');
-await p.click('.cmp-chip[data-k=date]');await wait(120);await p.click('.pop.menu [data-rep=toggle]');await wait(60);await p.click('.pop.menu .mi[data-v="rep:w"]');await wait(80);
-const rv=await p.evaluate(()=>repLabel(cmpVals(CX).rep));
-ok(/^Every (Sun|Mon|Tue|Wed|Thu|Fri|Sat)$/.test(rv)&&(await p.textContent('.cmp-chip[data-k=date]')).includes('🔁'),'Repeat → "every week on that day": '+rv);
 await p.click('.cmp-chip[data-k=date]');await wait(120);await p.fill('.pop.menu .mn-q','in 3 days');await wait(60);
 ok((await p.textContent('.pop.menu .mn-hint')).startsWith('→'),'typing a date in the menu previews it');
 await p.press('.pop.menu .mn-q','Enter');await wait(80);
-ok(await p.evaluate(()=>{const v=cmpVals(CX);return v.due===addDays(dkey(),3)&&!v.rep}),'Enter applies "in 3 days" (and drops the repeat)');
+ok(await p.evaluate(()=>{const v=cmpVals(CX);return v.due===addDays(dkey(),3)&&!v.rep}),'Enter applies "in 3 days"');
 await p.keyboard.type(' every day');await wait(40);await p.click('.cmp-chip[data-k=date]');await wait(120);await p.click('.pop.menu .mi[data-v=tmr]');await wait(80);
-ok(await p.inputValue('.cmp-name')==='Gym '&&await p.evaluate(()=>{const v=cmpVals(CX);return v.due===addDays(dkey(),1)&&v.rep&&v.rep.u==='d'}),'a menu pick replaces the typed "every day": the words go, the repeat stays from tomorrow');
+ok(await p.inputValue('.cmp-name')==='Gym '&&await p.evaluate(()=>{const v=cmpVals(CX);return v.due===addDays(dkey(),1)&&!v.rep}),'a menu pick replaces the typed "every day": it stays a quest, for tomorrow');
 await p.click('.cmp [data-c=ok]');await wait(120);
 
-// ---- repeating quests
-await p.keyboard.type('Water plants every mon');await p.keyboard.press('Enter');await wait(120);
-const wp=await p.evaluate(()=>{const n=S.tasks.find(t=>t.title==='Water plants');return{id:n.id,due:n.due,ok:n.due===nextWday(dkey(),1,true)&&JSON.stringify(n.rep.wd)==='[1]'}});
-ok(wp.ok,'"every mon": repeats weekly on Monday, due the coming Monday');
-await p.keyboard.type('Stretch every day');await p.keyboard.press('Enter');await wait(120);await p.keyboard.press('Escape');await wait(80);
-const stId=await p.evaluate(()=>{const n=S.tasks.find(t=>t.title==='Stretch');return n&&n.due===dkey()&&n.rep.u==='d'?n.id:null});
-ok(!!stId,'"every day": due today');
-ok((await p.textContent(`.trow:has([data-id="${stId}"]) .tdue`)).includes('🔁'),'repeating rows show 🔁');
-const x0=await p.evaluate(()=>S.xp);
-await p.click(`[data-act=t-done][data-id="${stId}"]`);await wait(150);
-ok(await p.evaluate(id=>{const n=findNode(id).node;return!n.done&&n.due===addDays(dkey(),1)},stId)&&await p.evaluate(()=>S.xp)>x0,'completing it pays XP and moves it to tomorrow');
-ok((await p.textContent('#utoast')).includes('next: Tomorrow'),'the toast says when it comes back');
-await p.click('#utoast button');await wait(150);
-ok(await p.evaluate(id=>findNode(id).node.due===dkey(),stId)&&await p.evaluate(()=>S.xp)===x0,'Undo restores the date and takes the XP back');
-await p.evaluate(id=>{const n=findNode(id).node;n.children=[{id:'w1',title:'Balcony',diff:'easy',done:true,doneDay:dkey(),open:true,children:[]}];save();render()},wp.id);
-await p.click(`[data-act=t-done][data-id="${wp.id}"]`);await wait(150);
-ok(await p.evaluate(([id,due])=>{const n=findNode(id).node;return n.due===addDays(due,7)&&!n.children[0].done},[wp.id,wp.due]),'"every mon" moves on a week and its subtasks reset');
+// ---- quests are done once (repeats: see lasts89.js)
+await p.keyboard.type('Water plants today');await p.keyboard.press('Enter');await wait(120);await p.keyboard.press('Escape');await wait(80);
+const stId=await p.evaluate(()=>S.tasks.find(t=>t.title==='Water plants').id),x0=await p.evaluate(()=>S.xp);
+await p.click(`[data-act=t-done][data-id="${stId}"]`);await wait(150);ok(await p.evaluate(id=>findNode(id).node.done,stId)&&await p.evaluate(()=>S.xp)>x0,'ticking a quest pays XP and it is done');
+await p.click(`[data-act=t-done][data-id="${stId}"]`);await wait(150);ok(await p.evaluate(id=>!findNode(id).node.done,stId)&&await p.evaluate(()=>S.xp)===x0,'unticking takes the XP back');
 
 // ---- "#" puts it under a quest
 await p.click('.add-row[data-slot="q:add"]');await wait(100);await p.keyboard.type('Update CV #port');await wait(120);
@@ -133,7 +118,7 @@ ok(await p.evaluate(()=>CX&&CX.kind==='daily'),'Q on Home opens the daily habit 
 
 // ---- screenshot for the user: computer, inline box with the date menu
 await p.evaluate(()=>{const t=dkey();S.tasks=[{id:'s1',title:'Build portfolio',diff:'medium',done:false,open:true,desc:'3 projects, case studies',children:[{id:'s2',title:'Pick projects',diff:'easy',done:true,open:true,children:[]},{id:'s3',title:'Write case studies',diff:'hard',done:false,open:true,children:[],due:addDays(t,2)}]},
-  {id:'s4',title:'Water plants',diff:'easy',done:false,open:true,children:[],due:t,rep:{u:'w',n:1,wd:[0,3]}},{id:'s5',title:'Tax forms',diff:'epic',done:false,open:true,children:[],due:addDays(t,-1)}];UI.view='tasks';render()});
+  {id:'s4',title:'Water plants',diff:'easy',done:false,open:true,children:[],due:t},{id:'s5',title:'Tax forms',diff:'epic',done:false,open:true,children:[],due:addDays(t,-1)}];UI.view='tasks';render()});
 await p.click('.add-row[data-slot="q:add"]');await p.keyboard.type('Read chapter 3 tomorrow !hard');await p.click('.cmp-chip[data-k=date]');await wait(250);
 await p.screenshot({path:sp+'/cmp-desktop.png'});await p.keyboard.press('Escape');await p.keyboard.press('Escape');
 

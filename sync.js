@@ -38,7 +38,7 @@ const readCopy=key=>{try{const b=JSON.parse(localStorage.getItem(key));return b&
 function isPristine(){return!S.xp&&!S.tasks.length&&!(S.habits||[]).length&&!(S.trees||[]).length&&!(S.events||[]).length&&!Object.values(S.log||{}).some(d=>d.length)}
 function backupLocal(key=BACKUP_KEY){if(isPristine())return;try{localStorage.setItem(key,JSON.stringify({t:Date.now(),S}))}catch(e){}}
 // everything swapped on purpose: st becomes the progress on every device. The old progress is kept as a copy here
-function replaceAll(st){backupLocal(REPLACED_KEY);const u=S._u,n=Math.max(genOf(S),genOf(st));S={...defaultState(),...st,gen:{n,id:''},_u:u};delete S._sync;migrate();UI.treeId=null;claimAll()}
+function replaceAll(st){backupLocal(REPLACED_KEY);const u=S._u,n=Math.max(genOf(S),genOf(st));S={...defaultState(),...st,gen:{n,id:''},_u:u};delete S._sync;migrate();settleQuests();UI.treeId=null;claimAll()}
 // this device's progress wins over the account's and every other device's
 function claimAll(){S.gen={n:genOf(S)+1,id:uid()};SY.stale=false;save();persistNow()}
 const genOf=st=>st.gen&&st.gen.n||0;
@@ -57,7 +57,7 @@ const baseGet=()=>{try{const b=JSON.parse(localStorage.getItem(BASE_KEY));return
 // clean: it matches the account as is (a merged copy doesn't: it still has to be uploaded). Marked before
 // checkTrees runs, so a change it makes counts as a change here.
 function replaceState(st,u,ver,clean){const float=S.radarFloat;S={...st,radarFloat:float||defaultState().radarFloat,_u:u};migrate();
-  Object.assign(SY,{ver,cleanU:clean?u:undefined,stale:false,gen:genOf(S)});saveSY();persistNow();UI.dice=null;checkTrees();render()}
+  Object.assign(SY,{ver,cleanU:clean?u:undefined,stale:false,gen:genOf(S)});saveSY();persistNow();UI.dice=null;settleQuests();checkTrees();render()}
 
 /* ---- 3-way merge against the last synced copy (base) ----
    Lists of items with an id are matched by id: additions on either side stay, an item deleted on one side and untouched on the

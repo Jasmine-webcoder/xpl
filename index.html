@@ -308,26 +308,15 @@ const DayLog=(()=>{
 
   function taskState(node,day,rev){
     rev.before={done:!!node.done,doneDay:node.doneDay,due:node.due,kids:JSON.stringify(node.children||[])};
-    if(node.rep){
-      let nx=repNext(node.rep,node.due||day);for(let i=0;i<4000&&nx<=day;i++)nx=repNext(node.rep,nx);
-      node.due=nx;resetDone(node.children||[]);
-      rev.after={due:node.due,kids:JSON.stringify(node.children||[])};
-    }else{node.done=true;node.doneDay=day}
+    node.done=true;node.doneDay=day;
   }
   function undotask(e,day){
     const f=findNode(e.taskId),node=f&&f.node;if(!node)return;
-    const r=e.rev||{},b=r.before;
-    if(node.rep){
-      if(b&&(!r.after||node.due===r.after.due)){node.due=b.due;node.children=JSON.parse(b.kids||'[]')}
-    }else if(node.done&&node.doneDay===day){node.done=false;delete node.doneDay}
+    if(node.done&&node.doneDay===day){node.done=false;delete node.doneDay}
   }
   function redotask(e,day){
     const f=findNode(e.taskId),node=f&&f.node;if(!node)return;
-    const b=e.rev&&e.rev.before;
-    if(node.rep){
-      if(!b)return;let nx=repNext(node.rep,b.due||day);for(let i=0;i<4000&&nx<=day;i++)nx=repNext(node.rep,nx);
-      node.due=nx;resetDone(node.children||[]);
-    }else{node.done=true;node.doneDay=day}
+    node.done=true;node.doneDay=day;
   }
 
   // Each row: what makes a valid entry, what it earns, the state it moves, and the feedback it asks for.
@@ -359,7 +348,7 @@ const DayLog=(()=>{
     },
     task:{
       edit:1,
-      check(e){const f=findNode(e.taskId);return!!f&&(f.node.rep||!f.node.done)},
+      check(e){const f=findNode(e.taskId);return!!f&&!f.node.done},
       amount(e){const f=findNode(e.taskId),d=DIFF[f.node.diff]||DIFF.easy;return{xp:d.xp,gold:d.gold}},
       apply(e,d,rev){taskState(findNode(e.taskId).node,d,rev)},
       effects(e){return[{type:'toast',msg:payMsg(e)},{type:'vibrate',ms:15}]},
@@ -527,30 +516,38 @@ function toggleHabit(sid){
 }
 /* ---------- daily habits: a checklist (vitamins, stretch…), separate from skills ---------- */
 // h = {id, name, emoji, days: null (every day) or weekday numbers 0–6, createdAt}. A tick logs {type:'daily', habitId}.
+// until is its last day, if it has one. rest: [[from, to]] are the days between that and starting it again.
 const getHabit=id=>(S.habits||[]).find(h=>h.id===id);
-const habitDue=(h,k)=>k>=h.createdAt&&(!h.days||!h.days.length||h.days.includes(wdayOf(k)));
+const habitDue=(h,k)=>k>=h.createdAt&&!(h.until&&k>h.until)&&(!h.days||!h.days.length||h.days.includes(wdayOf(k)))&&!(h.rest||[]).some(([a,b])=>k>=a&&k<=b);
+const habitOver=h=>!!h.until&&h.until<dkey(),habitEnd=h=>habitOver(h)?h.until:dkey();   // the last day its score covers
+const untilDay=k=>Math.abs(dayGap(dkey(),k))<330?fmtDay(k):shortDay(k);   // the year only when it could be misread
+const daysLeft=k=>{const n=dayGap(dkey(),k)+1;return n===1?'Last day':`${n} days left`};
+const againUntil=h=>{const r=(h.rest||[]).map(x=>x[1]).sort().pop();return addDays(dkey(),dayGap(r?addDays(r,1):h.createdAt,h.until))};   // as long as last time
+function setUntil(h,until){const t=dkey();if(habitOver(h)&&(!until||until>=t)){const a=addDays(h.until,1);if(a<t)h.rest=[...(h.rest||[]),[a,addDays(t,-1)]]}setOpt(h,'until',until)}
 const habitDone=(h,k=dkey())=>DayLog.habitDone(h,k);
 /* Good days and bad days. A day the habit was due is good when it's ticked and bad when it isn't. Days off don't count, and
    neither does today until it's ticked. The score is good days per bad day over the last 30 days, and the steps are the
    ones it climbs: h.step is the highest step reached, and each step pays gold once. */
 const STEPS=[1,2,3,4,5,10],STEP_GOLD=10,SCORE_DAYS=30,STEPS_AFTER=14;   // steps start when a habit is two weeks old
 // the days counted up to and including end; ahead: as if every due day from today on is ticked
-function habitDays(h,end=dkey(),ahead=false){const t=dkey();let good=0;const bad=[];
-  for(let i=0;i<SCORE_DAYS;i++){const k=addDays(end,-i);if(k<h.createdAt)break;if(!habitDue(h,k))continue;
+function habitDays(h,end=habitEnd(h),ahead=false,n=SCORE_DAYS){const t=dkey();let good=0;const bad=[];
+  for(let i=0;i<n;i++){const k=addDays(end,-i);if(k<h.createdAt)break;if(!habitDue(h,k))continue;
     if(habitDone(h,k)||(ahead&&k>=t))good++;else if(k!==t)bad.push(k)}
   return{good,bad,n:good+bad.length}}
 const reaches=(d,step)=>d.good>=step*Math.max(1,d.bad.length);   // no bad days counts as one, so a step still takes days
 const stepsFrom=h=>addDays(h.createdAt,STEPS_AFTER);
-function habitScore(h,end=dkey()){const d=habitDays(h,end),step=end<stepsFrom(h)?0:STEPS.filter(x=>reaches(d,x)).pop()||0;
+function habitScore(h,end=habitEnd(h),n){const d=habitDays(h,end,false,n),step=end<stepsFrom(h)?0:STEPS.filter(x=>reaches(d,x)).pop()||0;
   return{...d,step,text:scoreText(d),next:STEPS.find(x=>x>step)||null}}
+// how it went: the last 30 days, or for a finished habit all of it
+const shownScore=h=>habitOver(h)?habitScore(h,h.until,Infinity):habitScore(h);
 // always rounded down, so "4" is never shown before it's really there
 const perBad=d=>d.bad.length?Math.floor(d.good*10/d.bad.length)/10:null;
 const scoreText=d=>d.bad.length?`${perBad(d)} to 1`:`${d.good} to 0`;
 const scoreWords=d=>d.bad.length?`${perBad(d)} good day${perBad(d)===1?'':'s'} per bad day`:`${plural(d.good,'good day')}, no bad ones`;
 const stepWords=n=>n===1?'as many good days as bad ones':`${n} good days for every bad one`;
-// good days still to do until the step is reached, with old days dropping off on the way (null: out of reach on its schedule)
+// good days still to do until the step is reached, with old days dropping off on the way (null: out of reach on its schedule, or before its last day)
 function daysToStep(h,step){const t=dkey();let n=0;
-  for(let i=0;i<=SCORE_DAYS;i++){const k=addDays(t,i);if(habitDue(h,k)&&!habitDone(h,k))n++;if(k>=stepsFrom(h)&&reaches(habitDays(h,k,true),step))return n}
+  for(let i=0;i<=SCORE_DAYS;i++){const k=addDays(t,i);if(h.until&&k>h.until)break;if(habitDue(h,k)&&!habitDone(h,k))n++;if(k>=stepsFrom(h)&&reaches(habitDays(h,k,true),step))return n}
   return null}
 // after a tick changed: pay a new highest step, or take back one from today that no longer holds
 function climb(h){const t=dkey(),step=habitScore(h).step,ev=[];
@@ -564,14 +561,15 @@ const HL_LABEL={done:'Good day',miss:'Bad day',off:'Day off',today:'Not yet',non
 function habitDay(h,k,t=dkey()){if(k>t)return'none';if(habitDone(h,k))return'done';if(k<h.createdAt)return'none';return!habitDue(h,k)?'off':k===t?'today':'miss'}
 function habitStrip(h,t){let good=0,bad=0,sq='';
   for(let i=6;i>=0;i--){const x=habitDay(h,addDays(t,-i),t);if(x==='miss')bad++;else if(x==='done')good++;sq+=`<i class="hs-${x}"></i>`}
-  return`<button type="button" class="hr-log" data-act="daily-log" data-id="${h.id}" aria-label="${esc(h.name)} log: ${good} good and ${bad} bad in the last 7 days" title="Last 7 days. Tap for the full log">${sq}</button>`}
+  return`<span class="hr-sq"><button type="button" class="hr-log" data-act="daily-log" data-id="${h.id}" aria-label="${esc(h.name)} log: ${good} good and ${bad} bad in the last 7 days" title="Last 7 days. Tap for the full log">${sq}</button>${h.until?`<small>${daysLeft(h.until)}</small>`:''}</span>`}
 const goodBadBar=d=>`<div class="gb" aria-hidden="true"><i class="g" style="flex:${d.good}"></i>${d.bad.length?`<i class="b" style="flex:${d.bad.length}"></i>`:''}</div>`;
-function habitLogStats(h){const s=habitScore(h),t=dkey();if(!s.n)return'<div class="hl-score"><p>Tick it off today for the first good day.</p></div>';
-  const was=habitDays(h,addDays(t,-SCORE_DAYS)),young=t<stepsFrom(h),left=!young&&s.next?daysToStep(h,s.next):null;
+function habitLogStats(h){const s=shownScore(h),t=habitEnd(h),over=habitOver(h);if(!s.n)return over?`<div class="hl-score"><p>Finished on ${untilDay(h.until)}, with no days to count.</p></div>`:'<div class="hl-score"><p>Tick it off today for the first good day.</p></div>';
+  const was=habitDays(h,addDays(t,-SCORE_DAYS)),young=t<stepsFrom(h),left=!young&&!over&&s.next?daysToStep(h,s.next):null;
   return`<div class="hl-score"><div class="hl-big"><b>${s.bad.length?perBad(s):s.good}</b><span>${s.bad.length?`good day${perBad(s)===1?'':'s'} per bad day`:`good day${s.good===1?'':'s'}, no bad ones`}</span></div>
-    ${goodBadBar(s)}<p><span>${s.good} good · ${s.bad.length} bad in the last ${SCORE_DAYS} days</span>${was.n>=7?`<span>A month ago ${scoreText(was)}</span>`:''}</p>
-    ${young?`<p class="hl-next">Steps to climb start on ${fmtDay(stepsFrom(h))}, when this habit is 2 weeks old.</p>`
+    ${goodBadBar(s)}<p><span>${s.good} good · ${s.bad.length} bad in ${over?'all':`the last ${SCORE_DAYS} days`}</span>${was.n>=7&&!over?`<span>A month ago ${scoreText(was)}</span>`:''}</p>
+    ${over?`<p class="hl-next"><b>Finished on ${untilDay(h.until)}.</b></p>`:young?`<p class="hl-next">Steps to climb start on ${fmtDay(stepsFrom(h))}, when this habit is 2 weeks old.</p>`
       :left!==null?`<p class="hl-next"><b>Next: ${s.next} to 1</b> <span>${left?`${left} more good day${left===1?'':'s'} get${left===1?'s':''} you there`:'Almost there: an old bad day is about to drop off'}</span></p>`
+      :h.until&&s.next?`<p class="hl-next"><b>${daysLeft(h.until)}.</b> <span>Keep stacking good days.</span></p>`
       :'<p class="hl-next"><b>Top step reached.</b> <span>Keep stacking good days.</span></p>'}</div>`}
 function habitLogCalendar(h,m,t){const fix=addDays(t,-6),first=parseKey(m+'-01');
   let cells=DAY_ORDER.map(x=>`<span class="hl-wd">${WDS[x].slice(0,2)}</span>`).join('')+'<span></span>'.repeat(monthLead(m));
@@ -586,15 +584,15 @@ function habitLogSheet(h){const t=dkey();let m=t.slice(0,7);
       ${habitLogCalendar(h,m,t)}
       <div class="hl-key"><span><i class="hs-done"></i>Good</span><span><i class="hs-miss"></i>Bad</span><span><i class="hs-off"></i>Day off</span></div>
       <p class="faint fs-75">A day you were due and didn't tick is a bad day. Forgot to tick it? Tap a day from the past week to fix it.</p>`};
-  sheet(`<div class="hl-head"><span class="hr-ic">${esc(h.emoji)}</span><div class="minw-0"><h3>${esc(h.name)}</h3><div class="faint fs-75">${daysLabel(h.days)}</div></div></div><div class="hl-body">${body()}</div>
-    <div class="acts"><button type="button" class="btn ghost" data-x="edit">Edit habit</button><button type="button" class="btn" data-close>Done</button></div>`,null,
+  sheet(`<div class="hl-head"><span class="hr-ic">${esc(h.emoji)}</span><div class="minw-0"><h3>${esc(h.name)}</h3><div class="faint fs-75">${daysLabel(h.days)}${h.until&&!habitOver(h)?` until ${untilDay(h.until)}`:''}</div></div></div><div class="hl-body">${body()}</div>
+    <div class="acts">${habitOver(h)?'<button type="button" class="btn ghost" data-x="del">Delete</button><button type="button" class="btn ghost" data-x="again">Do it again</button>':'<button type="button" class="btn ghost" data-x="edit">Edit habit</button>'}<button type="button" class="btn" data-close>Done</button></div>`,null,
     (f,close)=>{const b=f.querySelector('.hl-body');
       // keep keyboard focus: on the same control, or on the other month arrow when this one just turned off (first or last month)
       const redraw=sel=>{b.innerHTML=body();const n=b.querySelector(sel);if(n&&!n.disabled)n.focus();else if(n){const o=b.querySelector('.hl-nav [data-m]:not([disabled])');if(o)o.focus()}};
       f.addEventListener('click',e=>{const mb=e.target.closest('[data-m]');
         if(mb){m=addMonths(m+'-01',Number(mb.dataset.m),1).slice(0,7);redraw(`.hl-nav [data-m="${mb.dataset.m}"]`);return}
         const db=e.target.closest('button.hl-d[data-k]');if(db){toggleDaily(h.id,db.dataset.k);if(!getHabit(h.id))return close();redraw(`[data-k="${db.dataset.k}"]`);return}
-        if(e.target.closest('[data-x=edit]')){close();openComposer('daily',{item:h})}})})}
+        const x=e.target.closest('[data-x]');if(x){close();if(x.dataset.x==='del')deleteDaily(h);else openComposer('daily',{item:h,again:x.dataset.x==='again'})}})})}
 const DAY_ORDER=[1,2,3,4,5,6,0];
 function daysLabel(d){if(!d||!d.length||d.length===7)return'Every day';const j=[...d].sort().join();if(j==='1,2,3,4,5')return'Weekdays';if(j==='0,6')return'Weekends';return DAY_ORDER.filter(x=>d.includes(x)).map(x=>WDS[x]).join(', ')}
 function toggleDaily(id,day=dkey()){
@@ -832,7 +830,7 @@ function render(){applyTheme();petTick();
   refreshDayLog();refreshSkillLog();
   updateTimerUI();
   renderFloat();
-  cmpMount(cf);fabUpdate();
+  cmpMount(cf);fabUpdate();if(SETTLED.length)setTimeout(settledSheet,0);
 }
 // The header and the bottom tab bar's real heights (CSS uses them so pages end inside the window).
 function measureBars(){const h=$('#hdr'),t=$('#tabs'),r=document.documentElement.style;if(h)r.setProperty('--hdr-h',h.offsetHeight+'px');
@@ -861,12 +859,12 @@ const PX_PLAY='<svg class="pxg" viewBox="0 0 6 7" width="12" height="14" shape-r
 const PX_STOP='<svg class="pxg" viewBox="0 0 5 5" width="10" height="10" shape-rendering="crispEdges" aria-hidden="true"><rect width="5" height="5" fill="currentColor"/></svg>';
 function habitRow(h,today,due){if(isSlot('d:ed:'+h.id))return slotHTML('d:ed:'+h.id);const d=due&&habitDone(h,today),sc=habitScore(h);
   return`<div class="hrow${d?' done':''}${due?'':' later'}${glow(h.id)}" data-act="daily-edit" data-id="${h.id}" title="Edit ${esc(h.name)}"><span class="hr-ic">${esc(h.emoji)}</span><span class="hr-main"><b role="button" tabindex="0" aria-label="Edit ${esc(h.name)}">${esc(h.name)}</b>${habitStrip(h,today)}</span>
-    ${due?`${h.remind!=null&&!d?`<span class="hr-days">⏰ ${fmtT(h.remind)}</span>`:''}${sc.n?`<span class="hr-st" title="${scoreWords(sc)} in the last ${SCORE_DAYS} days">${sc.text}</span>`:''}<button type="button" class="hcheck${d?' on':''}" data-act="daily" data-id="${h.id}" aria-pressed="${d}" aria-label="${d?'Undo':'Tick off'} ${esc(h.name)}">✓</button>`:`<span class="hr-days">${daysLabel(h.days)}</span>`}</div>`}
+    ${due?`<span class="hr-r">${sc.n?`<span class="hr-st" title="${scoreWords(sc)} in the last ${SCORE_DAYS} days">${sc.text}</span>`:''}${h.remind!=null&&!d?`<span class="hr-days">⏰ ${fmtT(h.remind)}</span>`:''}</span><button type="button" class="hcheck${d?' on':''}" data-act="daily" data-id="${h.id}" aria-pressed="${d}" aria-label="${d?'Undo':'Tick off'} ${esc(h.name)}">✓</button>`:`<span class="hr-days">${daysLabel(h.days)}</span>`}</div>`}
 function vHome(){
   const li=levelInfo(S.xp),today=dkey(),hs=S.habits||[];
-  const totalMin=S.skills.reduce((a,s)=>a+s.minutes,0),due=hs.filter(h=>habitDue(h,today)),later=hs.filter(h=>!habitDue(h,today)),doneH=due.filter(h=>habitDone(h,today)).length;
+  const totalMin=S.skills.reduce((a,s)=>a+s.minutes,0),on=hs.filter(h=>!habitOver(h)),due=on.filter(h=>habitDue(h,today)),later=on.filter(h=>!habitDue(h,today)),doneH=due.filter(h=>habitDone(h,today)).length;
   const hrows=due.map(h=>habitRow(h,today,true)).join('');
-  const habitsCard=`<div class="card hlist">${hrows||(isSlot('d:add')?'':hs.length?'<div class="empty">Nothing due today. Enjoy the day off.</div>':'<div class="empty">Add small things you want to do every day, like vitamins or a stretch.</div>')}
+  const habitsCard=`<div class="card hlist">${hrows||(isSlot('d:add')?'':on.length?'<div class="empty">Nothing due today. Enjoy the day off.</div>':'<div class="empty">Add small things you want to do every day, like vitamins or a stretch.</div>')}
     ${later.length?`<button type="button" class="hr-more" data-act="daily-more" aria-expanded="${!!UI.moreHabits}">${later.length} more on other days ${UI.moreHabits?'▴':'▾'}</button>${UI.moreHabits?later.map(h=>habitRow(h,today,false)).join(''):''}`:''}
     ${slotOr('d:add',addRow('d:add'))}</div>`;
   const lvl=`<div class="card lvl-card">
@@ -912,7 +910,7 @@ function taskHTML(n){
     ${kids.length?`<button class="tog" data-act="t-open" data-id="${n.id}" aria-expanded="${n.open!==false}" aria-label="Subtasks of ${esc(n.title)}">${n.open===false?'▸':'▾'}</button>`:'<span class="tog"></span>'}
     <button class="tcheck" data-act="t-done" data-id="${n.id}" aria-pressed="${!!n.done}" aria-label="Complete ${esc(n.title)}">✓</button>
     ${timing?'<button class="tstop" data-act="t-qt" data-id="'+n.id+'" aria-label="Stop timing '+esc(n.title)+'" title="Stop the timer">'+PX_STOP+'</button>':'<button class="tstart" data-act="t-qt" data-id="'+n.id+'" aria-label="Start timing '+esc(n.title)+'" title="Start the timer">'+PX_PLAY+'</button>'}
-    <div class="ttitle" data-act="t-edit" data-id="${n.id}"><span class="tt" role="button" tabindex="0" aria-label="Edit ${esc(n.title)}">${esc(n.title)}</span>${qt}<span class="dtag d-${n.diff}">${DIFF[n.diff].label}</span>${kids.length?`<span class="tcount">${dn}/${kids.length}</span>`:''}${d1?`<span class="tdesc">${esc(d1)}</span>`:''}${due?`<span class="tdue due-${due.c}"${n.rep?` title="${esc(repLabel(n.rep))}"`:''}>📅 ${esc(due.l)}${n.start!=null?' · '+fmtT(n.start):''}${n.rep?' 🔁':''}</span>`:''}</div>
+    <div class="ttitle" data-act="t-edit" data-id="${n.id}"><span class="tt" role="button" tabindex="0" aria-label="Edit ${esc(n.title)}">${esc(n.title)}</span>${qt}<span class="dtag d-${n.diff}">${DIFF[n.diff].label}</span>${kids.length?`<span class="tcount">${dn}/${kids.length}</span>`:''}${d1?`<span class="tdesc">${esc(d1)}</span>`:''}${due?`<span class="tdue due-${due.c}">📅 ${esc(due.l)}${n.start!=null?' · '+fmtT(n.start):''}</span>`:''}</div>
     <button class="tadd" data-act="t-sub" data-id="${n.id}" aria-label="Add subtask to ${esc(n.title)}">＋</button></div>`;
   return `<li>${row}${(kids.length&&n.open!==false)||sub?`<ul>${kids.map(taskHTML).join('')}${sub?`<li class="cmp-li">${slotHTML('q:sub:'+n.id)}</li>`:''}</ul>`:''}</li>`}
 const hasDone=l=>l.some(n=>n.done||hasDone(n.children||[]));
@@ -1371,8 +1369,9 @@ function vStats(){
       <rect x="${x+3}" y="${H-22-h}" width="${bw-6}" height="${h}" rx="4" fill="${cnt[i]?'url(#sbg)':'rgba(var(--tint),.1)'}"/>
       ${cnt[i]?`<text x="${x+bw/2}" y="${H-27-h}" text-anchor="middle" font-size="11" font-weight="700" fill="var(--text)">${cnt[i]}</text>`:''}
       ${i%7===1||i===29?`<text x="${x+bw/2}" y="${H-5}" text-anchor="${i===29?'end':'middle'}" font-size="11" fill="var(--muted)">${i===29?'Today':parseKey(k).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</text>`:''}</g>`}).join('');
-  const scores=(S.habits||[]).map(h=>{const d=habitScore(h);return`<button type="button" class="srow hl-open" data-act="daily-log" data-id="${h.id}" title="See the log"><span class="sk-emoji sm">${esc(h.emoji)}</span><div class="grow minw-0"><b>${esc(h.name)}</b>${d.n?goodBadBar(d):`<div class="faint fs-75">${daysLabel(h.days)}</div>`}</div>
-      <div class="v"><b>${d.n?d.text:'–'}</b><br><span class="faint">${d.n?`${d.good} good · ${d.bad.length} bad`:'no days yet'}</span></div></button>`}).join('');
+  const scoreRow=h=>{const d=shownScore(h),over=habitOver(h);return`<button type="button" class="srow hl-open" data-act="daily-log" data-id="${h.id}" title="See the log"><span class="sk-emoji sm">${esc(h.emoji)}</span><div class="grow minw-0"><b>${esc(h.name)}</b>${d.n?goodBadBar(d):`<div class="faint fs-75">${daysLabel(h.days)}</div>`}${over?`<div class="faint fs-75">Ended ${untilDay(h.until)}</div>`:''}</div>
+      <div class="v"><b>${d.n?d.text:'–'}</b><br><span class="faint">${d.n?`${d.good} good · ${d.bad.length} bad`:over?'no days':'no days yet'}</span></div></button>`},
+    scores=S.habits.filter(h=>!habitOver(h)).map(scoreRow).join(''),ended=S.habits.filter(habitOver).sort((a,b)=>b.until.localeCompare(a.until)).map(scoreRow).join('');
   const wk={};for(const k in S.log)if(k>=ws&&k<=t)for(const e of DayLog.entries(k))if(e.type==='time')wk[e.skillId]=(wk[e.skillId]||0)+e.minutes;
   const top=S.skills.map(sk=>({sk,m:wk[sk.id]||0})).filter(x=>x.m>0).sort((a,b)=>b.m-a.m),tm=Math.max(1,...top.map(x=>x.m));
   return`${head}${sum}
@@ -1380,6 +1379,7 @@ function vStats(){
   <div class="card chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Quests completed per day"><defs><linearGradient id="sbg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff6bd6"/><stop offset="1" stop-color="#8b4dff"/></linearGradient></defs>${bars}</svg></div>
   </section><section><div class="sec-h"><h2>Good and bad days</h2><span class="faint fs-78 nowrap">last ${SCORE_DAYS} days</span></div>
   <div class="card card-list">${scores||'<div class="empty">Add a habit on Home to start stacking good days.</div>'}</div>
+  ${ended?`<div class="sec-h"><h2>Finished</h2></div><div class="card card-list">${ended}</div>`:''}
   </section>${top.length?`<section><div class="sec-h"><h2>Focus this week</h2></div>
   <div class="card">${top.map(x=>`<div class="hb"><span>${esc(x.sk.emoji)} ${esc(x.sk.name)}</span><div class="bar"><i style="width:${x.m/tm*100}%;background:${x.sk.color}"></i></div><b>${fmtH(x.m)}</b></div>`).join('')}</div></section>`:''}</div>`;
 }
@@ -2037,7 +2037,7 @@ const ordinal=n=>n+(n%100>10&&n%100<14?'th':['th','st','nd','rd'][n%10]||'th');
 const fmtLong=k=>parseKey(k).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
 function nextWday(k,wd,incl){let d=incl?k:addDays(k,1);for(let i=0;i<7&&wdayOf(d)!==wd;i++)d=addDays(d,1);return d}
 function addMonths(k,n,day){const d=parseKey(k),t=new Date(d.getFullYear(),d.getMonth()+n,1);t.setDate(Math.min(day||d.getDate(),daysIn(t.getFullYear(),t.getMonth())));return dkey(t)}
-// Repeating quests: rep = {u:'d'|'w'|'m'|'y', n: every n units, wd: weekdays for "every mon, wed", md: day of the month}
+// Repeating Calendar tasks (and a repeat typed in a quest, see lasting()): rep = {u:'d'|'w'|'m'|'y', n: every n units, wd: weekdays for "every mon, wed", md: day of the month, until: its last day}
 function repNext(r,k){const n=r.n||1,wd=(r.wd||[]).filter(x=>x>=0&&x<7);
   if(r.u==='d')return addDays(k,n);
   if(r.u==='w'){if(!wd.length)return addDays(k,7*n);let d=addDays(k,1);for(let i=0;i<7&&!wd.includes(wdayOf(d));i++)d=addDays(d,1);
@@ -2050,6 +2050,7 @@ function repLabel(r){if(!r)return'';const n=r.n||1,U={d:'day',w:'week',m:'month'
     const runs=[];for(const i of w){const p=runs[runs.length-1];if(p&&(p[p.length-1]%7)+1===i%7+0&&((p[p.length-1]+1)%7)===i)p.push(i);else runs.push([i])}   // Mon,Tue,Wed → Mon–Wed
     return pre+runs.map(r=>r.length>=3?`${WDS[r[0]]}–${WDS[r[r.length-1]]}`:r.map(i=>WDS[i]).join(', ')).join(', ')}
   return n===1?'Every '+U:r.other?'Every other '+U:`Every ${n} ${U}s`}
+const repWords=r=>repLabel(r).replace(/^E/,'e')+(r.until?` until ${untilDay(r.until)}`:'');
 const repKey=r=>r?[r.u,r.n||1,(r.wd||[]).slice().sort().join('.'),r.u==='m'||r.u==='y'?r.md:''].join('|'):'';
 const shortDay=k=>{const d=parseKey(k);return d.toLocaleDateString(undefined,d.getFullYear()===new Date().getFullYear()?{month:'short',day:'numeric'}:{month:'short',day:'numeric',year:'numeric'})};
 // Label and colour for a due date, like Todoist: Today green, Tomorrow orange, this week purple, overdue red.
@@ -2084,6 +2085,11 @@ function toMin(h,mm,ap){h=+h;mm=mm?+mm:0;if(mm>59)return null;if(ap){if(h<1||h>1
 function timeRange(g){const[,h1,m1,a1,h2,m2,a2]=g;if(!a1&&!a2&&!m1&&!m2)return null;
   let s=toMin(h1,m1,a1||a2),e=toMin(h2,m2,a2||a1);if(s==null||e==null)return null;
   if(!a1&&a2&&s>=e&&/^p/i.test(a2))s=toMin(h1,m1,'am');if(e===0&&s>0)e=1440;return e>s?{s,e}:null}
+// the repeats a habit can do: every day or certain weekdays, every week. undefined: it can't
+function repDays(r,k){if((r.n||1)>1)return;if(r.u==='d')return null;if(r.u!=='w')return;
+  const wd=[...new Set((r.wd||[]).filter(x=>x>=0&&x<7))].sort();return wd.length===7?null:wd.length?wd:[wdayOf(k)]}
+// how long something goes on: {n, u} from its first day (that day counts), or {day}
+const endDay=(v,from)=>v.day||(v.u==='m'?addDays(addMonths(from,v.n),-1):addDays(from,(v.u==='w'?7:1)*v.n-1));
 const DIFFW={easy:'easy',medium:'medium',med:'medium',hard:'hard',epic:'epic',tiring:'epic',p1:'epic',p2:'hard',p3:'medium',p4:'easy'};
 const TOK_RX={};
 const tokRx=src=>TOK_RX[src]||(TOK_RX[src]=new RegExp('(^|\\s)('+src+')(?=$|[\\s.,!?;:)])','gi'));
@@ -2096,6 +2102,11 @@ const spanTok=(a,b,extra)=>{if(!a||!b||b<a)return null;const n=dayGap(a,b)+1;ret
 function findTokens(text,kinds){const out=[],t=dkey();
   const run=(src,type,fn)=>{const re=tokRx(src);re.lastIndex=0;let m;while((m=re.exec(text))){const s=m.index+m[1].length,v=fn(m.slice(2),t);if(v!=null)out.push({s,e:s+m[2].length,t:type,v,txt:m[2]})}};
   if(kinds.includes('date'))for(const[src,fn]of DATE_RULES)run(src,'date',fn);
+  if(kinds.includes('every'))for(const[src,fn]of DATE_RULES.slice(0,4))run(src,'every',(g,t)=>{const x=fn(g,t),d=repDays(x.rep,t);return d===undefined?null:{days:d}});
+  if(kinds.includes('end')){const NUM='(\\d{1,3}|a|an|one|two|three|four|five|six|seven|eight|nine|ten)';
+    run(`for\\s+(?:the\\s+next\\s+)?${NUM}\\s+(day|week|month)s?`,'end',g=>{const n=/^\d+$/.test(g[1])?Number(g[1]):NUMW[g[1].toLowerCase()];return n>0?{n,u:g[2][0].toLowerCase()}:null});
+    run(`(?:until|till|til)\\s+(${RX_MO}\\.?\\s+\\d{1,2}(?:st|nd|rd|th)?|${RX_WD}|today|tomorrow|tmr)`,'end',(g,t)=>{const day=spanDay(g[1],t);return day?{day}:null});
+    run(`(?:until|till|til)\\s+(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(${RX_MO})`,'end',(g,t)=>{const x=mdDate(g[2],g[1],null,t);return x&&{day:x.due}})}
   if(kinds.includes('diff'))run('!(?:easy|medium|med|hard|epic|tiring)|p[1-4]','diff',g=>DIFFW[g[0].replace('!','').toLowerCase()]);
   if(kinds.includes('time')){const T12='(\\d{1,2})(?::(\\d{2}))?\\s?(am|pm)?';
     run(`(?:from\\s+|at\\s+|@\\s?)?${T12}\\s?(?:-|–|to|until|till)\\s?${T12}`,'time',timeRange);
@@ -2144,14 +2155,17 @@ const glow=id=>UI.fresh===id?' glow':'';
 const CMP={
   quest:{noun:'quest',max:200,keep:140,where:true,ph:c=>c.item?'Quest name':'e.g. Read chapter 3 tomorrow 3pm !hard',chips:()=>['date','time','diff'],
     init(c,o){const n=o.item,p=n&&findNode(n.id);c.name=n?n.title:'';c.desc=n&&n.desc||'';
-      c.base={due:n&&n.due||null,rep:n&&n.rep||null,diff:n?n.diff:'medium',parent:n?(p&&p.parent?p.parent.id:null):(o.parentId||null),
+      c.base={due:n&&n.due||null,diff:n?n.diff:'medium',parent:n?(p&&p.parent?p.parent.id:null):(o.parentId||null),
         start:n&&n.start!=null?n.start:540,end:n&&n.end!=null?n.end:(n&&n.start!=null?n.start+60:600),allDay:!(n&&n.start!=null)}},   // allDay = no time
-    reset(c){Object.assign(c.base,{due:null,rep:null,diff:'medium',allDay:true})},
+    reset(c){Object.assign(c.base,{due:null,diff:'medium',allDay:true})},
     commit(c,name){const v=cmpVals(c);let n=c.item;
       if(n){n.title=name;if(!n.done)n.diff=v.diff;const f=findNode(n.id),cur=f&&f.parent?f.parent.id:null;if(v.parent!==cur&&!questIds(n).includes(v.parent))moveQuest(n,v.parent)}
       else{n={id:uid(),title:name,diff:v.diff,done:false,open:true,children:[]};const p=v.parent&&findNode(v.parent);if(p){p.node.children.push(n);p.node.open=true}else S.tasks.push(n);flash(n.id)}
       const timed=!v.allDay,due=v.due||(timed?dkey():null);   // a time with no date: today
-      setOpt(n,'desc',c.desc.trim());setOpt(n,'due',due);setOpt(n,'rep',due?v.rep:null);setOpt(n,'start',timed?v.start:null);setOpt(n,'end',timed?v.end:null);sortQuests();return n},
+      setOpt(n,'desc',c.desc.trim());setOpt(n,'due',due);setOpt(n,'start',timed?v.start:null);setOpt(n,'end',timed?v.end:null);
+      if(v.rep){n.rep=v.rep;const x=lasting(n);removeNode(n.id);flash(x.id);const h=!!getHabit(x.id);   // typed "every day": it's not a quest
+        toastAction(`${name} is ${h?'a habit now, on Home':'in your Calendar now'}`,h?'Open Home':'Open Calendar',()=>{closeComposer(true,true);UI.view=h?'home':'cal';if(!h)UI.calDate=x.date;render();window.scrollTo(0,0)})}
+      sortQuests();return n},
     del:c=>deleteQuest(c.item),delLabel:c=>{const k=countNodes(c.item.children||[]);return k?`Delete quest and ${k} subtask${k>1?'s':''}`:'Delete quest'}},
   habit:{noun:'skill',max:40,keep:40,ph:()=>'Skill name, e.g. Guitar or Coding',chips:()=>['icon','color','attrs'],autoIcon:()=>'✨',
     init(c,o){const s=o.item;c.name=s?s.name:'';c.desc=s&&s.desc||'';c.emoji=s?s.emoji:'';c.color=s?s.color:COLORS[S.skills.length%COLORS.length];c.attrs=s?[...(s.attrs||[])]:[]},
@@ -2161,12 +2175,12 @@ const CMP={
       else{const t=dkey();s={id:uid(),name,emoji,color:c.color,minutes:0,createdAt:t,penalizedThrough:t,attrs:[...c.attrs],asc:{}};S.skills.push(s);flash(s.id);toast(`${emoji} ${name} added to your skills`)}
       setOpt(s,'desc',c.desc.trim());return s},
     del:c=>deleteHabit(c.item),delLabel:()=>'Delete skill'},
-  daily:{noun:'habit',max:60,keep:60,ph:()=>'Daily habit, e.g. Take vitamins or Stretch',chips:()=>['icon','days','remind'],autoIcon:()=>'✅',
-    init(c,o){const h=o.item;c.name=h?h.name:'';c.desc=h&&h.desc||'';c.emoji=h?h.emoji:'';c.base={days:h&&h.days?[...h.days]:null,remind:h&&h.remind!=null?h.remind:null}},
-    reset(c){c.emoji='';c.base.days=null;c.base.remind=null},
-    commit(c,name){const emoji=c.emoji||'✅',d=c.base.days,days=d&&d.length&&d.length<7?[...d].sort():null;let h=c.item;
+  daily:{noun:'habit',max:60,keep:60,ph:()=>'Daily habit, e.g. Take vitamins or Stretch',chips:()=>['icon','days','ends','remind'],autoIcon:()=>'✅',
+    init(c,o){const h=o.item;c.name=h?h.name:'';c.desc=h&&h.desc||'';c.emoji=h?h.emoji:'';c.base={days:h&&h.days?[...h.days]:null,until:h&&h.until?(o.again?againUntil(h):h.until):null,remind:h&&h.remind!=null?h.remind:null}},
+    reset(c){c.emoji='';Object.assign(c.base,{days:null,until:null,remind:null})},
+    commit(c,name){const emoji=c.emoji||'✅',v=cmpVals(c),d=v.days,days=d&&d.length&&d.length<7?[...d].sort():null;let h=c.item;
       if(h)Object.assign(h,{name,emoji});else{h={id:uid(),name,emoji,createdAt:dkey()};S.habits.push(h);flash(h.id)}
-      setOpt(h,'days',days);setOpt(h,'remind',c.base.remind);setOpt(h,'desc',c.desc.trim());return h},
+      setOpt(h,'days',days);setUntil(h,v.until);setOpt(h,'remind',c.base.remind);setOpt(h,'desc',c.desc.trim());return h},
     del:c=>deleteDaily(c.item),delLabel:()=>'Delete habit'},
   goal:{noun:'goal',max:60,keep:60,ph:()=>'Main goal, e.g. Become a guitarist',chips:()=>['icon','color'],autoIcon:()=>'🎯',
     init(c,o){const t=o.item;c.name=t?t.goal:'';c.desc=t&&t.desc||'';c.emoji=t?t.emoji:'';c.color=t?t.color:COLORS[S.trees.length%COLORS.length]},
@@ -2205,8 +2219,16 @@ const CMP={
       setOpt(n,'desc',c.desc.trim());checkTrees();return n},
     del:c=>{const tr=c.tree,n=c.item;closeComposer(false);deleteBranch(tr,n)},
     delLabel:c=>{const k=descIds(c.tree,c.item.id).length-1;return k?`Delete topic and ${k} item${k>1?'s':''} under it`:'Delete topic'}}};
+// the first day of what the box repeats, which "for a month" counts from; when it's already going, that's today
+const endsFrom=(c,due)=>{const t=dkey(),x=c.item,on=c.kind==='daily'?x&&x.createdAt:x&&x.rep&&x.date;return on?on>t?on:t:c.kind!=='daily'&&due||t};
+// the words that count in the name. How long it lasts only means something next to a repeat
+function boxToks(c,kinds){const d=pickTokens(c.name,['date','end'],c.ign).date,rep=d?d.v.rep:c.base.rep;return pickTokens(c.name,rep&&!(c.item&&c.item.done)?['end',...kinds]:kinds,c.ign)}
 // What the box will save: a shortcut typed in the name wins over the chips (base).
 function cmpVals(c){const t=c.toks,b=c.base,sp=t.span&&t.span.v,r={due:t.date?t.date.v.due:b.due||null,rep:t.date?t.date.v.rep||null:b.rep||null,diff:t.diff?t.diff.v:b.diff,hours:t.hours?t.hours.v:b.hours,parent:b.parent||null};
+  if(c.kind==='daily'){r.days=t.every?t.every.v.days:b.days;r.until=t.end?endDay(t.end.v,endsFrom(c)):b.until||null}
+  if(c.kind==='quest'&&c.item&&c.item.done)r.rep=null;
+  if(r.rep&&t.end)r.rep={...r.rep,until:endDay(t.end.v,endsFrom(c,r.due))};
+  if(r.rep&&r.rep.until&&!(c.item&&c.item.rep)&&r.rep.until<r.due)r.rep={...r.rep,until:r.due};   // it happens at least once
   if(c.kind==='event'){r.span=sp?sp.span:b.span||1;if(sp&&sp.due)r.due=sp.due}   // a block lasting several days
   if(c.kind==='event'||c.kind==='quest'){let s=b.start,e=b.end,ad=b.allDay;const ev=c.kind==='event',len=ev?Math.max(0,b.end-b.start):Math.max(SNAP,(b.end-b.start)||60);   // a planned task may have no length (Wake up)
     if(t.time){s=t.time.v.s;e=t.time.v.e!=null?t.time.v.e:Math.min(1440,s+len);ad=false}
@@ -2224,7 +2246,7 @@ function openComposer(kind,o={}){
   c.key=[kind,o.parentId||'',c.tree?c.tree.id:''].join('|');
   const d=!c.item&&UI.drafts[c.key];
   if(d){Object.assign(c,JSON.parse(JSON.stringify(d.c)));c.ign=new Set(d.ign)}
-  else if(c.item)c.ign=new Set(findTokens(c.name,['date','diff','hours','time','dur']).map(k=>k.txt.toLowerCase()));   // words already in a name stay words
+  else if(c.item)c.ign=new Set(findTokens(c.name,['date','diff','hours','time','dur','every','end']).map(k=>k.txt.toLowerCase()));   // words already in a name stay words
   c.host=isPhone()?'dock':kind==='node'||kind==='topic'?'float':'inline';
   c.slot=kind==='quest'?(c.item?'q:ed:'+c.item.id:o.parentId?'q:sub:'+o.parentId:'q:add'):kind==='habit'?(c.item?'h:ed:'+c.item.id:'h:add'):kind==='daily'?(c.item?'d:ed:'+c.item.id:'d:add'):kind==='goal'?(c.item?'g:ed:'+c.item.id:'g:add'):null;
   buildComposer(c);CX=c;
@@ -2255,24 +2277,29 @@ function buildComposer(c){const K=CMP[c.kind],el=c.el=document.createElement('di
   de.addEventListener('input',()=>{c.desc=de.value;growTA(de);cmpPlace(c)});
   if(window.ResizeObserver){c.ro=new ResizeObserver(()=>cmpPlace(c));c.ro.observe(el)}}
 function cmpUpdate(c){if(c.update)return c.update();   // the Calendar's editor shares this box's menus
-  const K=CMP[c.kind];c.toks=pickTokens(c.name,c.kind==='quest'?['date','diff','time','dur']:c.kind==='node'?['hours']:[],c.ign);const v=cmpVals(c);
+  const K=CMP[c.kind];c.toks=c.kind==='quest'?boxToks(c,['date','diff','time','dur']):pickTokens(c.name,c.kind==='daily'?['every','end']:c.kind==='node'?['hours']:[],c.ign);const v=cmpVals(c);
   c.hl.innerHTML=hlHTML(c.name,c.toks.list)+'​';c.nameTa.placeholder=K.ph(c);growTA(c.nameTa);
   for(const b of c.el.querySelectorAll('.cmp-chip')){const r=chipView(c,b.dataset.k,v);b.innerHTML=r.h;b.classList.toggle('set',!!r.set);
     if(r.cc)b.style.setProperty('--cc',r.cc);else b.style.removeProperty('--cc');
     if(r.off)b.setAttribute('aria-disabled','true');else b.removeAttribute('aria-disabled');if(r.tip)b.title=r.tip;else b.removeAttribute('title')}
   const w=c.el.querySelector('.cmp-where');if(w){const r=whereView(c,v);w.innerHTML=r.h;w.disabled=!!r.off}
-  c.el.querySelector('[data-c=ok]').disabled=!c.name.trim();cmpPlace(c)}
+  const ok=c.el.querySelector('[data-c=ok]');ok.disabled=!c.name.trim();
+  if(c.kind==='quest'){const l=v.rep?(repDays(v.rep,v.due)===undefined?'Add to Calendar':'Add habit'):c.item?'Save':'Add quest';if(c.host==='dock')ok.setAttribute('aria-label',l);else ok.textContent=l}
+  cmpPlace(c)}
 const hlHTML=(s,toks)=>{let h='',i=0;for(const k of toks){h+=esc(s.slice(i,k.s))+`<mark class="hl-${k.t}${k.t==='diff'?' dc-'+k.v:''}">${esc(s.slice(k.s,k.e))}</mark>`;i=k.e}return h+esc(s.slice(i))};
 function chipView(c,k,v){const ce=x=>`<i class="ce">${esc(x)}</i>`,cx=(w,l)=>`<span class="cx" data-x="${w}" role="button" aria-label="${l}">${PXG_X}</span>`;
   switch(k){
-    case'date':{if(!v.due)return{h:ce('📅')+'Date'};const d=dueInfo(v.due);return{h:ce('📅')+esc(d.l)+(v.rep?' '+ce('🔁'):'')+cx('date','Remove date'),set:1,cc:DUEC[d.c],tip:v.rep?repLabel(v.rep):''}}
+    case'date':{if(!v.due)return{h:ce('📅')+'Date'};const d=dueInfo(v.due);
+      if(v.rep)return{h:ce('🔁')+(repDays(v.rep,v.due)===undefined?'Calendar: ':'Habit: ')+esc(repWords(v.rep))+cx('date','Keep it a quest'),set:1,cc:'var(--acc-t)',tip:'Quests are done once, so this becomes '+(repDays(v.rep,v.due)===undefined?'a Calendar task':'a habit')};
+      return{h:ce('📅')+esc(d.l)+cx('date','Remove date'),set:1,cc:DUEC[d.c]}}
     case'time':return v.allDay?{h:ce('🕒')+'Time'}:{h:ce('🕒')+esc(fmtRange(v.start,v.end))+cx('time','Remove time'),set:1,tip:durTxt(v.end-v.start)};
     case'diff':{const D=DIFF[v.diff],off=!!(c.item&&c.item.done);return{h:`<i class="ce flag dc-${v.diff}">⚑</i>${D.label}`,set:1,cc:DIFFT[v.diff],off,tip:off?'Difficulty is locked once a quest is done':`+${D.xp} XP · +${D.gold} gold`}}
     case'icon':return{h:ce(c.emoji||CMP[c.kind].autoIcon(c))+'Icon'+(c.kind==='node'&&c.emoji?cx('icon',"Use the linked skill's icon"):''),set:!!c.emoji};
     case'color':return{h:`<i class="sw" style="background:${c.color}"></i>Colour`};
     case'shape':{const sh=SHAPES[c.base.shape]||SHAPES.box;return{h:`<i class="ce" style="color:${c.color}">${sh[0]}</i>${sh[1]}`}}
     case'remind':return c.base.remind!=null?{h:`<i class="ce">⏰</i>${fmtT(c.base.remind)}`+cx('remind','No reminder'),set:1,tip:'Reminder if not ticked yet'}:{h:'<i class="ce">⏰</i>Remind'};
-    case'days':return{h:`<i class="ce">📆</i>${esc(daysLabel(c.base.days))}`,set:!!(c.base.days&&c.base.days.length&&c.base.days.length<7)};
+    case'days':return{h:ce('📆')+esc(daysLabel(v.days))+(c.toks.every?cx('days','Keep the words in the name'):''),set:!!c.toks.every||!!(v.days&&v.days.length&&v.days.length<7)};
+    case'ends':return v.until?{h:ce('⏳')+(v.until<dkey()?'Ended ':'Until ')+esc(untilDay(v.until))+cx('ends','No last day'),set:1,tip:v.until<dkey()?'':daysLeft(v.until)}:{h:ce('⏳')+'Forever'};
     case'attrs':{const a=c.attrs.map(id=>S.attributes.find(t=>t.id===id)).filter(Boolean);return a.length?{h:ce(a[0].emoji)+esc(a[0].name)+(a.length>1?` +${a.length-1}`:''),set:1}:{h:ce('⚔️')+'Attributes'}}
     case'link':{const s=getSkill(c.skillId)||S.skills[0];return{h:ce('🔗')+esc(s.emoji)+' '+esc(s.name),set:1,tip:'Linked skill: hours you log on it count toward this tree skill'}}
     case'hours':return{h:ce('⏱️')+v.hours+'h',set:1,tip:`Completing pays +${Math.round(TREE_XP*v.hours)} XP · +${Math.round(TREE_GOLD*v.hours)} gold`};
@@ -2280,7 +2307,7 @@ function chipView(c,k,v){const ce=x=>`<i class="ce">${esc(x)}</i>`,cx=(w,l)=>`<s
 function whereView(c,v){if(c.kind==='quest'){const p=v.parent&&findNode(v.parent);return{h:(p?`<i class="ce">↳</i><span>${esc(p.node.title)}</span>`:'<i class="ce">📥</i><span>Quests</span>')+' <b>▾</b>'}}
   const p=c.tree.nodes.find(n=>n.id===v.parent),l=v.parent==='__free'?'<i class="ce">✂️</i><span>Not connected</span>':p?`<i class="ce">↳</i><span>${esc(p.name)}</span>`:`<i class="ce">${esc(c.tree.emoji)}</i><span>${esc(c.tree.goal)}</span>`;return{h:l+' <b>▾</b>'}}
 function cmpClick(c,e){const x=e.target.closest('[data-x]');
-  if(x){const w=x.dataset.x;if(w==='date'){const d=c.toks.date;if(d)c.ign.add(d.txt.toLowerCase());c.base.due=null;c.base.rep=null}else if(w==='time'){for(const k of [c.toks.time,c.toks.dur].filter(Boolean))c.ign.add(k.txt.toLowerCase());c.base.allDay=true}else if(w==='remind')c.base.remind=null;else c.emoji='';cmpUpdate(c);if(!isPhone())c.nameTa.focus();return}
+  if(x){const w=x.dataset.x;if(w==='date'){const d=c.toks.date;if(d)c.ign.add(d.txt.toLowerCase());c.base.due=null}else if(w==='days'||w==='ends'){const k=c.toks[w==='days'?'every':'end'];if(k)c.ign.add(k.txt.toLowerCase());if(w==='ends')c.base.until=null}else if(w==='time'){for(const k of [c.toks.time,c.toks.dur].filter(Boolean))c.ign.add(k.txt.toLowerCase());c.base.allDay=true}else if(w==='remind')c.base.remind=null;else c.emoji='';cmpUpdate(c);if(!isPhone())c.nameTa.focus();return}
   const b=e.target.closest('[data-c]');if(!b)return;const a=b.dataset.c;
   if(a==='ok')cmpSubmit(c);else if(a==='cancel')closeComposer(false);
   else if(a==='where'){if(!b.disabled)cmpMenu(c,'where',b)}
@@ -2325,10 +2352,10 @@ document.addEventListener('pointerdown',e=>{const c=CX,t=e.target;if(!c||c.host=
 /* chip menus: a small menu under the chip, or a panel inside the docked box on a phone */
 // Runs before the menu's own outside-tap handler: a tap on the open menu's chip closes it instead of reopening it.
 document.addEventListener('pointerdown',e=>{const c=CX;if(!c)return;const b=e.target instanceof Element&&e.target.closest('.cmp [data-c=chip],.cmp [data-c=where]');c.skipK=b&&c.menuOpen&&(b.dataset.k||'where')===c.menuOpen?c.menuOpen:null},true);
-const MENU_LABEL={shape:'Shape',remind:'Reminder',days:'Days',time:'Time',date:'Date',diff:'Difficulty',where:'Where it goes',color:'Colour',attrs:'Attributes',link:'Linked skill',hours:'Hours needed',more:'More actions'};
+const MENU_LABEL={shape:'Shape',remind:'Reminder',days:'Days',ends:'How long',time:'Time',date:'Date',diff:'Difficulty',where:'Where it goes',color:'Colour',attrs:'Attributes',link:'Linked skill',hours:'Hours needed',more:'More actions'};
 function panelBox(c,k){const p=c.panel;if(c.panelK!==k||!p.firstElementChild){p.innerHTML='<div class="cmp-pin"></div>';c.panelK=k}p.hidden=false;return p.firstElementChild}
 function panelClose(c){c.panelK=null;c.panel.hidden=true;c.panel.innerHTML='';cmpPlace(c)}
-function cmpMenu(c,k,anchor){if(k==='date'){c.calM=null;c.repOpen=false;c.custOpen=false;c.cust=null;c.pickEnd=false}
+function cmpMenu(c,k,anchor){if(k==='ends'){c.calM=null;c.endCal=false}if(k==='date'){c.calM=null;c.repOpen=false;c.custOpen=false;c.cust=null;c.pickEnd=false}
   if(c.host==='dock'){if(c.panelK===k){panelClose(c);return}acClose(c);c.panelK=null;const box=panelBox(c,k);box.innerHTML=menuHTML(c,k);c.nameTa.blur();
     menuBind(c,k,box,()=>{panelClose(c);c.nameTa.focus()},()=>cmpPlace(c));cmpPlace(c);return}
   if(c.skipK===k){c.skipK=null;return}   // this tap just closed this same menu
@@ -2346,7 +2373,8 @@ function menuHTML(c,k){const v=cmpVals(c);
     case'shape':return Object.entries(SHAPES).map(([k,[ic,l]])=>mi(k,`<i style="color:${c.color}">${ic}</i>`,l,'',c.base.shape===k)).join('');
     case'remind':{const ts=[];for(let m=300;m<1440;m+=30)ts.push(m);
       return mi('none','<i>🔕</i>','No reminder','',c.base.remind==null)+`<div class="mn-list rem-list">${ts.map(m=>mi(String(m),'<i>⏰</i>',fmtT(m),'',c.base.remind===m)).join('')}</div><div class="mn-foot">A notification at this time if the habit isn't ticked yet. Turn notifications on in Settings → Reminders.</div>`}
-    case'days':{const d=c.base.days&&c.base.days.length?c.base.days:[0,1,2,3,4,5,6],j=[...d].sort().join();
+    case'ends':return endsMenu(c,v);
+    case'days':{const d=v.days&&v.days.length?v.days:[0,1,2,3,4,5,6],j=[...d].sort().join();
       return mi('all','<i>🗓️</i>','Every day','',d.length===7)+mi('wkd','<i>💼</i>','Weekdays','Mon–Fri',j==='1,2,3,4,5')+mi('wke','<i>🛋️</i>','Weekends','Sat, Sun',j==='0,6')+
         `<div class="mn-sep"></div><div class="dayts">${DAY_ORDER.map(x=>`<button type="button" class="dayt${d.includes(x)?' on':''}" data-d="${x}" aria-pressed="${d.includes(x)}">${WDS[x].slice(0,2)}</button>`).join('')}</div><div class="mn-foot">The habit shows, and counts as a good or bad day, only on these days.</div>`}
     case'attrs':return S.attributes.length?S.attributes.map(a=>mi(a.id,`<i>${esc(a.emoji)}</i>`,esc(a.name),'',c.attrs.includes(a.id))).join('')+'<div class="mn-foot">Tick every attribute this habit trains.</div>':'<div class="mn-foot">No attributes yet. Add some on the Radar page.</div>';
@@ -2360,16 +2388,28 @@ function dateMenu(c,v){const t=dkey(),wk=k=>parseKey(k).toLocaleDateString(undef
   const q=[['today','☀️','Today',t,wk(t)],['tmr','🌤️','Tomorrow',addDays(t,1),wk(addDays(t,1))],['wkend','🛋️',sun?'Next weekend':'This weekend',sat,wk(sat)],['nextwk','➡️','Next week',mon,wk(mon)+' '+fmtDay(mon)]];
   c.quick=Object.fromEntries(q.map(x=>[x[0],x[3]]));
   const se=c.kind==='event'?`<div class="seg mn-se" role="tablist"><button type="button" role="tab" data-se="start" class="${c.pickEnd?'':'on'}" aria-selected="${!c.pickEnd}">Starts <b>${esc(fmtLong(v.due||t))}</b></button><button type="button" role="tab" data-se="end" class="${c.pickEnd?'on':''}" aria-selected="${!!c.pickEnd}">Ends <b>${esc(fmtLong(addDays(v.due||t,(v.span||1)-1)))}</b></button></div>`:'';
-  return`${se}<input type="text" class="mn-q" placeholder="Type a date: fri, dec 5, every mon" aria-label="Type a date" autocomplete="off" enterkeyhint="done"><div class="mn-hint" hidden></div>
+  return`${se}<input type="text" class="mn-q" placeholder="Type a date: fri, dec 5${c.kind==='event'?', every mon':''}" aria-label="Type a date" autocomplete="off" enterkeyhint="done"><div class="mn-hint" hidden></div>
     ${c.pickEnd?'':q.map(([id,ic,l,k,r])=>mi(id,`<i>${ic}</i>`,l,r,v.due===k)).join('')}${v.due&&c.kind!=='event'?mi('none','<i>🚫</i>','No date','',false):''}
-    <div class="mn-sep"></div><div class="mcal">${calHTML(c,v)}</div><div class="mn-sep"></div>
+    <div class="mn-sep"></div><div class="mcal">${calHTML(c,v)}</div>${c.kind!=='event'?'':`<div class="mn-sep"></div>
     <button type="button" class="mi" data-rep="toggle" aria-expanded="${!!c.repOpen}"><i>🔁</i><span class="ml">Repeat</span><span class="r">${v.rep?esc(repLabel(v.rep)):'Never'} ▾</span></button>
-    <div class="mn-reps"${c.repOpen?'':' hidden'}>${repOptions(c,v)}</div>`}
-function calHTML(c,v){const t=dkey(),cur=t.slice(0,8)+'01',m0=c.calM||(v.due&&v.due>t?v.due:t).slice(0,8)+'01',D=parseKey(m0),y=D.getFullYear(),m=D.getMonth();
+    <div class="mn-reps"${c.repOpen?'':' hidden'}>${repOptions(c,v)}</div>`}`}
+// How long a habit or a repeating Calendar task goes on: forever, a quick pick, a number of days, or its last day
+const ENDS=[['1w','1 week',{n:1,u:'w'}],['2w','2 weeks',{n:2,u:'w'}],['1m','1 month',{n:1,u:'m'}]];
+const endsAt=v=>(v.rep?v.rep.until:v.until)||null;
+function endsMenu(c,v){const from=endsFrom(c,v.due),u=endsAt(v),n=u?dayGap(from,u)+1:0;
+  return mi('none','<i>♾️</i>','Forever','',!u)+ENDS.map(([k,l,e])=>mi(k,'<i>⏳</i>',l,esc(fmtLong(endDay(e,from))),u===endDay(e,from))).join('')
+    +`<div class="mn-sep"></div><div class="hstep"><button type="button" data-en="-1" aria-label="One day less"${n<=1?' disabled':''}>−</button><input type="number" class="mn-days" min="1" max="3650" value="${n>0?n:''}" placeholder="How many" inputmode="numeric" aria-label="How many days"><span>days</span><button type="button" data-en="1" aria-label="One day more">+</button></div>
+    <button type="button" class="mi" data-ec="toggle" aria-expanded="${!!c.endCal}"><i>📅</i><span class="ml">Pick the last day</span><span class="r">${c.endCal?'▴':'▾'}</span></button><div class="mcal"${c.endCal?'':' hidden'}>${calHTML(c,{due:u},from)}</div>
+    <div class="mn-foot" aria-live="polite">${endsFoot(c,v)}</div>`}
+const endsFoot=(c,v)=>{const u=endsAt(v),from=endsFrom(c,v.due);return!u?'It goes on until you delete it.':u<from?`It ended on ${esc(fmtLong(u))}.`:`Last day: <b>${esc(fmtLong(u))}</b>. ${c.kind==='daily'?'After that it leaves your list, and its days stay in your history.':'After that it stops repeating.'}`};
+function setEnds(c,day){const v=cmpVals(c);c.toks.list.filter(k=>k.t==='end'||(k.t==='date'&&v.rep)).sort((a,b)=>b.s-a.s).forEach(k=>dropTok(c,k));
+  if(c.kind==='daily')c.base.until=day;else{const{until,...r}=v.rep;Object.assign(c.base,{due:v.due,rep:day?{...r,until:day}:r})}
+  cmpUpdate(c)}
+function calHTML(c,v,min){const t=min||(c.kind!=='event'?dkey():''),now=dkey(),cur=(t||now).slice(0,8)+'01',m0=c.calM||(v.due&&v.due>(t||now)?v.due:t||now).slice(0,8)+'01',D=parseKey(m0),y=D.getFullYear(),m=D.getMonth();
   let h='<span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>'+'<i></i>'.repeat(monthLead(m0));
   const last=v.due&&v.span>1?addDays(v.due,v.span-1):null;   // a block over several days: its range is marked
-  for(let i=1,n=daysIn(y,m);i<=n;i++){const k=`${y}-${pad(m+1)}-${pad(i)}`;h+=`<button type="button" data-day="${k}" class="${k===t?'td':''}${k===v.due||k===last?' on':''}${last&&k>v.due&&k<last?' in':''}"${k<t&&c.kind!=='event'?' disabled':''} aria-label="${fmtLong(k)}">${i}</button>`}
-  return`<div class="mcal-h"><b>${D.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><span><button type="button" data-cal="-1"${m0<=cur&&c.kind!=='event'?' disabled':''} aria-label="Previous month">‹</button><button type="button" data-cal="1" aria-label="Next month">›</button></span></div><div class="mcal-g">${h}</div>`}
+  for(let i=1,n=daysIn(y,m);i<=n;i++){const k=`${y}-${pad(m+1)}-${pad(i)}`;h+=`<button type="button" data-day="${k}" class="${k===now?'td':''}${k===v.due||k===last?' on':''}${last&&k>v.due&&k<last?' in':''}"${k<t?' disabled':''} aria-label="${fmtLong(k)}">${i}</button>`}
+  return`<div class="mcal-h"><b>${D.toLocaleDateString(undefined,{month:'long',year:'numeric'})}</b><span><button type="button" data-cal="-1"${t&&m0<=cur?' disabled':''} aria-label="Previous month">‹</button><button type="button" data-cal="1" aria-label="Next month">›</button></span></div><div class="mcal-g">${h}</div>`}
 function repOptions(c,v){const t=dkey(),a=v.due&&v.due>=t?v.due:t,D=parseKey(a),md=D.getDate();
   c.reps={none:null,d:{u:'d',n:1},wkd:{u:'w',n:1,wd:[1,2,3,4,5]},w:{u:'w',n:1,wd:[D.getDay()]},m:{u:'m',n:1,md},y:{u:'y',n:1,md}};
   const L={none:'Never',d:'Every day',wkd:'Every weekday (Mon–Fri)',w:'Every week on '+D.toLocaleDateString(undefined,{weekday:'long'}),m:`Every month on the ${ordinal(md)}`,y:'Every year on '+fmtDay(a)},cur=repKey(v.rep);
@@ -2403,10 +2443,11 @@ function absorbSpan(c){const k=c.toks.span;if(!k)return;const v=k.v;dropTok(c,k)
 // the last day of a block over several days; an end before the start moves the start there
 function setEnd(c,day){absorbSpan(c);const v=cmpVals(c);dropTok(c,c.toks.date);Object.assign(c.base,{due:v.due,rep:v.rep});const due=v.due||dkey();
   if(day<due)Object.assign(c.base,{due:day,span:1});else c.base.span=Math.min(366,dayGap(due,day)+1);c.calM=null;cmpUpdate(c)}
-function setDate(c,due,keepRep){absorbSpan(c);const cur=cmpVals(c).rep;dropTok(c,c.toks.date);
+const dropRep=c=>[c.toks.date,c.toks.end].filter(Boolean).sort((a,b)=>b.s-a.s).forEach(k=>dropTok(c,k));   // a typed date and repeat, with how long it lasts
+function setDate(c,due,keepRep){absorbSpan(c);const cur=c.kind==='event'?cmpVals(c).rep:null;dropRep(c);
   c.base.due=due;c.base.rep=due&&keepRep&&cur&&!(cur.wd&&cur.wd.length&&!cur.wd.includes(wdayOf(due)))?(cur.u==='m'||cur.u==='y'?{...cur,md:parseKey(due).getDate()}:cur):null;c.calM=null;cmpUpdate(c)}
-function setRep(c,r,due){absorbSpan(c);const v=cmpVals(c),t=dkey();dropTok(c,c.toks.date);
-  c.base.rep=r?{...r}:null;c.base.due=r?repFirst(r,due||(v.due&&v.due>=t?v.due:t)):v.due;cmpUpdate(c)}
+function setRep(c,r,due){absorbSpan(c);const v=cmpVals(c),t=dkey();dropRep(c);
+  c.base.rep=r?{...r,...(v.rep&&v.rep.until?{until:v.rep.until}:{})}:null;c.base.due=r?repFirst(r,due||(v.due&&v.due>=t?v.due:t)):v.due;cmpUpdate(c)}
 function setHours(c,h){dropTok(c,c.toks.hours);c.base.hours=Math.max(.5,Math.min(10000,Math.round(h*2)/2));cmpUpdate(c)}
 function menuBind(c,k,root,done,place){
   root.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled||!root.contains(b))return;e.stopPropagation();const v=b.dataset.v;
@@ -2429,8 +2470,14 @@ function menuBind(c,k,root,done,place){
       case'color':c.color=v;break;
       case'remind':c.base.remind=v==='none'?null:+v;break;
       case'shape':c.base.shape=v;break;
-      case'days':{let d=c.base.days&&c.base.days.length?[...c.base.days]:[0,1,2,3,4,5,6];
-        if(b.dataset.d!=null){const x=+b.dataset.d;d=d.includes(x)?d.filter(y=>y!==x):[...d,x];if(!d.length)return;c.base.days=d.length===7?null:d;cmpUpdate(c);root.innerHTML=menuHTML(c,'days');if(place)place();return}
+      case'ends':{const v0=cmpVals(c),from=endsFrom(c,v0.due),u=endsAt(v0),again=()=>{root.innerHTML=menuHTML(c,'ends');bindDays();if(place)place()};
+        if(b.dataset.ec){c.endCal=!c.endCal;again();root.querySelector('[data-ec]').focus();return}
+        if(b.dataset.cal){c.calM=addMonths(c.calM||(u&&u>from?u:from).slice(0,8)+'01',Number(b.dataset.cal),1);root.querySelector('.mcal').innerHTML=calHTML(c,{due:u},from);if(place)place();return}
+        if(b.dataset.en){const s=b.dataset.en,n=u&&u>=from?dayGap(from,u)+1:0;setEnds(c,addDays(from,Math.max(1,n+Number(s))-1));again();const x=root.querySelector(`[data-en="${s}"]`);(x.disabled?root.querySelector('.mn-days'):x).focus();return}
+        const e=ENDS.find(x=>x[0]===v);if(b.dataset.day)setEnds(c,b.dataset.day);else if(e)setEnds(c,endDay(e[2],from));else if(v==='none')setEnds(c,null);else return;
+        return done()}
+      case'days':{const cur=cmpVals(c).days;let d=cur&&cur.length?[...cur]:[0,1,2,3,4,5,6];dropTok(c,c.toks.every);c.toks.every=null;
+        if(b.dataset.d!=null){const x=+b.dataset.d;d=d.includes(x)?d.filter(y=>y!==x):[...d,x];if(!d.length)d=[x];c.base.days=d.length===7?null:d;cmpUpdate(c);root.innerHTML=menuHTML(c,'days');if(place)place();return}
         c.base.days=v==='wkd'?[1,2,3,4,5]:v==='wke'?[0,6]:null;break}
       case'attrs':if(!v)return;c.attrs=c.attrs.includes(v)?c.attrs.filter(x=>x!==v):[...c.attrs,v];cmpUpdate(c);root.innerHTML=menuHTML(c,'attrs');if(place)place();return;
       case'link':c.skillId=v;break;
@@ -2444,11 +2491,14 @@ function menuBind(c,k,root,done,place){
       case'more':if(v==='del'){done();CMP[c.kind].del(c)}return}
     cmpUpdate(c);done()});
   if(k==='time')requestAnimationFrame(()=>scrollTimes(root));
+  function bindDays(){const i=root.querySelector('.mn-days');i.addEventListener('input',()=>{const n=Math.min(3650,Math.floor(Number(i.value)));if(!(n>=1))return;setEnds(c,addDays(endsFrom(c,cmpVals(c).due),n-1));root.querySelector('.mn-foot').innerHTML=endsFoot(c,cmpVals(c));root.querySelector('[data-en="-1"]').disabled=n<=1});
+    i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();done()}})}
+  if(k==='ends')bindDays();
   if(k==='remind')requestAnimationFrame(()=>{const l=root.querySelector('.rem-list'),o=l&&(l.querySelector('.mi.on')||l.querySelector('[data-v="450"]'));if(o)l.scrollTop=Math.max(0,o.offsetTop-l.offsetTop-8)});
   const q=root.querySelector('.mn-q');
   if(k==='date'){const hint=root.querySelector('.mn-hint');let found=null;
-    q.addEventListener('input',()=>{const s=q.value.trim(),r=pickTokens(s,['date']);found=r.date?r.date.v:null;hint.hidden=!s;
-      hint.textContent=found?'→ '+(found.rep?repLabel(found.rep)+' · next '+fmtLong(found.due):fmtLong(found.due)):'Try fri, dec 5, in 3 days or every mon';if(place)place()});
+    q.addEventListener('input',()=>{const s=q.value.trim(),r=pickTokens(s,['date']);found=r.date?r.date.v:null;hint.hidden=!s;const once=found&&found.rep&&c.kind!=='event';if(once)found=null;
+      hint.textContent=once?'A quest is done once. For something you keep doing, add a habit on Home.':found?'→ '+(found.rep?repLabel(found.rep)+' · next '+fmtLong(found.due):fmtLong(found.due)):'Try fri, dec 5 or in 3 days';if(place)place()});
     q.addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();e.stopPropagation();if(!found)return;if(found.rep)setRep(c,found.rep,found.due);else setDate(c,found.due,false);done()})}
   if(k==='where'&&q)q.addEventListener('input',()=>{const s=q.value.trim().toLowerCase();root.querySelectorAll('.mi').forEach(b=>b.hidden=!!s&&!b.textContent.toLowerCase().includes(s));if(place)place()});
   if(k==='hours'){const i=root.querySelector('.mn-h');i.addEventListener('input',()=>{const h=Math.round(Number(i.value)*2)/2;if(h>=.5){setHours(c,h);root.querySelector('.mn-pays').textContent=paysTxt(cmpVals(c).hours)}});
@@ -2810,6 +2860,31 @@ function settingsSheet(){
   });
 }
 
+/* ---------- quests are done once (v89) ---------- */
+// Something you keep doing is a habit, or a Calendar task when a habit can't follow its schedule (every month, every 2 weeks).
+// lasting() turns a quest with a repeat into that: it's used for "every day" typed in the quest box, and by settleQuests() for
+// repeating quests from before v89, old backups included. The new id comes from the quest's, so two devices can't make two.
+function lasting(n){const t=dkey(),r=n.rep,due=n.due||t,from=due>t?due:t,days=repDays(r,due),subs=questIds(n).slice(1).map(id=>findNode(id).node),tm=T();
+  if(tm.questId===n.id){tm.questId=null;if(n.skillId)tm.skillId=n.skillId}
+  if(days!==undefined){const id='h-'+n.id;let h=getHabit(id);if(h)return h;
+    h={id,name:n.title,emoji:n.emoji||guessIcon(n.title)||'✅',createdAt:from,step:0};setOpt(h,'days',days);setOpt(h,'until',r.until);setOpt(h,'remind',n.start);
+    setOpt(h,'desc',[n.desc,...subs.map(s=>'• '+s.title)].filter(Boolean).join('\n').slice(0,1000));S.habits.push(h);return h}
+  const id='e-'+n.id;let e=getEvent(id);if(e)return e;
+  let d=repFirst(r,due);for(let i=0;i<4000&&d<t;i++)d=repNext(r,d);
+  e={id,title:n.title,date:d,start:n.start!=null?n.start:0,end:n.start!=null?n.end||Math.min(1440,n.start+60):1440,rep:clone(r)};if(n.start==null)e.allDay=1;
+  setOpt(e,'desc',n.desc);setOpt(e,'emoji',n.emoji);setOpt(e,'color',n.color);setOpt(e,'skillId',n.skillId);setOpt(e,'diff',n.diff==='easy'?null:n.diff);
+  if(subs.length)e.subs=subs.map(s=>({id:s.id,t:s.title}));S.events.push(e);return e}
+let SETTLED=[];   // what changed over, for the one message about it
+function settleQuests(){const t=dkey(),l=[];(function walk(q){for(const n of q){walk(n.children||[]);if(n.rep!==undefined)l.push(n)}})(S.tasks);if(!l.length)return;
+  for(const n of l){const r=n.rep;if(!r||typeof r!=='object'||!'dwmy'.includes(r.u)||n.done){delete n.rep;continue}
+    const x=lasting(n);SETTLED.push(x);
+    if(getEvent(x.id)&&n.due&&n.due<t)delete n.rep;else removeNode(n.id)}   // one that was already late stays as a quest, to do once
+  save()}
+function settledSheet(){if(!SETTLED.length||overs().length||CX||PE||document.querySelector('.tour'))return;const l=SETTLED;SETTLED=[];
+  const row=x=>{const h=!!x.name;return`<li><span class="ce">${esc(h?x.emoji:evIcon(x))}</span><div class="minw-0"><b>${esc(x.name||x.title)}</b><small>${h?'Habit on Home':'Calendar task'}, ${esc(h?x.days?(l=>/^Week/.test(l)?l.toLowerCase():'every '+l)(daysLabel(x.days)):'every day':repWords(x.rep))}</small></div></li>`};
+  sheet(`<h3>Quests are now done once</h3><p class="muted fs-85">So your repeating ${l.length===1?'quest moved':'quests moved'}. The XP you earned and your history stay.</p><ul class="q-moved">${l.map(row).join('')}</ul>
+    <div class="acts"><button type="button" class="btn" data-close>OK</button></div>`)}
+
 /* ---------- task tree utils ---------- */
 function findNode(id,list=S.tasks,parent=null){for(const n of list){if(n.id===id)return{node:n,list,parent};const r=findNode(id,n.children||[],n);if(r)return r}return null}
 function removeNode(id){const r=findNode(id);if(r)r.list.splice(r.list.indexOf(r.node),1)}
@@ -2819,9 +2894,7 @@ function toggleTask(id){const {node}=findNode(id);const d=DIFF[node.diff];const 
   if(e){const r=DayLog.revoke(e,{feedback:false});presentDayLog(r);return}
   const r=DayLog.record('task',{taskId:id,title:node.title,xp:d.xp,gold:d.gold},day);
   if(!r.entry)return;
-  if(node.rep){r.events.push({type:'action',msg:`✓ ${node.title} · next: ${dueInfo(node.due).l}`,label:'Undo',undo:()=>presentDayLog(DayLog.revoke(r.entry))});flash(id)}
   presentDayLog(r)}
-function resetDone(l){for(const n of l){if(n.done){n.done=false;delete n.doneDay}resetDone(n.children||[])}}
 function clearDone(list){return list.filter(n=>!n.done).map(n=>({...n,children:clearDone(n.children||[])}))}
 
 /* ---------- events ---------- */
@@ -2942,7 +3015,7 @@ window.addEventListener('offline',()=>{if(SY.uid)setSync('offline')});
 
 /* ---------- boot ---------- */
 applyTheme();drawSky();
-checkTrees();
+settleQuests();checkTrees();
 UI.booted=true;   // from now on, newly opened skills get a 🔓 toast
 render();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}

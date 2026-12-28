@@ -486,13 +486,14 @@ body.pl-drag,body.pl-drag *{cursor:grabbing!important;user-select:none!important
 .pe-body{flex:1 1 auto;min-height:0;overflow:hidden auto;overscroll-behavior:contain;padding:14px 16px 6px;display:flex;flex-direction:column;gap:20px;scrollbar-width:thin}
 .pe-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pe-line{display:flex;align-items:center;gap:9px;min-width:0;min-height:48px;padding:0 14px;border-radius:18px;background:rgba(var(--tint),.06);font-size:.9rem;font-weight:650;text-align:left}
+.pe-ends{grid-column:1/-1}
 .pe-line i{font:normal 1rem/1 var(--emoji)}
 .pe-line span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .pe-line[aria-expanded=true]{box-shadow:inset 0 0 0 2px var(--accent)}
 .pe-date{margin-top:8px;padding:8px;border-radius:18px;background:rgba(var(--tint),.04)}
 .pe-date .mcal-g button{width:38px;height:36px;border-radius:18px;clip-path:none}
 .pe-date .mi{border-radius:12px;min-height:40px}
-.pe-date.rep>div>:not(.mn-reps),.pe-date:not(.rep) :is([data-rep],.mcal+.mn-sep){display:none}
+.pe-date.rep>div>:not(.mn-reps),.pe-date:not(.rep):not(.ends) :is([data-rep],.mcal+.mn-sep){display:none}
 .pe-date .mn-reps{padding-left:0}
 .pe-sh{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;min-height:24px}
 .pe-sh b{font-size:.92rem;font-weight:700}
@@ -1054,7 +1055,8 @@ body.cmp-open .utoast{bottom:auto;top:calc(var(--dock-top,60vh) - 58px)}
 .mn-foot{padding:6px 8px 4px;font-size:.72rem;line-height:1.35;color:var(--faint)}
 .mn-list{max-height:300px;overflow:auto}
 .mn-reps{padding-left:14px}
-.mcal{padding:2px}
+.mcal{padding:2px}.mcal[hidden],.pe-ends[hidden]{display:none}
+.hstep span{font-size:.85rem;color:var(--muted);padding-right:4px}
 .mcal-h{display:flex;align-items:center;justify-content:space-between;padding:2px 2px 6px 6px;font-size:.82rem}
 .mcal-h button{width:28px;height:28px;border-radius:8px;color:var(--muted);font-size:1.05rem}
 .mcal-h button:hover:not(:disabled){background:var(--card2);color:var(--text)}
@@ -1705,6 +1707,9 @@ button.col-c{font:inherit;color:inherit;cursor:pointer}button.col-c:hover{border
 /* habit log: last 7 days under each habit, and the month calendar */
 .hr-main{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
 .hr-main b{flex:none;max-width:100%}
+.hr-r{flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+.hr-sq{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;max-width:100%}.hr-sq small{font-size:.75rem;color:var(--muted);white-space:nowrap}
+.q-moved{list-style:none;margin:12px 0 0;padding:0;display:flex;flex-direction:column;gap:10px}.q-moved li{display:flex;align-items:center;gap:12px}.q-moved .ce{font-size:1.3rem}.q-moved b,.q-moved small{display:block}.q-moved small{color:var(--muted);font-size:.8rem}
 .hr-log{display:flex;gap:3px;padding:8px 2px;margin:-8px -2px}
 .hr-log i,.hl-key i{display:block;width:9px;height:9px;background:rgba(var(--tint),.07)}
 .hr-log:hover i{filter:brightness(1.25)}
