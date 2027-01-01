@@ -88,7 +88,20 @@ function merge3(b,l,r,path=''){
 // switch on one device and a feeding on the other never mix two pets into one or lose either.
 const petsJoin=st=>{if(!st)return st;const{pet,pets,...o}=st;return{...o,pets:[...(pets||[]),...(pet?[pet]:[])],petOn:pet?pet.id:null}};
 const petsSplit=st=>{const{petOn,pets,...o}=st;return{...o,pet:pets.find(p=>p.id===petOn)||null,pets:pets.filter(p=>p.id!==petOn&&!p.dead)}};
-const mergeStates=(b,l,r)=>petsSplit(merge3(petsJoin(b),petsJoin(l),petsJoin(r)));
+
+// Quests are merged as one flat list, each with the id of the quest it's under (up), so a quest moved on one device and changed
+// on the other stays one quest. If the one above it is gone, or two were put into each other, it goes to the top level.
+const questsFlat=(list,up=null)=>(list||[]).flatMap(({children,...n})=>[{...n,up},...questsFlat(children,n.id)]);
+function questsTree(flat,ids){const m=new Map(flat.map(({up,...n})=>[n.id,{...n,children:[]}])),up=new Map(flat.map(n=>[n.id,n.up])),top=[];
+  for(const id of ids){const seen=new Set([id]);let p=up.get(id);while(p&&m.has(p)&&!seen.has(p)){seen.add(p);p=up.get(p)}
+    if(p===id||!m.has(up.get(id)))up.set(id,null);(up.get(id)?m.get(up.get(id)).children:top).push(m.get(id))}
+  return top}
+// The order comes from the device that changed it (this one if both did). What only the other has goes after its neighbour there.
+function mergeOrder(b,l,r){const both=new Set(l.filter(id=>r.includes(id)&&b.includes(id))),pick=a=>a.filter(id=>both.has(id)),mine=!b.length||!sameV(pick(l),pick(b)),out=[...(mine?l:r)],other=mine?r:l;
+  other.forEach((id,i)=>{if(out.includes(id))return;let k=i-1;while(k>=0&&!out.includes(other[k]))k--;out.splice(k<0?0:out.indexOf(other[k])+1,0,id)});return out}
+function mergeStates(b,l,r){const flat=st=>st&&{...petsJoin(st),tasks:questsFlat(st.tasks)},[B,L,R]=[b,l,r].map(flat),ids=x=>x?x.tasks.map(n=>n.id):[];
+  const m=petsSplit(merge3(B,L,R)),left=new Set(ids(m));
+  return{...m,tasks:questsTree(m.tasks,mergeOrder(ids(B),ids(L),ids(R)).filter(id=>left.has(id)))}}
 
 /* ---- the sync loop ---- */
 let syncRun=null,syncWant=null;   // the sync that's running, and what the next pass should do

@@ -109,8 +109,8 @@ function duplicateEvent(e,occ){undoable(`Copied ${e.title}`,()=>{const x=copyEve
 // A planned task that goes back to the inbox becomes a quest, and keeps its difficulty, notes, subtasks and icon.
 function eventToInbox(e,occ){if(isDone(e,occ)){toast('It’s already done');return}
   askScope(e,'Move',scope=>undoable(`${e.title} is in your inbox`,()=>{putInInbox(e,occ);if(scope==='one')(e.skip||(e.skip={}))[occ]=1;else S.events.splice(S.events.indexOf(e),1)}))}
-function putInInbox(e,occ){const sd=e.sd&&e.sd[occ]||{},n={id:uid(),title:e.title,diff:e.diff||'easy',done:false,open:true,children:(e.subs||[]).map(s=>({id:uid(),title:s.t,diff:'easy',done:!!sd[s.id],...(sd[s.id]?{doneDay:dkey()}:{}),children:[]})),emoji:evIcon(e)};
-  setOpt(n,'desc',e.desc);setOpt(n,'color',e.color);setOpt(n,'skillId',e.skillId);S.tasks.push(n);sortQuests();return n}
+function putInInbox(e,occ){const sd=e.sd&&e.sd[occ]||{},n={id:uid(),title:e.title,diff:e.diff||'easy',done:false,open:true,children:(e.subs||[]).map(s=>({id:uid(),title:s.t,diff:'easy',done:!!sd[s.id],...(sd[s.id]?{doneDay:dkey()}:{}),children:[],skillId:null,minutes:0})),skillId:null,minutes:0,emoji:evIcon(e)};
+  setOpt(n,'desc',e.desc);setOpt(n,'color',e.color);if(e.skillId)n.skillId=e.skillId;placeQuest(S.tasks,n);return n}
 // when: {d, s, t} plans a quest; {d} gives it just a day; null puts it back in the inbox
 function planQuest(id,when){const f=findNode(id);if(!f)return;
   undoable(n=>when?`${n.title}: ${fmtLong(when.d)}${when.s!=null?', '+fmtRange(when.s,when.t):''}`:`${n.title} is in your inbox`,()=>{const n=f.node;
@@ -391,7 +391,7 @@ function openPlan(o={}){if(PE)closePlan();hideUndo();if(typeof CX!=='undefined'&
     </div>
     <div class="pe-foot"><button class="pl-btn main big" data-x="save">${e?'Save':'Add task'}</button></div></form>`;
   document.body.appendChild(w);PE=c;const f=c.f=w.querySelector('.pe'),q=s=>f.querySelector(s);
-  c.nameTa=q('.cmp-name');c.hl=q('.cmp-hl');c.nameTa.value=c.name;q('.pe-notes').value=c.desc;c.update=()=>planUpdate(c);
+  c.nameTa=q('.cmp-name');c.hl=q('.cmp-hl');c.nameTa.value=c.name;q('.pe-notes').value=c.desc;Spell.on(c.nameTa,()=>c.toks.list);Spell.on(q('.pe-notes'));c.update=()=>planUpdate(c);
   c.wheel=wheel(q('.pe-w'),{value:cmpVals(c).start,label:'Start time',text:m=>{const v=PE===c?cmpVals(c):null,len=v&&v.span===1?v.end-v.start:0;return fmtRange(m,Math.min(1440,m+Math.max(0,len)))},pick:m=>{const v=cmpVals(c);c.byWheel=1;setTime(c,m,v.span>1?v.end:Math.min(1440,m+v.end-v.start));c.byWheel=0}});
   drawSubs(c);planUpdate(c);c.was=planSig(c);c.wasRep=planSig(c,true);
   f.addEventListener('submit',ev=>{ev.preventDefault();savePlan(c)});
@@ -423,9 +423,9 @@ function planUpdate(c){c.toks=boxToks(c,['date','diff','span','time','dur']);con
   q('.pe-diff').innerHTML=Object.entries(DIFF).map(([k,D])=>chip('diff',k,v.diff===k,`<i style="background:${DIFFC[k]}"></i>${D.label}`)).join('');q('.pe-pay').textContent=`+${DIFF[v.diff].xp} XP, +${DIFF[v.diff].gold} gold when you tick it`;
   q('.pe-en').innerHTML=ENERGY.map(([k,i,l])=>chip('en',k,c.energy===k,`<i class="pl-em">${i}</i><small>${l}</small>`)).join('');const pts=energyPts(c.energy,len);q('.pe-ens .pe-sh small').textContent=c.energy>0?`Uses ${plural(pts,'point')}`:c.energy<0?`Gives back up to ${plural(-pts,'point')}`:'';
   const s=q('.pe-sk');if(s)s.innerHTML=chip('sk','',!c.skillId,'None')+S.skills.map(x=>chip('sk',x.id,x.id===c.skillId,`${esc(x.emoji)} ${esc(x.name)}`)).join('')}
-function drawSubs(c,focus){const h=c.f.querySelector('.pe-subs');h.innerHTML=c.subs.map((s,i)=>`<div class="pe-sub${s.on?' on':''}"><button type="button" class="pl-ck${s.on?' on':''}" role="checkbox" aria-checked="${!!s.on}" data-sub="${i}" aria-label="Tick subtask"><i>${PLI.check}</i></button><input type="text" value="${esc(s.t)}" maxlength="120" data-si="${i}" aria-label="Subtask ${i+1}" placeholder="Subtask"><button type="button" class="pl-ib" data-subx="${i}" aria-label="Remove subtask">${PLI.x}</button></div>`).join('')+`<button type="button" class="pl-inadd" data-x="sub">${PLI.plus}<span>Add a subtask</span></button>`;
+function drawSubs(c,focus){const h=c.f.querySelector('.pe-subs');h.innerHTML=c.subs.map((s,i)=>`<div class="pe-sub${s.on?' on':''}"><button type="button" class="pl-ck${s.on?' on':''}" role="checkbox" aria-checked="${!!s.on}" data-sub="${i}" aria-label="Tick subtask"><i>${PLI.check}</i></button><input type="text" value="${esc(s.t)}" maxlength="120" data-sp data-si="${i}" aria-label="Subtask ${i+1}" placeholder="Subtask"><button type="button" class="pl-ib" data-subx="${i}" aria-label="Remove subtask">${PLI.x}</button></div>`).join('')+`<button type="button" class="pl-inadd" data-x="sub">${PLI.plus}<span>Add a subtask</span></button>`;
   h.querySelectorAll('input').forEach(n=>{n.oninput=()=>{c.subs[+n.dataset.si].t=n.value};n.onkeydown=e=>{const i=+n.dataset.si;if(e.key==='Enter'){e.preventDefault();c.subs.splice(i+1,0,{id:uid(),t:''});drawSubs(c,i+1)}else if(e.key==='Backspace'&&!n.value&&c.subs.length){e.preventDefault();c.subs.splice(i,1);drawSubs(c,Math.max(0,i-1))}}});
-  if(focus!=null){const n=h.querySelector(`[data-si="${focus}"]`);if(n)n.focus()}}
+  Spell.scan(h);if(focus!=null){const n=h.querySelector(`[data-si="${focus}"]`);if(n)n.focus()}}
 // which: 'date', 'rep' (Repeat) or 'ends' (how long it repeats)
 function planDate(c,which){const p=c.f.querySelector('.pe-date'),on=!p.hidden&&c.panel===which,lines=()=>c.f.querySelectorAll('.pe-line');lines().forEach(b=>b.setAttribute('aria-expanded',!on&&b.dataset.x===which));
   if(on){p.hidden=true;p.innerHTML='';return}

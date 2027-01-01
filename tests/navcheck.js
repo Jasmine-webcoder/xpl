@@ -29,11 +29,11 @@ const d=await H.device(b,db,{errs,signedIn:true,w:1280,h:800});await d.goto('htt
 ok(await d.locator('.hdr-gear').isVisible()&&!(await d.locator('.hdr-menu').isVisible())&&!(await d.locator('#tabs .set-b').isVisible()),'desktop: gear in header, no ☰, no Settings tab');
 // quests: sorted Easy → Tiring, Tiring label, menu order + colours, !tiring
 await d.evaluate(()=>{S.tasks=[];UI.view='tasks';render()});await wait(200);
-for(const [t,df] of [['A','epic'],['B','easy'],['C','hard'],['D','medium']])await d.evaluate(([t,df])=>{S.tasks.push({id:'q'+t,title:t,diff:df,done:false,open:true,children:[]});sortQuests();save();render()},[t,df]);
-let order=await d.locator('.tasks-card .tt').allTextContents();ok(order.slice(0,4).join('')==='BDCA','top level sorted Easy, Medium, Hard, Tiring: '+order.join(''));
+for(const [t,df] of [['A','epic'],['B','easy'],['C','hard'],['D','medium']])await d.evaluate(([t,df])=>{placeQuest(S.tasks,{id:'q'+t,title:t,diff:df,done:false,open:true,children:[]});save();render()},[t,df]);
+let order=await d.locator('.tasks-card .tt').allTextContents();ok(order.slice(0,4).join('')==='BDCA','new quests go in Easy, Medium, Hard, Tiring: '+order.join(''));
 ok(await d.locator('.dtag.d-epic').first().textContent()==='Tiring','"Epic" now reads "Tiring"');
-await d.evaluate(()=>{const a=S.tasks.find(n=>n.id==='qA');a.children=[{id:'s1',title:'s-tiring',diff:'epic',done:false,open:true,children:[]},{id:'s2',title:'s-easy',diff:'easy',done:false,open:true,children:[]}];save();render()});await wait(150);
-order=await d.locator('.tasks-card .tt').allTextContents();ok(order.indexOf('s-easy')<order.indexOf('s-tiring'),'sub-quests sorted too');
+await d.evaluate(()=>{const a=S.tasks.find(n=>n.id==='qA');a.children=[];for(const[id,title,diff]of[['s1','s-tiring','epic'],['s2','s-easy','easy']])placeQuest(a.children,{id,title,diff,done:false,open:true,children:[]});save();render()});await wait(150);
+order=await d.locator('.tasks-card .tt').allTextContents();ok(order.indexOf('s-easy')<order.indexOf('s-tiring'),'sub-quests too');
 // change B (easy) → Tiring via the edit box
 await d.click('.tasks-card [data-act=t-edit][data-id=qB]');await wait(200);await d.click('.cmp-chip[data-k=diff]');await wait(150);
 const dm=await d.locator('.pop .mi').evaluateAll(l=>l.map(x=>[x.dataset.v,getComputedStyle(x.querySelector('.flag')).color]));
@@ -42,7 +42,7 @@ const rgb=dm.map(x=>x[1].match(/\d+/g).map(Number));ok(rgb[0][1]>rgb[0][0]&&rgb[
 await d.screenshot({path:__dirname+'/diff-menu.png'});
 await d.click('.pop .mi[data-v=epic]');await d.press('.cmp-name','Enter');await wait(250);await d.keyboard.press('Escape');
 order=await d.locator('.tasks-card > ul > li > .qrow .tt, .tasks-card .tree > li .tt').allTextContents();
-const top=await d.evaluate(()=>S.tasks.map(n=>n.title).join(''));ok(top==='DCAB'||top==='DCBA','changing B to Tiring moves it to the bottom group: '+top);
+const top=await d.evaluate(()=>S.tasks.map(n=>n.title).join(''));ok(top==='BDCA','changing B to Tiring leaves it where it is: '+top);
 ok(await d.evaluate(()=>{const c={};return findTokens?true:true}),'');
 // !tiring shortcut
 ok(await d.evaluate(()=>{const t=findTokens('Run 5k !tiring',['diff']);return t.length===1&&t[0].v==='epic'}),'"!tiring" sets Tiring');

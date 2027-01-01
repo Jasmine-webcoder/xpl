@@ -202,7 +202,7 @@ button.tog{width:32px;height:36px;margin:-7px -5px;padding:0}   /* easier to tap
 .trow.done .tcheck{background:var(--grad);border-color:transparent;color:var(--on-acc)}
 .ttitle{flex:1;min-width:0;cursor:pointer;line-height:1.3;word-break:break-word}
 .trow.done .ttitle .tt{text-decoration:line-through;color:var(--faint)}
-.dtag{font-size:.7rem;font-weight:750;padding:2px 7px;border-radius:999px;margin-left:6px;vertical-align:1px;text-transform:uppercase;letter-spacing:.03em}
+.dtag{display:inline-block;white-space:nowrap;font-size:.7rem;font-weight:750;padding:2px 7px;border-radius:999px;margin-left:6px;vertical-align:1px;text-transform:uppercase;letter-spacing:.03em}
 .d-easy{background:rgba(111,227,180,.15);color:var(--ok)}
 .d-medium{background:rgba(217,228,107,.15);color:var(--med)}
 .d-hard{background:rgba(255,160,90,.16);color:var(--hard)}
@@ -1740,3 +1740,30 @@ button.hl-d{cursor:pointer}button.hl-d:hover{filter:brightness(1.2)}
 .hl-key{display:flex;gap:14px;margin-top:10px;font-size:.75rem;color:var(--muted)}
 .hl-key span{display:flex;align-items:center;gap:6px}
 .nowrap{white-space:nowrap}
+
+/* ---------- dragging quests (questdrag.js) ---------- */
+.tree .trow{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+@media (pointer:fine){.tree .ttitle{cursor:grab}}
+body.q-drag,body.q-drag *{cursor:grabbing!important}
+.tree li.lifted{opacity:.3}
+.trow.into{background:rgba(var(--acc),.2);box-shadow:inset 0 0 0 2px var(--accent)}
+.q-ghost{position:fixed;left:0;top:0;z-index:70;max-width:min(270px,calc(100vw - 16px));display:flex;flex-direction:column;gap:2px;padding:8px 12px;background:var(--panel2);border:2px solid var(--accent);border-radius:6px;box-shadow:0 10px 24px rgba(0,0,0,.35);pointer-events:none;will-change:transform}
+.q-ghost b{font-size:.9rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.q-ghost b i,.q-ghost small{font-style:normal;color:var(--acc-t)}
+.q-ghost small{font-size:.78rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.q-line{position:fixed;z-index:69;height:4px;margin-top:-2px;background:var(--accent);pointer-events:none}
+.q-line::before{content:'';position:absolute;left:-4px;top:-4px;width:12px;height:12px;background:var(--accent)}
+
+/* ---------- spell check (spell.js) ---------- */
+.sp-w{position:relative;display:block;flex:1 1 auto;min-width:0;width:100%}
+.sp-l{position:absolute;box-sizing:border-box;margin:0;border:0 solid transparent;overflow:hidden;color:transparent;pointer-events:none;user-select:none;-webkit-user-select:none}
+.sp-l u{text-decoration:underline wavy var(--danger) 1.5px;text-decoration-skip-ink:none;text-underline-offset:3px}
+.pop.menu.sp{width:min(250px,calc(100vw - 16px))}
+.pop.sp .mi{min-height:40px}
+.sp-fix{font-weight:700}
+.sp-none{padding:9px;font-size:.84rem;color:var(--muted)}
+.sp-add{margin-top:5px;border-top:1px solid var(--line);border-radius:0 0 8px 8px;color:var(--muted)}
+.sp-add span{min-width:0;overflow-wrap:anywhere}
+.sp-mine{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.sp-mine:empty{display:none}
+.sp-mine .chip{display:inline-flex;align-items:center;gap:8px;min-height:34px;max-width:100%;overflow-wrap:anywhere}

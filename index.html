@@ -21,6 +21,8 @@
 <script src="pets.js"></script>
 <script src="room.js"></script>
 <script src="planner.js"></script>
+<script src="spell.js"></script>
+<script src="questdrag.js"></script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>XP Life</title>
@@ -146,7 +148,7 @@ function onSheetGone(f,cb){const bd=f.closest('.backdrop');new MutationObserver(
 /* ---------- first sign-in, step 2: three daily habits, then a short tour ---------- */
 const HABIT_IDEAS=[['💧','Drink water'],['📖','Read 10 pages'],['🧘','Stretch'],['🚶','Go for a walk'],['💊','Take vitamins'],['📝','Journal'],['🛏️','Make the bed'],['🦷','Floss']];
 function habitsWelcome(){if(S.habits.length){startTour();return}
-  const row=i=>`<div class="hw-row"><span class="hw-ic" data-i="${i}">✅</span><input type="text" name="h${i}" maxlength="60" autocomplete="off" placeholder="Habit ${i+1}" aria-label="Habit ${i+1}"></div>`;
+  const row=i=>`<div class="hw-row"><span class="hw-ic" data-i="${i}">✅</span><input type="text" name="h${i}" data-sp maxlength="60" autocomplete="off" placeholder="Habit ${i+1}" aria-label="Habit ${i+1}"></div>`;
   sheet(`<h3>Start with 3 habits</h3><p class="muted fs-85 m-0 mb-10">Small things to do every day. Tick them off on Home.</p>
     ${row(0)}${row(1)}${row(2)}
     <div class="hw-ideas" aria-label="Ideas">${HABIT_IDEAS.map(([e,n])=>`<button type="button" class="chip" data-e="${e}" data-n="${esc(n)}">${e} ${esc(n)}</button>`).join('')}</div>
@@ -881,7 +883,7 @@ function vHome(){
     </div>${BIG.matches?`<div class="home-plan">${homePlan(today)}${lvl}</div>`:''}</section>`;
 }
 // Big windows only: your open quests and today's plan next to the timer and habits
-function homeQuests(){sortQuests();const l=openQuests(),n=8;
+function homeQuests(){const l=openQuests(),n=8;
   return`<div class="sec-h"><h2>Quests</h2><button type="button" class="btn sm ghost" data-act="tab" data-v="tasks">${l.length>n?`All ${l.length}`:'Open Quests'}</button></div>
     <div class="card tasks-card">${l.length?`<ul class="tree">${l.slice(0,n).map(taskHTML).join('')}</ul>`:isSlot('q:add')?'':'<div class="empty">No open quests.</div>'}${slotOr('q:add',addRow('q:add'))}</div>`}
 function homePlan(d){const it=dayItems(d),l=[...it.top,...it.timed].filter(x=>x.k!=='h'),now=nowMin();
@@ -906,7 +908,7 @@ function taskHTML(n){
   const kids=n.children||[],dn=kids.filter(k=>k.done).length,sub=isSlot('q:sub:'+n.id),due=n.due?dueInfo(n.due):null,d1=n.desc?n.desc.split('\n')[0]:'';
   const timing=T().questId===n.id&&T().running;
   const qt=n.minutes?` <span class="qt">${Math.round(n.minutes*10)/10} min</span>`:'';
-  const row=isSlot('q:ed:'+n.id)?slotHTML('q:ed:'+n.id):`<div class="trow ${n.done?'done':''}${glow(n.id)}">
+  const row=isSlot('q:ed:'+n.id)?slotHTML('q:ed:'+n.id):`<div class="trow ${n.done?'done':''}${glow(n.id)}" data-q="${n.id}">
     ${kids.length?`<button class="tog" data-act="t-open" data-id="${n.id}" aria-expanded="${n.open!==false}" aria-label="Subtasks of ${esc(n.title)}">${n.open===false?'▸':'▾'}</button>`:'<span class="tog"></span>'}
     <button class="tcheck" data-act="t-done" data-id="${n.id}" aria-pressed="${!!n.done}" aria-label="Complete ${esc(n.title)}">✓</button>
     ${timing?'<button class="tstop" data-act="t-qt" data-id="'+n.id+'" aria-label="Stop timing '+esc(n.title)+'" title="Stop the timer">'+PX_STOP+'</button>':'<button class="tstart" data-act="t-qt" data-id="'+n.id+'" aria-label="Start timing '+esc(n.title)+'" title="Start the timer">'+PX_PLAY+'</button>'}
@@ -914,7 +916,7 @@ function taskHTML(n){
     <button class="tadd" data-act="t-sub" data-id="${n.id}" aria-label="Add subtask to ${esc(n.title)}">＋</button></div>`;
   return `<li>${row}${(kids.length&&n.open!==false)||sub?`<ul>${kids.map(taskHTML).join('')}${sub?`<li class="cmp-li">${slotHTML('q:sub:'+n.id)}</li>`:''}</ul>`:''}</li>`}
 const hasDone=l=>l.some(n=>n.done||hasDone(n.children||[]));
-function vTasks(){sortQuests();   // also covers lists synced from another device
+function vTasks(){
   return `<div class="sec-h"><h2>Quests</h2><span class="row-g">${hasDone(S.tasks)?'<button class="btn sm ghost" data-act="t-clear">Clear done</button>':''}</span></div>
   <div class="quests-pg"><div class="card tasks-card">${S.tasks.length?`<ul class="tree">${S.tasks.map(taskHTML).join('')}</ul>`:isSlot('q:add')?'':'<div class="empty">No quests yet. Add one below, then tap ＋ on a quest to give it subtasks, as deep as you like.</div>'}
     ${slotOr('q:add',addRow('q:add'))}</div>
@@ -1419,7 +1421,7 @@ function vRadar(){const m=UI.radarMode,items=radarItems(m),what=m==='attrs'?'att
 function attrForm(a){const isNew=!a;a=a||{name:'',emoji:'⭐',color:COLORS[S.attributes.length%COLORS.length]};
   const linked=S.skills.filter(s=>!isNew&&(s.attrs||[]).includes(a.id)).map(s=>s.id);
   sheet(`<h3>${isNew?'New attribute':'Edit attribute'}</h3>
-    <label class="f">Name</label><input type="text" name="name" value="${esc(a.name)}" placeholder="e.g. Wisdom, Fitness, Focus" required maxlength="30">
+    <label class="f">Name</label><input type="text" name="name" value="${esc(a.name)}" placeholder="e.g. Wisdom, Fitness, Focus" data-sp required maxlength="30">
     ${iconField(a.emoji,a.color)}
     <label class="f">Colour</label><div class="swatches">${COLORS.map((c,i)=>`<button type="button" class="${c===a.color?'on':''}" style="background:${c}" data-c="${c}" aria-label="Colour ${i+1}"></button>`).join('')}</div>
     <input type="hidden" name="color" value="${a.color}">
@@ -1688,7 +1690,7 @@ function importSheet(tr){let out=null;
       <div class="imp-count faint fs-82"></div><div class="imp-prev"></div>
       <label class="f">Link skills to</label><select name="sk">${S.skills.map(x=>`<option value="${x.id}">${esc(x.emoji)} ${esc(x.name)}</option>`).join('')}<option value="__new">➕ A new skill named after the goal</option></select>
       <label class="f">Where</label><select name="dest">${tr?`<option value="here">Add to “${esc(tr.goal)}”</option>`:''}<option value="new">New goal</option></select>
-      <div class="imp-goal"${tr?' hidden':''}><label class="f">Goal name</label><input type="text" name="goal" maxlength="60"></div></div>
+      <div class="imp-goal"${tr?' hidden':''}><label class="f">Goal name</label><input type="text" name="goal" data-sp maxlength="60"></div></div>
     <div class="acts"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" value="ok" disabled>Import</button></div>`,
   fd=>{if(!out||!out.items.length)return false;const dest=fd.get('dest');
     doImport(out,{tree:dest==='here'?tr:null,goal:String(fd.get('goal')||out.title).trim()||out.title,sk:fd.get('sk')})},
@@ -2139,7 +2141,7 @@ let CX=null;
 const pxGlyph=cells=>`<svg class="pxg" viewBox="0 0 7 7" width="14" height="14" shape-rendering="crispEdges" aria-hidden="true">${cells.map(([x,y,w=1,h=1])=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="currentColor"/>`).join('')}</svg>`;
 const PX_UP=pxGlyph([[3,0,1,7],[2,1,3,1],[1,2,1,1],[5,2,1,1]]),PX_OK=pxGlyph([[0,3],[1,4],[2,5],[3,4],[4,3],[5,2],[6,1]]);
 const isPhone=()=>matchMedia('(max-width:719px)').matches;
-const growTA=t=>{t.style.height='auto';t.style.height=t.scrollHeight+'px'};
+const growTA=t=>{t.style.height='auto';t.style.height=t.scrollHeight+'px';Spell.draw(t)};
 const ADD_LABEL={'q:add':'Add quest','h:add':'Add skill','d:add':'Add habit','g:add':'Add goal'};
 // pixel glyphs: drawn shapes are centred exactly (a "+" or "×" from a font sits off-centre)
 const PXG_PLUS='<svg class="pxg" viewBox="0 0 5 5" width="10" height="10" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="0" width="1" height="5" fill="currentColor"/><rect x="0" y="2" width="5" height="1" fill="currentColor"/></svg>';
@@ -2160,12 +2162,12 @@ const CMP={
     reset(c){Object.assign(c.base,{due:null,diff:'medium',allDay:true})},
     commit(c,name){const v=cmpVals(c);let n=c.item;
       if(n){n.title=name;if(!n.done)n.diff=v.diff;const f=findNode(n.id),cur=f&&f.parent?f.parent.id:null;if(v.parent!==cur&&!questIds(n).includes(v.parent))moveQuest(n,v.parent)}
-      else{n={id:uid(),title:name,diff:v.diff,done:false,open:true,children:[]};const p=v.parent&&findNode(v.parent);if(p){p.node.children.push(n);p.node.open=true}else S.tasks.push(n);flash(n.id)}
+      else{n={id:uid(),title:name,diff:v.diff,done:false,open:true,children:[],skillId:null,minutes:0};const p=v.parent&&findNode(v.parent);placeQuest(p?p.node.children:S.tasks,n);if(p)p.node.open=true;flash(n.id)}
       const timed=!v.allDay,due=v.due||(timed?dkey():null);   // a time with no date: today
       setOpt(n,'desc',c.desc.trim());setOpt(n,'due',due);setOpt(n,'start',timed?v.start:null);setOpt(n,'end',timed?v.end:null);
       if(v.rep){n.rep=v.rep;const x=lasting(n);removeNode(n.id);flash(x.id);const h=!!getHabit(x.id);   // typed "every day": it's not a quest
         toastAction(`${name} is ${h?'a habit now, on Home':'in your Calendar now'}`,h?'Open Home':'Open Calendar',()=>{closeComposer(true,true);UI.view=h?'home':'cal';if(!h)UI.calDate=x.date;render();window.scrollTo(0,0)})}
-      sortQuests();return n},
+      return n},
     del:c=>deleteQuest(c.item),delLabel:c=>{const k=countNodes(c.item.children||[]);return k?`Delete quest and ${k} subtask${k>1?'s':''}`:'Delete quest'}},
   habit:{noun:'skill',max:40,keep:40,ph:()=>'Skill name, e.g. Guitar or Coding',chips:()=>['icon','color','attrs'],autoIcon:()=>'✨',
     init(c,o){const s=o.item;c.name=s?s.name:'';c.desc=s&&s.desc||'';c.emoji=s?s.emoji:'';c.color=s?s.color:COLORS[S.skills.length%COLORS.length];c.attrs=s?[...(s.attrs||[])]:[]},
@@ -2267,7 +2269,7 @@ function buildComposer(c){const K=CMP[c.kind],el=c.el=document.createElement('di
       ?`<button type="button" class="cmp-send" data-c="ok" aria-label="${ok}">${c.item?PX_OK:PX_UP}</button>`
       :`<button type="button" class="btn sm ghost" data-c="cancel">Cancel</button><button type="button" class="btn sm" data-c="ok">${ok}</button>`}</div>`;
   const ta=c.nameTa=el.querySelector('.cmp-name'),de=c.descTa=el.querySelector('.cmp-desc');c.hl=el.querySelector('.cmp-hl');c.panel=el.querySelector('.cmp-panel');
-  ta.value=c.name;de.value=c.desc;
+  ta.value=c.name;de.value=c.desc;Spell.on(ta,()=>c.toks.list);Spell.on(de);
   el.addEventListener('click',e=>{e.stopPropagation();cmpClick(c,e)});
   el.addEventListener('keydown',e=>cmpKey(c,e));
   el.addEventListener('animationend',()=>el.classList.add('settled'),{once:true});   // redraws re-insert an inline box: don't replay its pop-in
@@ -2530,11 +2532,12 @@ function acClose(c){c.ac=null;if(c.acClose){const f=c.acClose;c.acClose=null;f()
 function needHabit(anchor){if(!anchor||!anchor.isConnected){toast('Add a skill on the Skills page first',true);return}
   popover(anchor,`<div class="pt">Skills in a tree are linked to a skill you track on the Skills page. Add one there first.</div><div class="pa"><button type="button" class="btn sm" data-p="skills">Go to Skills</button></div>`,
     (el,close)=>{el.querySelector('[data-p=skills]').onclick=()=>{close();UI.view='skills';render();window.scrollTo(0,0)}})}
-function moveQuest(n,pid){removeNode(n.id);const p=pid&&findNode(pid);if(p){p.node.children.push(n);p.node.open=true}else S.tasks.push(n);sortQuests()}
-// Quests and sub-quests always run Easy → Medium → Hard → Tiring, top to bottom (same difficulty: order kept).
+// A new quest starts in its Easy → Medium → Hard → Tiring place. After that it only moves when you move it.
 const DIFF_RANK={easy:0,medium:1,hard:2,epic:3};
-function sortQuests(list=S.tasks){const r=n=>DIFF_RANK[n.diff]??1;
-  list.splice(0,list.length,...list.map((n,i)=>[n,i]).sort((a,b)=>r(a[0])-r(b[0])||a[1]-b[1]).map(x=>x[0]));for(const n of list)if(n.children&&n.children.length)sortQuests(n.children);return list}
+function placeQuest(list,n){const r=x=>DIFF_RANK[x.diff]??1;let i=list.length;while(i&&r(list[i-1])>r(n))i--;list.splice(i,0,n)}
+// Under pid (none: on its own), in front of `before`. null is the end of the list; left out, it goes to its difficulty's place.
+function moveQuest(n,pid,before){removeNode(n.id);const p=pid&&findNode(pid),l=p?p.node.children:S.tasks;if(p)p.node.open=true;
+  if(before===undefined)return placeQuest(l,n);const i=l.findIndex(x=>x.id===before);l.splice(i<0?l.length:i,0,n)}
 // Deleting happens straight away; the toast offers Undo.
 function deleteQuest(n){const r=findNode(n.id);if(!r)return;const pid=r.parent?r.parent.id:null,at=r.list.indexOf(n),k=countNodes(n.children||[]);
   r.list.splice(at,1);save();closeComposer(false);render();
@@ -2616,7 +2619,7 @@ function questHTML(s,r){const q=r.quest,A=ascOf(s);let h='';
         <div class="faint fs-80 mt-6">Finished it? Complete the quest to rank up to ${q.toRank}.</div>
         <div class="row-g mt-10"><button type="button" class="btn sm" data-q="done" data-t="${q.tier}">Complete quest</button><button type="button" class="btn sm ghost" data-q="edit" data-t="${q.tier}">Edit goal</button></div></div>`
       :`<div class="quest ready"><div class="q-h">⚑ Ascension quest ready · ${q.from} → ${q.to}</div><div class="faint fs-82">Write the big goal you'll complete to reach ${q.toRank}.</div>
-        <div class="row-g mt-8"><input type="text" name="qtitle" maxlength="80" placeholder="e.g. Perform a song live" aria-label="Ascension quest goal"><button type="button" class="btn sm" data-q="set" data-t="${q.tier}">Set</button></div></div>`;
+        <div class="row-g mt-8"><input type="text" name="qtitle" data-sp maxlength="80" placeholder="e.g. Perform a song live" aria-label="Ascension quest goal"><button type="button" class="btn sm" data-q="set" data-t="${q.tier}">Set</button></div></div>`;
     else h+=`<div class="quest"><div class="q-h">⚑ Ascension quest at ${fmtNum(q.at)}h · ${q.from} → ${q.to}</div>${q.title?`<b>${title}</b>`:'<span class="faint fs-85">No goal written yet.</span>'}
         <div class="row-g mt-8"><button type="button" class="btn sm ghost" data-q="edit" data-t="${q.tier}">${q.title?'Edit goal':'Write goal'}</button><span class="faint fs-78">Unlocks when the bar fills</span></div></div>`}
   const done=TIERS.slice(0,11).filter((_,i)=>ascDone(s,i)).length;
@@ -2641,7 +2644,7 @@ function sheet(html,onSubmit,onMount){
   // Enter in a box means Save. The browser would press the first button instead, and that can be Delete or Reset all.
   f.addEventListener('keydown',e=>{const ok=e.key==='Enter'&&!e.isComposing&&!e.defaultPrevented&&e.target.matches('input')&&f.querySelector('button[value=ok]');if(ok){e.preventDefault();ok.click()}});
   const h=f.querySelector('h3');if(h){h.id=h.id||'h-'+uid();f.setAttribute('aria-labelledby',h.id)}
-  nameFields(f);onMount&&onMount(f,close);const first=f.querySelector('input[type=text],input[type=number]');if(first&&matchMedia('(pointer:fine)').matches)first.focus();
+  nameFields(f);Spell.scan(f);onMount&&onMount(f,close);const first=f.querySelector('input[type=text],input[type=number]');if(first&&matchMedia('(pointer:fine)').matches)first.focus();
   if(!f.contains(document.activeElement))f.focus({preventScroll:true});
   return close;
 }
@@ -2751,7 +2754,7 @@ function skillSheet(s){ascOf(s);
 function rewardForm(r){
   const isNew=!r;r=r||{name:'',emoji:'🎁',cost:50};
   sheet(`<h3>${isNew?'New reward':'Edit reward'}</h3>
-    <label class="f">Reward name</label><input type="text" name="name" value="${esc(r.name)}" placeholder="e.g. Movie night" required maxlength="50">
+    <label class="f">Reward name</label><input type="text" name="name" value="${esc(r.name)}" placeholder="e.g. Movie night" data-sp required maxlength="50">
     ${iconField(r.emoji)}
     <label class="f">Cost (gold)</label><input type="number" name="cost" value="${r.cost}" min="1" max="100000" required inputmode="numeric">
     <div class="acts">${isNew?'':'<button type="submit" class="btn danger" value="del">Delete</button>'}<button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" value="ok">Save</button></div>`,
@@ -2771,6 +2774,7 @@ const copyDate=t=>new Date(t).toLocaleString(undefined,{day:'numeric',month:'sho
 // the copies this device kept of progress that was swapped out
 function copiesHTML(){const l=[[REPLACED_KEY,'Before the last reset or restore'],[BACKUP_KEY,'Before the last sync']].map(([k,n])=>[k,n,readCopy(k)]).filter(x=>x[2]);
   return l.length?`<label class="f">Copies kept on this device</label>${l.map(([k,n,b])=>`<div class="acct copy"><div><b>${n}</b><span class="faint fs-80">${esc(copyDate(b.t))}</span></div><button type="button" class="btn sm ghost" data-x="restore" data-k="${k}">Restore</button></div>`).join('')}`:''}
+const spellWords=()=>{const l=Object.keys(S.words||{}).sort((a,b)=>a.localeCompare(b));return l.length?`<span class="faint fs-78">Your words</span>${l.map(w=>`<button type="button" class="chip" data-w="${esc(w)}" aria-label="Remove ${esc(w)} from your words">${esc(w)}<i aria-hidden="true">${PXG_X}</i></button>`).join('')}`:''};
 function settingsSheet(){
   const st=S.settings;
   sheet(`<h3>Settings</h3>
@@ -2797,6 +2801,8 @@ function settingsSheet(){
       <div class="rem-row"><span>Pause pet (trips, sick days)</span><select name="ppause">${opt(0,'Off',ps.paused?1:0)}${opt(1,'Paused: nothing changes',ps.paused?1:0)}</select></div>
       <div class="faint fs-78">Strict: on phones, locking the screen can count as leaving. While paused, hearts don't drop and days aren't missed.</div></div>`})()}
     <label class="f">Sound effects</label><div class="seg"><button type="button" data-s="1" class="${st.sound?'on':''}">On</button><button type="button" data-s="0" class="${st.sound?'':'on'}">Off</button></div><input type="hidden" name="sound" value="${st.sound?1:0}">
+    <label class="f">Spell check</label><div class="seg sp-seg"><button type="button" data-v="1" class="${Spell.enabled()?'on':''}">On</button><button type="button" data-v="0" class="${Spell.enabled()?'':'on'}">Off</button></div><input type="hidden" name="spell" value="${Spell.enabled()?1:0}">
+    <div class="faint fs-78 mt-6">US English. Tap a word with a red line to fix it, or press F7 on a keyboard.</div><div class="sp-mine">${spellWords()}</div>
     <label class="f">Reminders</label><div class="rem">
       <div class="rem-row"><span>Notifications on this device</span><button type="button" class="btn sm ${pushOn()?'ghost':''}" data-x="push">${pushOn()?'Turn off':'Turn on'}</button></div>
       <div class="faint fs-78" id="push-note">${pushOn()?`On for this ${devName()}.`:NATIVE&&NATIVE.desktop?'Reminders show while XP Life is open or in the tray.':'Reminders arrive even when XP Life is closed.'}</div>
@@ -2814,13 +2820,15 @@ function settingsSheet(){
     ${NATIVE?`<div class="faint fs-75 mt-6 t-center">XP Life app ${esc(String(NATIVE.build||''))} · ${esc(NATIVE.platform)}</div>`:`<div class="faint fs-75 mt-6 t-center">Want XP Life as an app on Android, iPhone, Windows or Linux? <a href="download.html" target="_blank" rel="noopener">Get the app</a></div>`}`,
   (fd,sub)=>{if(sub&&sub.value==='reset'){if(!confirm('Erase ALL progress, skills, quests and rewards, on all your devices? This device keeps a copy you can restore in Settings.'))return false;replaceAll(defaultState());render();return}
     const n=(k,lo,hi,d)=>Math.min(hi,Math.max(lo,Math.round(Number(fd.get(k)))||d));
-    st.sound=fd.get('sound')==='1';stopAlarm();
+    st.sound=fd.get('sound')==='1';st.spell=fd.get('spell')==='1';stopAlarm();
     st.alarmWork=fd.get('aw')||'arcade';st.alarmBreak=fd.get('ab')||'chime';st.volume=Math.max(0,Math.min(100,Math.round(Number(fd.get('vol')))));
     if(fd.get('pdie')!=null){petSim();st.pet={...PS(),strict:fd.get('pfm')==='1',die:+fd.get('pdie')||0,bed:+fd.get('pbed'),wake:+fd.get('pwake'),remind:fd.get('prem')==='1',paused:fd.get('ppause')==='1'}}
     st.remind={...st.remind,blocks:fd.get('rblk')||'0',quests:fd.get('rq')||'off',timer:fd.get('rt')!=='0'};lastSched='';
     save();render();const tz=fd.get('tz');if(tz!=null&&tz!==Clock.state().pick)Clock.pick(tz);toast('Settings saved')},
   (f,close)=>{
     f.querySelector('.seg').addEventListener('click',e=>{const v=e.target.dataset.s;if(v==null)return;f.sound.value=v;f.querySelectorAll('.seg button').forEach(b=>b.classList.toggle('on',b.dataset.s===v))});
+    f.querySelector('.sp-seg').addEventListener('click',e=>{const v=e.target.dataset.v;if(v==null)return;f.spell.value=v;f.querySelectorAll('.sp-seg button').forEach(b=>b.classList.toggle('on',b.dataset.v===v))});
+    f.querySelector('.sp-mine').addEventListener('click',e=>{const b=e.target.closest('[data-w]');if(!b)return;const{[b.dataset.w]:_,...rest}=S.words;S.words=rest;save();e.currentTarget.innerHTML=spellWords();(f.querySelector('.sp-mine button')||f.querySelector('.sp-seg .on')).focus()});
     f.querySelector('[data-x=syncnow]').onclick=()=>{toast('Syncing…');requestSync({pull:true,manual:true})};
     bindThemeGrid(f);
     const td=f.querySelector('[data-x=tzdev]');if(td)td.onclick=()=>{Clock.useDevice();f.querySelector('#tz-field').outerHTML=zoneField()};
